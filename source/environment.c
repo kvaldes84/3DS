@@ -4,7 +4,7 @@
 
 #include "track.h"
 
-#define ENVIRONMENT_MAX_VERTICES 16384
+#define ENVIRONMENT_MAX_VERTICES 32768
 #define ENVIRONMENT_WATER_DIVISIONS 18
 
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
@@ -142,61 +142,61 @@ static void build_sky_dome(void)
 
 static void build_ocean(void)
 {
-    const float minimum = -90.0f;
-    const float maximum = 90.0f;
-    const float step = (maximum - minimum) /
-                       (float)ENVIRONMENT_WATER_DIVISIONS;
+    /* Water follows the outside of the island instead of sitting underneath
+       its terrain. The inner edge begins beyond the foam strip; the outer
+       edge reaches the far coastal horizon. */
+    const float track_length = track_get_length();
+    const float road_half = track_get_road_width() * 0.5f;
+    const unsigned segments = 112;
+    const float inner_offset = road_half + 7.75f;
+    const float outer_offset = 112.0f;
 
-    for (unsigned z = 0; z < ENVIRONMENT_WATER_DIVISIONS; z++)
+    for (unsigned i = 0; i < segments; i++)
     {
-        for (unsigned x = 0; x < ENVIRONMENT_WATER_DIVISIONS; x++)
+        const float distance_a = track_length * (float)i / (float)segments;
+        const float distance_b = track_length * (float)(i + 1u) /
+                                 (float)segments;
+        TrackPose pose_a, pose_b;
+        if (!track_sample(distance_a, 0.0f, &pose_a) ||
+            !track_sample(distance_b, 0.0f, &pose_b))
+            continue;
+
+        const float outward = -track_get_interior_side();
+        float a[3], b[3], c[3], d[3];
+        point_on_pose(&pose_a, outward * inner_offset, -0.205f, 0.0f, a);
+        point_on_pose(&pose_a, outward * outer_offset, -0.205f, 0.0f, b);
+        point_on_pose(&pose_b, outward * outer_offset, -0.205f, 0.0f, c);
+        point_on_pose(&pose_b, outward * inner_offset, -0.205f, 0.0f, d);
+
+        const float wave_a = sinf(distance_a * 0.21f) * 0.025f;
+        const float wave_b = cosf(distance_a * 0.13f) * 0.020f;
+        const float wave_c = sinf(distance_b * 0.21f) * 0.025f;
+        const float wave_d = cosf(distance_b * 0.13f) * 0.020f;
+        a[1] += wave_a;
+        b[1] += wave_b;
+        c[1] += wave_c;
+        d[1] += wave_d;
+
+        const bool alternate = (i & 1u) != 0u;
+        add_quad(a, b, c, d,
+                 alternate ? 0.035f : 0.025f,
+                 alternate ? 0.34f : 0.29f,
+                 alternate ? 0.66f : 0.58f);
+
+        /* Thin sunlight streaks sit just above the water plane. */
+        if ((i % 5u) == 1u)
         {
-            const float x0 = minimum + (float)x * step;
-            const float x1 = x0 + step;
-            const float z0 = minimum + (float)z * step;
-            const float z1 = z0 + step;
-            /* Layered, static wave forms keep the ocean lively without
-               per-frame vertex updates or fragment-shader cost. */
-            const float wave_a =
-                sinf(x0 * 0.19f + z0 * 0.11f) * 0.035f +
-                cosf(z0 * 0.16f - x0 * 0.08f) * 0.022f;
-            const float wave_b =
-                sinf(x1 * 0.19f + z0 * 0.11f) * 0.035f +
-                cosf(z0 * 0.16f - x1 * 0.08f) * 0.022f;
-            const float wave_c =
-                sinf(x1 * 0.19f + z1 * 0.11f) * 0.035f +
-                cosf(z1 * 0.16f - x1 * 0.08f) * 0.022f;
-            const float wave_d =
-                sinf(x0 * 0.19f + z1 * 0.11f) * 0.035f +
-                cosf(z1 * 0.16f - x0 * 0.08f) * 0.022f;
-            const float a[3] = { x0, -1.48f + wave_a, z0 };
-            const float b[3] = { x1, -1.48f + wave_b, z0 };
-            const float c[3] = { x1, -1.48f + wave_c, z1 };
-            const float d[3] = { x0, -1.48f + wave_d, z1 };
-
-            const float crest = (wave_a + wave_b + wave_c + wave_d) * 2.0f;
-            const bool alternate = ((x + z) & 1u) != 0;
-            const float red = (alternate ? 0.045f : 0.035f) +
-                              fmaxf(0.0f, crest) * 0.08f;
-            const float green = (alternate ? 0.39f : 0.32f) +
-                                fmaxf(0.0f, crest) * 0.42f;
-            const float blue = (alternate ? 0.68f : 0.59f) +
-                               fmaxf(0.0f, crest) * 0.52f;
-            add_quad(a, b, c, d, red, green, blue);
-
-            if (((x * 3u + z * 5u) % 17u) == 0u && crest > 0.025f)
-            {
-                const float glint_a[3] =
-                    { x0 + step * 0.28f, -1.425f + wave_a, z0 + step * 0.42f };
-                const float glint_b[3] =
-                    { x0 + step * 0.72f, -1.425f + wave_b, z0 + step * 0.42f };
-                const float glint_c[3] =
-                    { x0 + step * 0.72f, -1.425f + wave_c, z0 + step * 0.58f };
-                const float glint_d[3] =
-                    { x0 + step * 0.28f, -1.425f + wave_d, z0 + step * 0.58f };
-                add_quad(glint_a, glint_b, glint_c, glint_d,
-                         0.45f, 0.78f, 0.84f);
-            }
+            float glint_a[3], glint_b[3], glint_c[3], glint_d[3];
+            point_on_pose(&pose_a, outward * (inner_offset + 2.0f),
+                          -0.175f + wave_a, 0.0f, glint_a);
+            point_on_pose(&pose_a, outward * (inner_offset + 5.0f),
+                          -0.175f + wave_b, 0.0f, glint_b);
+            point_on_pose(&pose_b, outward * (inner_offset + 5.0f),
+                          -0.175f + wave_c, 0.0f, glint_c);
+            point_on_pose(&pose_b, outward * (inner_offset + 2.0f),
+                          -0.175f + wave_d, 0.0f, glint_d);
+            add_quad(glint_a, glint_b, glint_c, glint_d,
+                     0.18f, 0.52f, 0.68f);
         }
     }
 }
@@ -346,52 +346,57 @@ static void build_beaches(void)
 
 static void add_pine_tree(const TrackPose* pose, float height, float width)
 {
-    /* A square trunk and four-sided layered crown remain readable from
-       every camera angle, unlike the earlier single-plane tree silhouettes. */
-    float base[4][3];
-    float trunk_top[4][3];
-    const float trunk_half = width * 0.075f;
-    const float trunk_offsets[4][2] =
+    /* Rounded, overlapping evergreen crown clusters. Eight-sided horizontal
+       rings avoid the old four-face pyramid silhouette. */
+    const float trunk_radius = width * 0.075f;
+    float trunk_base[8][3];
+    float trunk_top[8][3];
+    for (unsigned i = 0; i < 8; i++)
     {
-        { -trunk_half, -trunk_half }, { trunk_half, -trunk_half },
-        { trunk_half, trunk_half }, { -trunk_half, trunk_half }
-    };
-
-    for (unsigned i = 0; i < 4; i++)
-    {
-        point_on_pose(pose, trunk_offsets[i][0], -0.15f,
-                      trunk_offsets[i][1], base[i]);
-        point_on_pose(pose, trunk_offsets[i][0] * 0.55f,
-                      height * 0.42f,
-                      trunk_offsets[i][1] * 0.55f, trunk_top[i]);
+        const float angle = (float)i * 0.78539816339f;
+        const float dx = cosf(angle);
+        const float dz = sinf(angle);
+        point_on_pose(pose, dx * trunk_radius, -0.15f,
+                      dz * trunk_radius, trunk_base[i]);
+        point_on_pose(pose, dx * trunk_radius * 0.55f, height * 0.43f,
+                      dz * trunk_radius * 0.55f, trunk_top[i]);
     }
-    for (unsigned i = 0; i < 4; i++)
-        add_quad(base[i], base[(i + 1u) & 3u],
-                 trunk_top[(i + 1u) & 3u], trunk_top[i],
-                 0.34f, 0.20f, 0.11f);
+    for (unsigned i = 0; i < 8; i++)
+        add_quad(trunk_base[i], trunk_base[(i + 1u) & 7u],
+                 trunk_top[(i + 1u) & 7u], trunk_top[i],
+                 0.31f, 0.18f, 0.095f);
 
-    for (unsigned tier = 0; tier < 4; tier++)
+    for (unsigned cluster = 0; cluster < 3; cluster++)
     {
-        const float top_height = height * (0.98f - (float)tier * 0.18f);
-        const float bottom_height = height * (0.56f - (float)tier * 0.105f);
-        const float half_width = width * (0.48f - (float)tier * 0.085f);
-        float top[3];
-        float ring[4][3];
-        point_on_pose(pose, 0.0f, top_height, 0.0f, top);
-        point_on_pose(pose, -half_width, bottom_height, -half_width, ring[0]);
-        point_on_pose(pose, half_width, bottom_height, -half_width, ring[1]);
-        point_on_pose(pose, half_width, bottom_height, half_width, ring[2]);
-        point_on_pose(pose, -half_width, bottom_height, half_width, ring[3]);
-
-        const float green = 0.27f + (float)tier * 0.045f;
-        const float blue = 0.14f + (float)tier * 0.025f;
-        for (unsigned side = 0; side < 4; side++)
+        const float center_height = height * (0.56f + cluster * 0.15f);
+        const float radius = width * (0.46f - cluster * 0.075f);
+        const float vertical_radius = height * (0.27f - cluster * 0.025f);
+        float rings[5][8][3];
+        for (unsigned ring = 0; ring < 5; ring++)
         {
-            const float side_tint = (side & 1u) ? 0.88f : 1.0f;
-            add_triangle(top, ring[side], ring[(side + 1u) & 3u],
-                         0.035f * side_tint,
-                         green * side_tint,
-                         blue * side_tint);
+            const float latitude = -1.15f + (float)ring * 0.575f;
+            const float ring_radius = radius * cosf(latitude);
+            const float y = center_height + vertical_radius * sinf(latitude);
+            for (unsigned slice = 0; slice < 8; slice++)
+            {
+                const float angle = (float)slice * 0.78539816339f;
+                point_on_pose(pose, cosf(angle) * ring_radius, y,
+                              sinf(angle) * ring_radius, rings[ring][slice]);
+            }
+        }
+
+        const float shade = 0.24f + cluster * 0.035f;
+        for (unsigned ring = 0; ring < 4; ring++)
+        {
+            for (unsigned slice = 0; slice < 8; slice++)
+            {
+                const unsigned next = (slice + 1u) & 7u;
+                const float tint = ((slice + ring) & 1u) ? 0.90f : 1.0f;
+                add_quad(rings[ring][slice], rings[ring][next],
+                         rings[ring + 1u][next], rings[ring + 1u][slice],
+                         0.035f * tint, shade * tint,
+                         0.12f * tint);
+            }
         }
     }
 }
@@ -443,17 +448,34 @@ static void add_palm_tree(const TrackPose* pose, float height, float width)
 
 static void add_rock(const TrackPose* pose, float width, float height)
 {
-    float p0[3], p1[3], p2[3], p3[3], top[3];
-    point_on_pose(pose, -width, -0.16f, -width * 0.45f, p0);
-    point_on_pose(pose, width, -0.16f, -width * 0.45f, p1);
-    point_on_pose(pose, width, -0.16f, width * 0.45f, p2);
-    point_on_pose(pose, -width, -0.16f, width * 0.45f, p3);
-    point_on_pose(pose, width * 0.10f, height - 0.16f, 0.0f, top);
-
-    add_triangle(p0, p1, top, 0.43f, 0.43f, 0.39f);
-    add_triangle(p1, p2, top, 0.56f, 0.54f, 0.48f);
-    add_triangle(p2, p3, top, 0.37f, 0.39f, 0.38f);
-    add_triangle(p3, p0, top, 0.48f, 0.47f, 0.42f);
+    /* Weathered, rounded shoreline boulder built as an eight-sided ellipsoid
+       with a flattened contact patch, not a four-sided pyramid. */
+    float rings[5][8][3];
+    for (unsigned ring = 0; ring < 5; ring++)
+    {
+        const float latitude = -1.25f + (float)ring * 0.625f;
+        const float radius = width * cosf(latitude);
+        const float y = -0.15f + height * 0.5f +
+                        height * 0.5f * sinf(latitude);
+        for (unsigned slice = 0; slice < 8; slice++)
+        {
+            const float angle = (float)slice * 0.78539816339f;
+            const float irregular = 1.0f + 0.07f * sinf(angle * 3.0f + ring);
+            point_on_pose(pose, cosf(angle) * radius * irregular, y,
+                          sinf(angle) * radius * irregular, rings[ring][slice]);
+        }
+    }
+    for (unsigned ring = 0; ring < 4; ring++)
+    {
+        for (unsigned slice = 0; slice < 8; slice++)
+        {
+            const unsigned next = (slice + 1u) & 7u;
+            const float shade = 0.90f + 0.10f * ((slice + ring) & 1u);
+            add_quad(rings[ring][slice], rings[ring][next],
+                     rings[ring + 1u][next], rings[ring + 1u][slice],
+                     0.40f * shade, 0.41f * shade, 0.39f * shade);
+        }
+    }
 }
 
 static void add_lighthouse(const TrackPose* pose)
