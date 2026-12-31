@@ -394,6 +394,98 @@ static void add_coastal_hut(const TrackPose* pose)
              0.52f, 0.17f, 0.14f);
 }
 
+
+static void add_barrier_post(const TrackPose* pose, float lateral)
+{
+    const float half = 0.075f;
+    float base[4][3];
+    float top[4][3];
+    const float offsets[4] = { -half, half, half, -half };
+    const float forwards[4] = { -half, -half, half, half };
+
+    for (unsigned i = 0; i < 4; i++)
+    {
+        point_on_pose(pose, lateral + offsets[i], 0.05f,
+                      forwards[i], base[i]);
+        point_on_pose(pose, lateral + offsets[i], 0.86f,
+                      forwards[i], top[i]);
+    }
+
+    for (unsigned i = 0; i < 4; i++)
+    {
+        const unsigned next = (i + 1u) & 3u;
+        add_quad(base[i], base[next], top[next], top[i],
+                 (i & 1u) ? 0.64f : 0.73f,
+                 (i & 1u) ? 0.68f : 0.76f,
+                 (i & 1u) ? 0.70f : 0.78f);
+    }
+
+    float cap_a[3], cap_b[3], cap_c[3], cap_d[3];
+    point_on_pose(pose, lateral - half, 0.86f, -half, cap_a);
+    point_on_pose(pose, lateral + half, 0.86f, -half, cap_b);
+    point_on_pose(pose, lateral + half, 0.86f, half, cap_c);
+    point_on_pose(pose, lateral - half, 0.86f, half, cap_d);
+    add_quad(cap_a, cap_b, cap_c, cap_d, 0.88f, 0.58f, 0.16f);
+}
+
+static void build_safety_barriers(void)
+{
+    const float track_length = track_get_length();
+    const float barrier_offset = track_get_road_width() * 0.5f + 1.18f;
+
+    /* Two selected outer sections add scale and a clear racing boundary
+       without enclosing the whole circuit or hiding the coastal scenery. */
+    const float runs[2][2] = { { 0.055f, 0.285f }, { 0.57f, 0.735f } };
+    const unsigned run_segments[2] = { 22u, 16u };
+
+    for (unsigned run = 0; run < 2; run++)
+    {
+        const unsigned segments = run_segments[run];
+        const float start = runs[run][0] * track_length;
+        const float finish = runs[run][1] * track_length;
+
+        for (unsigned i = 0; i < segments; i++)
+        {
+            const float distance_a = start +
+                (finish - start) * (float)i / (float)segments;
+            const float distance_b = start +
+                (finish - start) * (float)(i + 1u) / (float)segments;
+            TrackPose pose_a;
+            TrackPose pose_b;
+            if (!track_sample(distance_a, 0.0f, &pose_a) ||
+                !track_sample(distance_b, 0.0f, &pose_b))
+                continue;
+
+            const float outer_side = -track_get_interior_side();
+            const float lateral_a = outer_side * barrier_offset;
+            const float lateral_b = outer_side * barrier_offset;
+            float a0[3], a1[3], b0[3], b1[3];
+
+            /* Upper galvanized rail. */
+            point_on_pose(&pose_a, lateral_a - 0.07f, 0.66f, 0.0f, a0);
+            point_on_pose(&pose_a, lateral_a + 0.07f, 0.66f, 0.0f, a1);
+            point_on_pose(&pose_b, lateral_b + 0.07f, 0.66f, 0.0f, b1);
+            point_on_pose(&pose_b, lateral_b - 0.07f, 0.66f, 0.0f, b0);
+            add_quad(a0, a1, b1, b0, 0.62f, 0.67f, 0.70f);
+
+            /* Lower rail catches light below the top beam. */
+            point_on_pose(&pose_a, lateral_a - 0.055f, 0.39f, 0.0f, a0);
+            point_on_pose(&pose_a, lateral_a + 0.055f, 0.39f, 0.0f, a1);
+            point_on_pose(&pose_b, lateral_b + 0.055f, 0.39f, 0.0f, b1);
+            point_on_pose(&pose_b, lateral_b - 0.055f, 0.39f, 0.0f, b0);
+            add_quad(a0, a1, b1, b0, 0.43f, 0.48f, 0.52f);
+
+            if ((i % 3u) == 0u)
+                add_barrier_post(&pose_a, lateral_a);
+        }
+
+        TrackPose final_pose;
+        if (track_sample(finish, 0.0f, &final_pose))
+            add_barrier_post(&final_pose,
+                -track_get_interior_side() * barrier_offset);
+    }
+}
+
 static void build_landmarks_and_vegetation(void)
 {
     const float track_length = track_get_length();
@@ -468,6 +560,7 @@ bool environment_init(void)
     build_distant_mountains();
     build_island_interior();
     build_beaches();
+    build_safety_barriers();
     build_landmarks_and_vegetation();
 
     if (environment_vertex_count == 0 ||
