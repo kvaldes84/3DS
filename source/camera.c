@@ -14,7 +14,7 @@ typedef struct
 /* Distances are world units and are tuned for the current 6-unit road. */
 static const CameraDefinition camera_definitions[CAMERA_PROFILE_COUNT] =
 {
-    { 7.6f, 2.65f, 16.0f, 52.0f, 3.8f },
+    { 8.4f, 2.8f, 12.0f, 54.0f, 3.8f },
     { 5.8f, 1.9f, 12.5f, 49.0f, 3.8f },
     { 9.0f, 3.8f, 18.0f, 55.0f, 4.2f }
 };
