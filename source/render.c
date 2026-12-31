@@ -12,6 +12,7 @@
 
 #define CLEAR_COLOR 0x68B0D8FF
 #define MAX_SCENE_VERTICES 49152
+#define MAX_EFFECT_VERTICES 128
 
 #define DISPLAY_TRANSFER_FLAGS \
     (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -50,6 +51,9 @@ static shaderProgram_s shader_program;
 static C3D_RenderTarget* target_left = NULL;
 static C3D_RenderTarget* target_right = NULL;
 static RenderVertex* vertex_buffer = NULL;
+static RenderVertex* effect_buffer = NULL;
+static size_t effect_vertex_count = 0;
+static float effect_phase = 0.0f;
 static C3D_AttrInfo render_attributes;
 static C3D_BufInfo render_buffers;
 static int view_projection_location = -1;
@@ -546,6 +550,145 @@ static void update_player_car_transform(void)
     }
 }
 
+static void effect_add_vertex(const float position[3],
+                               float red, float green, float blue, float alpha)
+{
+    if (effect_vertex_count >= MAX_EFFECT_VERTICES || effect_buffer == NULL)
+        return;
+    RenderVertex* vertex = &effect_buffer[effect_vertex_count++];
+    vertex->position[0] = position[0];
+    vertex->position[1] = position[1];
+    vertex->position[2] = position[2];
+    vertex->color[0] = red;
+    vertex->color[1] = green;
+    vertex->color[2] = blue;
+    vertex->color[3] = alpha;
+    vertex->texcoord[0] = 0.0f;
+    vertex->texcoord[1] = 0.0f;
+}
+
+static void effect_add_quad(const float a[3], const float b[3],
+                            const float c[3], const float d[3],
+                            float red, float green, float blue, float alpha)
+{
+    effect_add_vertex(a, red, green, blue, alpha);
+    effect_add_vertex(b, red, green, blue, alpha);
+    effect_add_vertex(c, red, green, blue, alpha);
+    effect_add_vertex(a, red, green, blue, alpha);
+    effect_add_vertex(c, red, green, blue, alpha);
+    effect_add_vertex(d, red, green, blue, alpha);
+}
+
+static void effect_point(const float origin[3], const float right[3],
+                         float x, float y, float forward_offset,
+                         float output[3])
+{
+    output[0] = origin[0] + right[0] * x + forward_offset;
+    output[1] = origin[1] + y;
+    output[2] = origin[2] + right[2] * x;
+}
+
+static void update_speed_effects(const TrackPose* pose,
+                                 const VehicleState* vehicle)
+{
+    effect_vertex_count = 0;
+    if (pose == NULL || vehicle == NULL || effect_buffer == NULL)
+        return;
+
+    const float speed_ratio = fminf(1.0f, fmaxf(0.0f, vehicle->speed / 45.0f));
+    effect_phase += 0.09f + speed_ratio * 0.34f;
+
+    /* Screen-edge speed streaks are camera-facing world-space quads. */
+    if (speed_ratio > 0.22f)
+    {
+        const float fov = C3D_AngleFromDegrees(54.0f + speed_ratio * 6.0f);
+        const float distance = 1.35f;
+        const float half_height = distance * tanf(fov * 0.5f);
+        const float half_width = half_height * (400.0f / 240.0f);
+        const float camera[3] =
+        {
+            pose->position[0] - pose->forward[0] * 8.4f,
+            pose->position[1] + 2.8f,
+            pose->position[2] - pose->forward[2] * 8.4f
+        };
+        for (unsigned i = 0; i < 4; i++)
+        {
+            const float y = -half_height * 0.72f +
+                            (float)i * half_height * 0.48f;
+            const float length = half_width * (0.10f + speed_ratio * 0.13f);
+            const float width = 0.009f + speed_ratio * 0.006f;
+            for (unsigned side = 0; side < 2; side++)
+            {
+                const float sign = side == 0 ? -1.0f : 1.0f;
+                const float edge_x = sign * half_width * 0.94f;
+                const float inner_x = edge_x - sign * length;
+                float a[3], b[3], c[3], d[3];
+                effect_point(camera, pose->right, edge_x, y, 0.0f, a);
+                effect_point(camera, pose->right, inner_x, y + width, 0.0f, b);
+                effect_point(camera, pose->right, inner_x, y + width * 2.0f,
+                             0.0f, c);
+                effect_point(camera, pose->right, edge_x, y + width,
+                             0.0f, d);
+                effect_add_quad(a, b, c, d,
+                                0.60f, 0.83f, 1.0f,
+                                0.10f + speed_ratio * 0.18f);
+            }
+        }
+    }
+
+    /* Small tire smoke/dust sprites appear only under hard cornering or
+       when the car reaches the track edge; they are not permanent exhaust. */
+    const bool drifting = fabsf(vehicle->steering) > 0.62f &&
+                          vehicle->speed > 17.0f;
+    const bool offroad = fabsf(vehicle->lateral_offset) >
+                         track_get_road_width() * 0.5f - 0.28f;
+    const bool scraping = fabsf(vehicle->lateral_offset) >
+                          track_get_road_width() * 0.5f - 0.06f;
+
+    for (unsigned wheel = 0; wheel < 2; wheel++)
+    {
+        const float side = wheel == 0 ? -0.72f : 0.72f;
+        const float wobble = sinf(effect_phase + (float)wheel * 1.7f);
+        const float forward = -2.12f - speed_ratio * 0.20f;
+        const float center[3] =
+        {
+            pose->position[0] + pose->right[0] * (vehicle->lateral_offset + side) +
+                pose->forward[0] * forward,
+            pose->position[1] + 0.30f + fabsf(wobble) * 0.12f,
+            pose->position[2] + pose->right[2] * (vehicle->lateral_offset + side) +
+                pose->forward[2] * forward
+        };
+        const float size = offroad ? 0.30f : 0.22f;
+        float a[3], b[3], c[3], d[3];
+        effect_point(center, pose->right, -size, -size * 0.55f, 0.0f, a);
+        effect_point(center, pose->right, size, -size * 0.55f, 0.0f, b);
+        effect_point(center, pose->right, size, size * 0.55f, 0.0f, c);
+        effect_point(center, pose->right, -size, size * 0.55f, 0.0f, d);
+        if (offroad)
+            effect_add_quad(a, b, c, d, 0.74f, 0.61f, 0.39f, 0.38f);
+        else if (drifting)
+            effect_add_quad(a, b, c, d, 0.72f, 0.77f, 0.82f, 0.25f);
+
+        if (scraping)
+        {
+            const float spark_size = 0.10f;
+            effect_point(center, pose->right, -spark_size, -0.05f, 0.10f,
+                         a);
+            effect_point(center, pose->right, spark_size, -0.05f, 0.10f,
+                         b);
+            effect_point(center, pose->right, spark_size * 0.55f, 0.10f,
+                         0.10f, c);
+            effect_point(center, pose->right, -spark_size * 0.55f, 0.10f,
+                         0.10f, d);
+            effect_add_quad(a, b, c, d, 1.0f, 0.63f, 0.20f, 0.92f);
+        }
+    }
+
+    if (effect_vertex_count > 0)
+        GSPGPU_FlushDataCache(effect_buffer,
+                              (u32)(effect_vertex_count * sizeof(RenderVertex)));
+}
+
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
 {
     C3D_Mtx view_projection;
@@ -654,6 +797,25 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_DrawArrays(GPU_TRIANGLES, 0,
         (int)(scene_vertex_count - player_car_glass_vertex_start -
               player_car_glass_vertex_count));
+
+    if (effect_vertex_count > 0)
+    {
+        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+                       GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
+                       GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+        C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+        C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+        C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+        BufInfo_Init(&render_buffers);
+        BufInfo_Add(&render_buffers, effect_buffer,
+                    sizeof(RenderVertex), 3, 0x210);
+        C3D_SetBufInfo(&render_buffers);
+        C3D_DrawArrays(GPU_TRIANGLES, 0, (int)effect_vertex_count);
+        C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+                       GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
+                       GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+    }
 }
 
 bool render_init(void)
@@ -801,6 +963,11 @@ bool render_init(void)
     if (scene_vertex_count == 0)
         return false;
 
+    effect_buffer = (RenderVertex*)linearAlloc(
+        MAX_EFFECT_VERTICES * sizeof(RenderVertex));
+    if (effect_buffer == NULL)
+        return false;
+
     vertex_buffer = (RenderVertex*)linearAlloc(scene_vertex_count * sizeof(RenderVertex));
     if (vertex_buffer == NULL)
         return false;
@@ -826,6 +993,9 @@ void render_draw(float slider)
 {
     const float iod = slider / 3.0f;
     update_player_car_transform();
+    TrackPose pose;
+    if (vehicle_get_track_pose(&pose))
+        update_speed_effects(&pose, vehicle_get_state());
 
     render_draw_eye(target_left, -iod);
 
@@ -860,6 +1030,13 @@ void render_exit(void)
     {
         C3D_TexDelete(&paint_texture);
         paint_texture_ready = false;
+    }
+
+    if (effect_buffer != NULL)
+    {
+        linearFree(effect_buffer);
+        effect_buffer = NULL;
+        effect_vertex_count = 0;
     }
 
     if (vertex_buffer != NULL)
