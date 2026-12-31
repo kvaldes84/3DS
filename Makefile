@@ -9,12 +9,11 @@ endif
 TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
-# Application identity and source layout.
 TARGET      := ArcadeRacer
 BUILD       := build
 SOURCES     := source
 DATA        := data
-INCLUDES    := include
+INCLUDES    := source include
 GRAPHICS    := gfx
 GFXBUILD    := $(BUILD)
 ROMFS       := romfs
@@ -23,7 +22,6 @@ APP_TITLE       := ArcadeRacer
 APP_DESCRIPTION := 3D arcade racing game
 APP_AUTHOR      := ArcadeRacer Project
 
-# Nintendo 3DS / New Nintendo 3DS ARM11 target.
 ARCH := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 
 CFLAGS := -g -Wall -Wextra -O2 -mword-relocations \
@@ -33,12 +31,12 @@ CFLAGS += $(INCLUDE) -D__3DS__
 ASFLAGS := -g $(ARCH)
 LDFLAGS = -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-# Stage 0 uses libctru only. citro3d/citro2d are added when their systems land.
-LIBS := -lctru -lm
+# citro2d uses citro3d; link both before libctru.
+LIBS := -lcitro2d -lcitro3d -lctru -lm
 LIBDIRS := $(CTRULIB)
 
 #---------------------------------------------------------------------------------
-# Build rules below follow the official devkitPro 3DS application template.
+# Build rules follow the official devkitPro 3DS application template.
 #---------------------------------------------------------------------------------
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 
@@ -51,13 +49,13 @@ export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
 
 export DEPSDIR := $(CURDIR)/$(BUILD)
 
-CFILES     := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
-CPPFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
-SFILES     := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
-PICAFILES  := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.v.pica)))
-SHLISTFILES:= $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.shlist)))
-GFXFILES   := $(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.t3s)))
-BINFILES   := $(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.*)))
+CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+CPPFILES    := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+SFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+PICAFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.v.pica)))
+SHLISTFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.shlist)))
+GFXFILES    := $(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.t3s)))
+BINFILES    := $(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.*)))
 
 ifeq ($(strip $(CPPFILES)),)
 export LD := $(CC)
@@ -157,6 +155,22 @@ $(OUTPUT).elf : $(OFILES)
 %.shbin.o %_shbin.h : %.shbin
 	$(SILENTMSG) $(notdir $<)
 	$(bin2o)
+
+# Assemble PICA200 vertex shaders into binary shader objects.
+define shader-as
+	$(eval CURBIN := $*.shbin)
+	$(eval DEPSFILE := $(DEPSDIR)/$*.shbin.d)
+	echo "$(CURBIN).o: $<" > $(DEPSFILE)
+	echo "extern const u8" `(echo $(CURBIN) | sed -e 's/^\\([0-9]\\)/_\\1/' | tr . _)`"_end[];" > `(echo $(CURBIN) | tr . _)`.h
+	echo "extern const u8" `(echo $(CURBIN) | sed -e 's/^\\([0-9]\\)/_\\1/' | tr . _)`"[];" >> `(echo $(CURBIN) | tr . _)`.h
+	echo "extern const u32" `(echo $(CURBIN) | sed -e 's/^\\([0-9]\\)/_\\1/' | tr . _)`"_size;" >> `(echo $(CURBIN) | tr . _)`.h
+	picasso -o $(CURBIN) $<
+	bin2s $(CURBIN) | $(AS) -o $*.shbin.o
+endef
+
+%.shbin.o %_shbin.h : %.v.pica
+	@echo $(notdir $<)
+	@$(call shader-as)
 
 -include $(DEPSDIR)/*.d
 
