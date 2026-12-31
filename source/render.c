@@ -113,6 +113,17 @@ static void add_quad(float ax, float ay, float az,
 }
 
 
+static void add_quad_points(const float a[3], const float b[3],
+                              const float c[3], const float d[3],
+                              float red, float green, float blue)
+{
+    add_quad(a[0], a[1], a[2],
+             b[0], b[1], b[2],
+             c[0], c[1], c[2],
+             d[0], d[1], d[2],
+             red, green, blue);
+}
+
 static void add_wheel(float center_x, float center_z)
 {
     const unsigned segments = 10;
@@ -231,8 +242,8 @@ static void build_player_car(void)
                     green = 0.065f;
                     blue = 0.035f;
                 }
-                add_quad(previous[side], ring[side], ring[next],
-                         previous[next], red, green, blue);
+                add_quad_points(previous[side], ring[side], ring[next],
+                                previous[next], red, green, blue);
             }
         }
         memcpy(previous, ring, sizeof(previous));
