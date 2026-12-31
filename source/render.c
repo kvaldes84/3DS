@@ -44,7 +44,6 @@ static C3D_Tex asphalt_texture;
 static bool asphalt_texture_ready = false;
 static C3D_Tex paint_texture;
 static bool paint_texture_ready = false;
-static C3D_FogLut scene_fog_lut;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
@@ -392,21 +391,23 @@ static void build_player_car(void)
               0.82f, 0.44f, 2.12f, 0.75f, 0.44f, 2.12f,
              0.95f, 0.36f, 0.055f);
 
-    /* The NSX canopy is a separate, low fastback volume, not a box on top
-       of the chassis. Its windscreen is swept back; rear glass is steep. */
-    add_quad(-0.67f, 0.585f, 0.67f, 0.67f, 0.585f, 0.67f,
-              0.545f, 1.105f, 0.075f, -0.545f, 1.105f, 0.075f,
-             0.015f, 0.065f, 0.105f);
-    add_quad(-0.545f, 1.105f, 0.075f, 0.545f, 1.105f, 0.075f,
-              0.545f, 1.165f, -0.57f, -0.545f, 1.165f, -0.57f,
-             0.015f, 0.075f, 0.17f);
-    add_quad(-0.545f, 1.165f, -0.57f, 0.545f, 1.165f, -0.57f,
-              0.68f, 0.59f, -1.20f, -0.68f, 0.59f, -1.20f,
-             0.012f, 0.055f, 0.095f);
-
-    /* Side glazing, B-pillars and quarter glass are separate surfaces. */
+    /* The steeply swept windshield and sloping rear hatch glass are
+       reflective glass; the roof between them remains blue painted metal. */
     player_car_glass_vertex_start = scene_vertex_count;
     use_matcap_uv = true;
+    add_quad(-0.67f, 0.585f, 0.67f, 0.67f, 0.585f, 0.67f,
+              0.545f, 1.105f, 0.075f, -0.545f, 1.105f, 0.075f,
+             0.035f, 0.11f, 0.19f);
+    use_matcap_uv = false;
+    add_quad(-0.545f, 1.105f, 0.075f, 0.545f, 1.105f, 0.075f,
+              0.545f, 1.165f, -0.57f, -0.545f, 1.165f, -0.57f,
+             0.018f, 0.13f, 0.55f);
+    use_matcap_uv = true;
+    add_quad(-0.545f, 1.165f, -0.57f, 0.545f, 1.165f, -0.57f,
+              0.68f, 0.59f, -1.20f, -0.68f, 0.59f, -1.20f,
+             0.025f, 0.10f, 0.17f);
+
+    /* Side glazing and rear-quarter glass share the reflective glass pass. */
     add_quad(-0.69f, 0.61f, 0.60f, -0.55f, 1.08f, 0.10f,
              -0.55f, 1.12f, -0.50f, -0.72f, 0.64f, -0.64f,
              0.025f, 0.12f, 0.19f);
@@ -748,11 +749,8 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_BindProgram(&shader_program);
     C3D_SetAttrInfo(&render_attributes);
     C3D_SetBufInfo(&render_buffers);
-    C3D_DepthMap(false, -10.0f, 0.0f);
+    C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
-    C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, true);
-    C3D_FogColor(0x00D8B068);
-    C3D_FogLutBind(&scene_fog_lut);
 
     TrackPose player_pose;
     if (!vehicle_get_track_pose(&player_pose))
@@ -877,7 +875,6 @@ bool render_init(void)
     citro3d_ready = true;
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
-    FogLut_Exp(&scene_fog_lut, 0.0105f, 1.0f, 0.1f, 160.0f);
 
     target_left = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
     target_right = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
