@@ -161,16 +161,19 @@ static void add_quad_points(const float a[3], const float b[3],
 }
 
 static void add_wheel(float center_x, float center_z,
-                      float radius_y, float radius_z)
+                      float radius_y, float radius_z, float tire_width)
 {
-    const unsigned segments = 16;
+    const unsigned segments = 20;
     const float pi = 3.14159265359f;
-    const float inner_x = center_x * 0.77f;
-    const float outer_x = center_x;
+    const float side = center_x < 0.0f ? -1.0f : 1.0f;
+    const float outer_x = center_x + side * tire_width * 0.5f;
+    const float inner_x = center_x - side * tire_width * 0.5f;
     const float center_y = radius_y;
-    const float rim_radius_y = radius_y * 0.61f;
-    const float rim_radius_z = radius_z * 0.61f;
+    const float rim_radius_y = radius_y * 0.64f;
+    const float rim_radius_z = radius_z * 0.64f;
 
+    /* Rounded tire carcass with front/rear stagger matching the original
+       205/50ZR15 and 225/50ZR16 fitment. */
     for (unsigned i = 0; i < segments; i++)
     {
         const float a0 = (float)i * 2.0f * pi / (float)segments;
@@ -179,69 +182,47 @@ static void add_wheel(float center_x, float center_z,
         const float y1 = center_y + cosf(a1) * radius_y;
         const float z0 = center_z + sinf(a0) * radius_z;
         const float z1 = center_z + sinf(a1) * radius_z;
-        const float shade = (i & 1u) ? 0.055f : 0.085f;
-
+        const float shade = (i & 1u) ? 0.035f : 0.052f;
         add_quad(inner_x, y0, z0, outer_x, y0, z0,
                  outer_x, y1, z1, inner_x, y1, z1,
-                 shade, shade + 0.008f, shade + 0.012f);
+                 shade, shade + 0.004f, shade + 0.008f);
 
-        const float rim_y0 = center_y + cosf(a0) * rim_radius_y;
-        const float rim_y1 = center_y + cosf(a1) * rim_radius_y;
-        const float rim_z0 = center_z + sinf(a0) * rim_radius_z;
-        const float rim_z1 = center_z + sinf(a1) * rim_radius_z;
-        const float hub_x = outer_x + (center_x > 0.0f ? 0.012f : -0.012f);
-        add_triangle(hub_x, center_y, center_z,
-                     hub_x, rim_y0, rim_z0,
-                     hub_x, rim_y1, rim_z1,
-                     (i & 1u) ? 0.43f : 0.64f,
-                     (i & 1u) ? 0.48f : 0.69f,
-                     (i & 1u) ? 0.53f : 0.73f);
+        const float ry0 = center_y + cosf(a0) * rim_radius_y;
+        const float ry1 = center_y + cosf(a1) * rim_radius_y;
+        const float rz0 = center_z + sinf(a0) * rim_radius_z;
+        const float rz1 = center_z + sinf(a1) * rim_radius_z;
+        add_triangle(outer_x + side * 0.002f, center_y, center_z,
+                     outer_x + side * 0.002f, ry0, rz0,
+                     outer_x + side * 0.002f, ry1, rz1,
+                     (i & 1u) ? 0.42f : 0.60f,
+                     (i & 1u) ? 0.46f : 0.65f,
+                     (i & 1u) ? 0.52f : 0.72f);
     }
 
-    const float hub_x = outer_x + (center_x > 0.0f ? 0.018f : -0.018f);
-    /* Five machined spokes and a recessed hub make the NSX period alloy
-       wheel read as a wheel rather than a flat silver disc. */
+    /* Five-spoke forged alloy face and central hub. */
     for (unsigned spoke = 0; spoke < 5; spoke++)
     {
-        const float angle = (float)spoke * 1.25663706144f + 0.12f;
-        const float angle_a = angle - 0.12f;
-        const float angle_b = angle + 0.12f;
-        const float outer_radius = 0.19f;
-        const float inner_radius = 0.075f;
-        const float spoke_center_y = center_y;
-        const float y_a = spoke_center_y + cosf(angle_a) * outer_radius;
+        const float angle = (float)spoke * 1.25663706144f + 0.10f;
+        const float angle_a = angle - 0.11f;
+        const float angle_b = angle + 0.11f;
+        const float outer_radius = radius_y * 0.54f;
+        const float inner_radius = radius_y * 0.15f;
+        const float y_a = center_y + cosf(angle_a) * outer_radius;
         const float z_a = center_z + sinf(angle_a) * outer_radius;
-        const float y_b = spoke_center_y + cosf(angle_b) * outer_radius;
+        const float y_b = center_y + cosf(angle_b) * outer_radius;
         const float z_b = center_z + sinf(angle_b) * outer_radius;
-        const float y_inner = spoke_center_y + cosf(angle) * inner_radius;
-        const float z_inner = center_z + sinf(angle) * inner_radius;
-        add_triangle(hub_x, y_inner, z_inner,
-                     hub_x, y_a, z_a, hub_x, y_b, z_b,
-                     0.72f, 0.76f, 0.81f);
+        const float y_c = center_y + cosf(angle) * inner_radius;
+        const float z_c = center_z + sinf(angle) * inner_radius;
+        add_triangle(outer_x + side * 0.008f, y_a, z_a,
+                     outer_x + side * 0.008f, y_b, z_b,
+                     outer_x + side * 0.008f, y_c, z_c,
+                     0.67f, 0.72f, 0.79f);
     }
-    const float cap = 0.065f;
-    for (unsigned i = 0; i < 6; i++)
-    {
-        const float a0 = (float)i * 2.0f * pi / 6.0f;
-        const float a1 = (float)(i + 1u) * 2.0f * pi / 6.0f;
-        add_triangle(hub_x, 0.39f, center_z,
-                     hub_x, center_y + cosf(a0) * cap,
-                     center_z + sinf(a0) * cap,
-                     hub_x, center_y + cosf(a1) * cap,
-                     center_z + sinf(a1) * cap,
-                     0.78f, 0.80f, 0.79f);
-    }
+    add_triangle(outer_x + side * 0.010f, center_y, center_z,
+                 outer_x + side * 0.010f, center_y + 0.055f, center_z,
+                 outer_x + side * 0.010f, center_y, center_z + 0.055f,
+                 0.78f, 0.82f, 0.88f);
 }
-
-typedef struct
-{
-    float z;
-    float half_width;
-    float shoulder_y;
-    float shoulder_width;
-    float deck_y;
-    float deck_width;
-} NsxProfile;
 
 static float nsx_profile_value(float a, float b, float t)
 {
@@ -503,10 +484,10 @@ static void build_player_car(void)
 
     /* Five-spoke forged alloy wheels use the factory staggered 15/16-inch
        tire diameters and correct 2.530m axle spacing. */
-    add_wheel(-0.755f, 1.265f, 0.294f, 0.294f);
-    add_wheel( 0.755f, 1.265f, 0.294f, 0.294f);
-    add_wheel(-0.765f, -1.265f, 0.317f, 0.317f);
-    add_wheel( 0.765f, -1.265f, 0.317f, 0.317f);
+    add_wheel(-0.755f, 1.265f, 0.294f, 0.294f, 0.205f);
+    add_wheel( 0.755f, 1.265f, 0.294f, 0.294f, 0.205f);
+    add_wheel(-0.765f, -1.265f, 0.317f, 0.317f, 0.225f);
+    add_wheel( 0.765f, -1.265f, 0.317f, 0.317f, 0.225f);
     nsx_add_wheel_arch(-1.0f, 1.265f, 0.294f);
     nsx_add_wheel_arch( 1.0f, 1.265f, 0.294f);
     nsx_add_wheel_arch(-1.0f, -1.265f, 0.317f);
@@ -581,11 +562,11 @@ static void update_player_car_transform(void)
            units; no post-hoc stretch or camera-relative offset is required. */
         const float body_longitudinal = local->position[2];
         world->position[0] = pose.position[0] +
-            pose.right[0] * local->position[0] * 0.92f +
+            pose.right[0] * local->position[0] +
             pose.forward[0] * body_longitudinal;
         world->position[1] = pose.position[1] + local->position[1];
         world->position[2] = pose.position[2] +
-            pose.right[2] * local->position[0] * 0.92f +
+            pose.right[2] * local->position[0] +
             pose.forward[2] * body_longitudinal;
     }
 }
@@ -1006,25 +987,23 @@ bool render_init(void)
     {
         for (unsigned x = 0; x < 64; x++)
         {
-            const float u = ((float)x - 31.5f) / 31.5f;
-            const float v = ((float)y - 31.5f) / 31.5f;
-            const float radius = sqrtf(u * u + v * v);
-            const float highlight = expf(-((u + 0.34f) * (u + 0.34f) * 17.0f +
-                                           (v - 0.38f) * (v - 0.38f) * 27.0f));
-            const float horizon = 1.0f - fminf(1.0f, fmaxf(0.0f, (v + 0.08f) * 1.8f));
-            const float edge = 1.0f - fminf(0.52f, radius * 0.30f);
-            float red = (0.16f + horizon * 0.34f + highlight * 0.62f) * edge;
-            float green = (0.27f + horizon * 0.42f + highlight * 0.58f) * edge;
-            float blue = (0.43f + horizon * 0.44f + highlight * 0.48f) * edge;
-            if (radius > 1.0f)
-            {
-                red *= 0.62f;
-                green *= 0.62f;
-                blue *= 0.62f;
-            }
-            const unsigned r = (unsigned)(fminf(1.0f, red) * 255.0f);
-            const unsigned g = (unsigned)(fminf(1.0f, green) * 255.0f);
-            const unsigned b = (unsigned)(fminf(1.0f, blue) * 255.0f);
+            const float u = (float)x / 63.0f;
+            const float v = (float)y / 63.0f;
+            const float horizon = expf(-((v - 0.50f) * (v - 0.50f) * 190.0f));
+            const float studio = expf(-((u - 0.31f) * (u - 0.31f) * 42.0f +
+                                        (v - 0.82f) * (v - 0.82f) * 105.0f));
+            const float broad = expf(-((u - 0.73f) * (u - 0.73f) * 8.0f +
+                                       (v - 0.76f) * (v - 0.76f) * 15.0f));
+            const float lower = fmaxf(0.0f, (0.42f - v) * 0.75f);
+            float red = 0.055f + horizon * 0.18f + studio * 0.88f +
+                        broad * 0.18f - lower * 0.025f;
+            float green = 0.13f + horizon * 0.30f + studio * 0.88f +
+                          broad * 0.24f - lower * 0.045f;
+            float blue = 0.28f + horizon * 0.46f + studio * 0.82f +
+                         broad * 0.31f - lower * 0.055f;
+            const unsigned r = (unsigned)(fminf(1.0f, fmaxf(0.0f, red)) * 255.0f);
+            const unsigned g = (unsigned)(fminf(1.0f, fmaxf(0.0f, green)) * 255.0f);
+            const unsigned b = (unsigned)(fminf(1.0f, fmaxf(0.0f, blue)) * 255.0f);
             const u16 pixel = (u16)(((r >> 3) << 11) |
                                     ((g >> 2) << 5) | (b >> 3));
             const unsigned morton =
