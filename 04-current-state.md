@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Current visual benchmark branch: `visual/coastal-benchmark`; includes the revised circuit, refined GT coupe, modeled roadside barriers, detailed coastal landmarks, upgraded HUD, kerbs, distant mountain silhouettes, and chase-camera smoothing
-- Current stage: Stage 4 — coastal visual benchmark
+- Current visual benchmark branch: `visual/coastal-benchmark`; includes the asymmetric coastal circuit, textured road and vehicle body materials, directional face lighting, a graded sky dome, wave-shaded ocean, more detailed 3D pine/palm trees, refined GT coupe, modeled roadside barriers, coastal landmarks, kerbs, mountain silhouettes, and chase-camera smoothing
+- Current stage: Stage 4 — retro 3D visual production pipeline
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
 ## Implemented
@@ -55,22 +55,36 @@ The owner tested the Stage 3 driving milestone in Azahar and confirmed that acce
 
 Earlier graphics testing also confirmed that the top-screen 3D scene and bottom-screen Citro2D HUD render together. The emulator test did not provide a physical 3D slider or controller.
 
-The owner tested the earlier coastal benchmark in Azahar and reported that the course still felt too circular and the player vehicle was not visible. The vehicle issue was traced to incorrect vertical coordinates after the track origin changed. The current branch corrects the vehicle-local placement and upgrades the coupe with faceted body panels, sloped glazing, side skirts, mirrors, detailed ten-sided tires, machined wheel faces, rear lighting, diffuser, number plate, and rear wing. The asymmetric grand-prix circuit retains long straights and broad sweepers; its control polygon was checked for convexity and the sampled spline for self-intersections. Track edge kerbs, coastal mountain silhouettes, denser vegetation, two modeled roadside safety-barrier runs with vertical rail profiles correctly oriented along the circuit, lighthouse lantern glazing, hut doors/windows, and a revised racing telemetry HUD have been added. The chase camera smooths position and heading once per frame before stereo rendering. The owner tested the coastal visual milestone in Azahar and confirmed that the car is visible while driving, the road is clear, the coastal environment is present, the HUD operates, and driving is functional. The owner also identified that the vehicle disappears when stationary, the car proportions read as an RC car, and the presentation remains too rudimentary. The latest correction scales/recenters the model longitudinally, reframes the chase camera, increases the scene vertex budget to avoid starving the player model, and changes the speed display to mph. These latest corrections are awaiting CI and another runtime validation. Physical stereoscopic depth, slider response, New Nintendo 3DS XL frame rate, and real-device input remain unverified.
+The owner tested the earlier coastal benchmark in Azahar and confirmed that the car was visible while driving, the road was clear, the coastal environment was present, the HUD operated, and driving was functional. The owner reported that the vehicle disappeared while stationary, the proportions read as an RC car, and the overall presentation remained rudimentary. The latest correction scales and recenters the car model, reframes the chase camera, increases the scene vertex budget, and changes the speed display to mph. Those fixes have compiled successfully but still need runtime confirmation.
+
+The visual direction is now explicitly **retro-styled 3D, not low-poly as a hard constraint**. Geometry detail should be selected for silhouette and visual quality, then optimized to the 3DS budget. The target is a polished retro arcade racer with richer 3D vehicle models, textured road and environment surfaces, deliberate color grading, atmospheric depth, and arcade-era graphic language.
+
+Current graphics additions on `visual/coastal-benchmark`:
+- Dedicated UV-enabled track buffer with 128×128 procedural asphalt texture, PICA200 RGB565 storage, 8×8 Morton tiling, repeat wrapping and linear filtering.
+- Separate 64×64 metallic-paint material pass for the player car's primary body panels; glass, tires, lights and trim remain separately colored.
+- Static directional face lighting baked into track, environment and vehicle triangles at initialization, avoiding per-frame lighting work.
+- Layered four-sided pine trees and radial-frond palm trees, replacing single-plane foliage silhouettes.
+- Increased ocean tessellation with static wave forms and selected sunlight glints.
+- Inward-facing sky dome with a multi-band horizon-to-zenith color grade.
+- Increased environment vertex capacity to 16,384 to accommodate the added scenery geometry.
+
+The owner has not yet tested these latest visual changes. CI verifies compilation, shader assembly, linking, output validation and package creation; it does not establish visual correctness, stationary car visibility, frame rate or stereo behavior. Physical stereoscopic depth, slider response, New Nintendo 3DS XL performance and real-device input remain unverified.
 
 ## Build history
 
 - Initial generated track and distance-query build: https://github.com/kvaldes84/3DS/actions/runs/53003865321 — successful.
 - Track-follow camera build: https://github.com/kvaldes84/3DS/actions/runs/53004118820 — successful.
 - Player driving, input, dynamic car, and HUD build: https://github.com/kvaldes84/3DS/actions/runs/53004854427 — successful.\n- Documentation update build: https://github.com/kvaldes84/3DS/actions/runs/53005031422 — successful.
-- Previous compiler output contained no source warnings. The only remaining warning was emitted by the devkitARM linker about the toolchain's `crtn.o` GNU-stack note. The current modeling-polish branch is awaiting CI validation.
+- Builds #78–#83 passed after the latest renderer, vehicle material, lighting and environment changes. Build #84 covers the sky dome and final ocean/foliage refinements and is currently pending.
 
 Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
 ## Next steps
 
-1. Validate the stationary vehicle visibility, improved GT proportions/camera framing, and mph HUD in Azahar.
-2. Extend the material pipeline to road markings, shoulders, vehicle paint/glass, and environmental surfaces; then move to richer vehicle and scenery models, using 80's Overdrive as a visual-density and color-design reference rather than copying its sprite-based rendering architecture.
-3. Check scene stability and frame pacing with stereoscopic rendering enabled and disabled.
+1. Finish CI validation for the current retro visual-production pass.
+2. Audit and improve the player car silhouette and stationary camera framing; then add proper front/rear vehicle detail and material separation.
+3. Extend the material pipeline to road markings, shoulders, glass, metal trim, beach, vegetation, buildings and mountain surfaces.
+4. Check scene stability and frame pacing with stereoscopic rendering enabled and disabled.
 4. Continue the driving foundation with road-edge collision response and lap timing.
 5. Build race states, countdown, results, and opponent simulation.
 
