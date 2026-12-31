@@ -118,10 +118,11 @@ static void add_triangle(const TrackSample* a,
     if (normal_length > 0.0001f)
         diffuse = fabsf((nx * -0.36f + ny * 0.86f + nz * 0.36f) /
                         normal_length);
+    /* Warm sunlight with cool ambient fill, baked into the road mesh. */
     const float intensity = 0.68f + 0.32f * diffuse;
-    red = fminf(1.0f, red * intensity * 1.025f);
-    green = fminf(1.0f, green * intensity);
-    blue = fminf(1.0f, blue * intensity * 0.95f);
+    red = fminf(1.0f, red * intensity * 1.04f);
+    green = fminf(1.0f, green * intensity * 1.015f);
+    blue = fminf(1.0f, blue * intensity * 1.02f);
 
     add_vertex(a->x, a->y, a->z, red, green, blue);
     add_vertex(b->x, b->y, b->z, red, green, blue);
