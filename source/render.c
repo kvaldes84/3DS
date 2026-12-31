@@ -130,6 +130,10 @@ bool render_init(void)
 
     citro3d_ready = true;
 
+    /* PICA200 uses reverse-Z: near values are larger, so clear depth to zero. */
+    C3D_DepthMap(true, -1.0f, 0.0f);
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+
     target_left = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
     target_right = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
     if (target_left == NULL || target_right == NULL)
