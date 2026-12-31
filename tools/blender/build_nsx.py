@@ -215,7 +215,7 @@ def add_wheel(label, x, zlong, radius, tire_width, center_height, tire, alloy, d
               zlong + math.sin(angle)*r1,
               center_height + math.cos(angle)*r1)
         # Narrow tapered spoke extruded across the wheel face.
-        width = radius*.075
+        width = radius*.11
         tangent = (math.cos(angle)*width, -math.sin(angle)*width)
         pts = [
             (p0[0], p0[1]+tangent[0], p0[2]+tangent[1]),
@@ -231,6 +231,7 @@ def build_scene():
     clear_scene()
     paint = material("PAINT_BLUE", (.018, .075, .48), .72, .24)
     glass = material("GLASS_TINT", (.012, .035, .075), .42, .16)
+    greenhouse = material("GREENHOUSE_BLACK", (.008, .012, .020), .08, .34)
     matte = material("MATTE_TRIM", (.025, .032, .045), .08, .48)
     tire = material("TIRE_RUBBER", (.018, .020, .024), .0, .82)
     alloy = material("ALLOY_SILVER", (.48, .54, .62), .82, .24)
@@ -257,7 +258,7 @@ def build_scene():
         for j in range(5):
             faces.append((s*6+j,s*6+j+1,(s+1)*6+j+1,(s+1)*6+j))
     faces.extend([(0,5,4,3,2,1),(18,19,20,21,22,23)])
-    cabin=make_mesh("NSX_GREENHOUSE_PAINT",cabin_verts,faces,paint)
+    cabin=make_mesh("NSX_GREENHOUSE_BLACK",cabin_verts,faces,greenhouse)
     add_bevel(cabin,.012,2)
 
     # Glazing is split into individual windshield, rear hatch and side windows.
@@ -271,11 +272,11 @@ def build_scene():
             (side*.57,1.035,-.34),(side*.625,.68,-.77)],glass)
         # A/B/C pillars and side-window frames.
         add_curve_mesh("NSX_A_PILLAR",[
-            (side*.65,.94,.58),(side*.58,.59,1.10)],paint,.035)
+            (side*.65,.94,.58),(side*.58,.59,1.10)],greenhouse,.035)
         add_curve_mesh("NSX_B_PILLAR",[
-            (side*.61,.15,.68),(side*.58,.10,1.12)],paint,.026)
+            (side*.61,.15,.68),(side*.58,.10,1.12)],greenhouse,.026)
         add_curve_mesh("NSX_C_PILLAR",[
-            (side*.63,-.78,.61),(side*.57,-.43,1.10)],paint,.038)
+            (side*.63,-.78,.61),(side*.57,-.43,1.10)],greenhouse,.038)
         # NSX side intake, sculpted as a recessed dark opening with a painted rim.
         add_panel("NSX_SIDE_INTAKE",[
             (side*.884,.36,-.78),(side*.884,.36,-.28),
@@ -283,6 +284,8 @@ def build_scene():
         add_curve_mesh("NSX_INTAKE_RIM",[
             (side*.89,-.80,.35),(side*.89,-.25,.35),
             (side*.87,-.16,.49),(side*.87,-.74,.50)],paint,.018)
+        # Door handles sit at the leading edge of the black B-pillar.
+        add_box("NSX_DOOR_HANDLE",(side*.884,.12,.68),(.025,.16,.035),matte,.012)
         # Mirrors sit on the forward window corners.
         add_box("NSX_MIRROR_STEM",(side*.77,.76,.70),(.075,.16,.055),matte,.018)
         add_box("NSX_MIRROR_HOUSING",(side*.84,.78,.74),(.19,.22,.13),paint,.045)
@@ -304,6 +307,9 @@ def build_scene():
             add_curve_mesh("NSX_WHEEL_ARCH_LIP",arch,paint,.018)
 
     # Rear fascia: full-width lamp signature, dark grille and deep bumper.
+    # Integrated tail spoiler and its high-mounted stop lamp follow the factory body description.
+    add_box("NSX_REAR_SPOILER",(0,-2.075,.505),(1.38,.12,.055),paint,.025)
+    add_box("NSX_HIGH_MOUNT_STOP_LAMP",(0,-2.14,.535),(.31,.022,.018),red,.008)
     add_box("NSX_REAR_LAMP_BAR",(0,-2.12,.43),(1.18,.045,.105),red,.018)
     for side in (-1,1):
         add_box("NSX_REAR_CORNER_LAMP",(side*.61,-2.09,.42),(.13,.06,.13),red,.025)
@@ -319,6 +325,8 @@ def build_scene():
 
     # Front fascia and closed pop-up headlamp covers.
     add_box("NSX_FRONT_GRILLE",(0,2.12,.285),(.86,.055,.09),black,.018)
+    for side in (-1,1):
+        add_box("NSX_FRONT_SIDE_INTAKE",(side*.49,2.105,.285),(.22,.05,.075),black,.014)
     add_box("NSX_FRONT_LIP",(0,2.16,.205),(1.35,.12,.055),matte,.018)
     for side in (-1,1):
         add_box("NSX_POPUP_HEADLAMP",(side*.57,1.83,.455),(.39,.30,.035),paint,.035)
