@@ -61,8 +61,8 @@ static void point_on_pose(const TrackPose* pose, float lateral,
 
 static bool get_inward_side(const TrackPose* pose, float* side)
 {
-    const float center_x = 8.0f;
-    const float center_z = -8.0f;
+    const float center_x = 0.0f;
+    const float center_z = 0.0f;
     const float toward_x = center_x - pose->position[0];
     const float toward_z = center_z - pose->position[2];
     const float dot = toward_x * pose->right[0] +
@@ -109,7 +109,7 @@ static void build_island_interior(void)
     const float track_length = track_get_length();
     const float road_half = track_get_road_width() * 0.5f;
     const unsigned segments = 80;
-    const float center[3] = { 8.0f, -1.24f, -8.0f };
+    const float center[3] = { 0.0f, -1.24f, 0.0f };
 
     for (unsigned i = 0; i < segments; i++)
     {
