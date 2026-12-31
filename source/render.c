@@ -421,19 +421,19 @@ static void build_player_car(void)
     player_car_glass_vertex_start = scene_vertex_count;
     use_matcap_uv = true;
     add_quad(-0.70f, 0.56f, 0.63f, 0.70f, 0.56f, 0.63f,
-              0.55f, 1.10f, 0.10f, -0.55f, 1.10f, 0.10f,
+              0.55f, 1.23f, 0.10f, -0.55f, 1.23f, 0.10f,
              0.055f, 0.17f, 0.24f);
-    add_quad(-0.55f, 1.10f, 0.10f, 0.55f, 1.10f, 0.10f,
-              0.55f, 1.10f, -0.60f, -0.55f, 1.10f, -0.60f,
+    add_quad(-0.55f, 1.23f, 0.10f, 0.55f, 1.23f, 0.10f,
+              0.55f, 1.23f, -0.60f, -0.55f, 1.23f, -0.60f,
              0.018f, 0.13f, 0.58f);
     add_quad(-0.55f, 1.02f, -0.60f, 0.55f, 1.02f, -0.60f,
               0.68f, 0.55f, -1.30f, -0.68f, 0.55f, -1.30f,
              0.045f, 0.15f, 0.23f);
-    add_quad(-0.82f, 0.57f, 0.54f, -0.55f, 1.06f, 0.12f,
-             -0.55f, 1.06f, -0.60f, -0.88f, 0.58f, -0.82f,
+    add_quad(-0.82f, 0.57f, 0.54f, -0.55f, 1.17f, 0.12f,
+             -0.55f, 1.17f, -0.60f, -0.88f, 0.58f, -0.82f,
              0.035f, 0.12f, 0.20f);
     add_quad(0.82f, 0.57f, 0.54f, 0.88f, 0.58f, -0.82f,
-              0.55f, 1.06f, -0.60f, 0.55f, 1.06f, 0.12f,
+              0.55f, 1.17f, -0.60f, 0.55f, 1.17f, 0.12f,
              0.045f, 0.15f, 0.24f);
     player_car_glass_vertex_count =
         scene_vertex_count - player_car_glass_vertex_start;
@@ -441,7 +441,7 @@ static void build_player_car(void)
 
     /* Narrow blue A/B pillars and body-colored mirrors. */
     add_quad(-0.86f, 0.58f, 0.48f, -0.78f, 0.62f, 0.44f,
-             -0.52f, 1.10f, 0.10f, -0.57f, 1.10f, 0.10f,
+             -0.52f, 1.23f, 0.10f, -0.57f, 1.23f, 0.10f,
              0.018f, 0.12f, 0.52f);
     add_quad(0.86f, 0.58f, 0.48f, 0.57f, 1.02f, 0.10f,
              0.52f, 1.02f, 0.10f, 0.78f, 0.62f, 0.44f,
@@ -508,10 +508,10 @@ static void build_player_car(void)
              0.20f, 0.24f, 0.30f);
 
     /* Four road-sized tires and silver period-correct alloy wheels. */
-    add_wheel(-0.84f, 1.08f, 0.30f, 0.30f);
-    add_wheel( 0.84f, 1.08f, 0.30f, 0.30f);
-    add_wheel(-0.84f, -1.28f, 0.32f, 0.32f);
-    add_wheel( 0.84f, -1.28f, 0.32f, 0.32f);
+    add_wheel(-0.82f, 1.265f, 0.30f, 0.30f);
+    add_wheel( 0.82f, 1.265f, 0.30f, 0.30f);
+    add_wheel(-0.83f, -1.265f, 0.32f, 0.32f);
+    add_wheel( 0.83f, -1.265f, 0.32f, 0.32f);
 
     /* Wide rear light panel, amber indicators, reverse lamps and plate. */
     add_quad(-0.62f, 0.39f, -2.205f, 0.62f, 0.39f, -2.205f,
@@ -540,10 +540,10 @@ static void build_player_car(void)
 
     /* Four shaped arches follow the tire radius and give the body its
        characteristic rounded front and rear fender shoulders. */
-    add_nsx_wheel_arch(-1.0f, 1.08f);
-    add_nsx_wheel_arch( 1.0f, 1.08f);
-    add_nsx_wheel_arch(-1.0f, -1.28f);
-    add_nsx_wheel_arch( 1.0f, -1.28f);
+    add_nsx_wheel_arch(-1.0f, 1.265f);
+    add_nsx_wheel_arch( 1.0f, 1.265f);
+    add_nsx_wheel_arch(-1.0f, -1.265f);
+    add_nsx_wheel_arch( 1.0f, -1.265f);
 
     /* Fine engine-cover cooling slots and front intake detail. */
     for (unsigned vent = 0; vent < 5; vent++)
