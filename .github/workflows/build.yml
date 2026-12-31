@@ -21,14 +21,14 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
+          sudo apt-get install -y blender python3-numpy libegl1 libgl1-mesa-dri
           blender --version
           blender --background --python-expr "import numpy; print('NumPy:', numpy.__version__)"
 
       - name: Build editable NSX source and Citro3D mesh
         run: |
           mkdir -p build/assets
-          blender --background --factory-startup \
+          LIBGL_ALWAYS_SOFTWARE=1 blender --background --factory-startup \
             --python tools/blender/build_nsx.py -- \
             --output-dir build/assets --header source/nsx_asset.h
           test -s source/nsx_asset.h
