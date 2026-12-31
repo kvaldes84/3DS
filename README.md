@@ -19,7 +19,7 @@ The build produces `ArcadeRacer.3dsx`, `ArcadeRacer.smdh`, and `ArcadeRacer.elf`
 
 ## Homebrew Launcher SD layout
 
-The CI workflow also creates `ArcadeRacer-homebrew.zip`. Extract its `3ds` directory to the root of the console SD card. The expected application folder is:
+The CI workflow also creates `ArcadeRacer-homebrew.zip`. Extract the downloaded artifact contents to the root of the console SD card. The artifact preserves the top-level `3ds` directory. The expected application folder is:
 
 ```text
 SD:/3ds/ArcadeRacer/ArcadeRacer.3dsx
