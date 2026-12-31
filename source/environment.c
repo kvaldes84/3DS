@@ -292,27 +292,53 @@ static void build_beaches(void)
 
 static void add_pine_tree(const TrackPose* pose, float height, float width)
 {
-    float base_left[3], base_right[3], trunk_top_left[3], trunk_top_right[3];
-    point_on_pose(pose, -width * 0.10f, -0.15f, 0.0f, base_left);
-    point_on_pose(pose, width * 0.10f, -0.15f, 0.0f, base_right);
-    point_on_pose(pose, -width * 0.045f, height * 0.40f, 0.0f, trunk_top_left);
-    point_on_pose(pose, width * 0.045f, height * 0.40f, 0.0f, trunk_top_right);
-    add_quad(base_left, base_right, trunk_top_right, trunk_top_left,
-             0.34f, 0.20f, 0.11f);
-
-    for (unsigned tier = 0; tier < 3; tier++)
+    /* A square trunk and four-sided layered crown remain readable from
+       every camera angle, unlike the earlier single-plane tree silhouettes. */
+    float base[4][3];
+    float trunk_top[4][3];
+    const float trunk_half = width * 0.075f;
+    const float trunk_offsets[4][2] =
     {
-        const float top_height = height * (0.98f - (float)tier * 0.23f);
-        const float bottom_height = height * (0.48f - (float)tier * 0.13f);
-        const float half_width = width * (0.50f - (float)tier * 0.09f);
-        float top[3], left[3], right[3];
+        { -trunk_half, -trunk_half }, { trunk_half, -trunk_half },
+        { trunk_half, trunk_half }, { -trunk_half, trunk_half }
+    };
 
+    for (unsigned i = 0; i < 4; i++)
+    {
+        point_on_pose(pose, trunk_offsets[i][0], -0.15f,
+                      trunk_offsets[i][1], base[i]);
+        point_on_pose(pose, trunk_offsets[i][0] * 0.55f,
+                      height * 0.42f,
+                      trunk_offsets[i][1] * 0.55f, trunk_top[i]);
+    }
+    for (unsigned i = 0; i < 4; i++)
+        add_quad(base[i], base[(i + 1u) & 3u],
+                 trunk_top[(i + 1u) & 3u], trunk_top[i],
+                 0.34f, 0.20f, 0.11f);
+
+    for (unsigned tier = 0; tier < 4; tier++)
+    {
+        const float top_height = height * (0.98f - (float)tier * 0.18f);
+        const float bottom_height = height * (0.56f - (float)tier * 0.105f);
+        const float half_width = width * (0.48f - (float)tier * 0.085f);
+        float top[3];
+        float ring[4][3];
         point_on_pose(pose, 0.0f, top_height, 0.0f, top);
-        point_on_pose(pose, -half_width, bottom_height, 0.0f, left);
-        point_on_pose(pose, half_width, bottom_height, 0.0f, right);
-        const float shade = 0.31f + (float)tier * 0.055f;
-        add_triangle(top, left, right,
-                     0.045f, shade, 0.18f + (float)tier * 0.025f);
+        point_on_pose(pose, -half_width, bottom_height, -half_width, ring[0]);
+        point_on_pose(pose, half_width, bottom_height, -half_width, ring[1]);
+        point_on_pose(pose, half_width, bottom_height, half_width, ring[2]);
+        point_on_pose(pose, -half_width, bottom_height, half_width, ring[3]);
+
+        const float green = 0.27f + (float)tier * 0.045f;
+        const float blue = 0.14f + (float)tier * 0.025f;
+        for (unsigned side = 0; side < 4; side++)
+        {
+            const float side_tint = (side & 1u) ? 0.88f : 1.0f;
+            add_triangle(top, ring[side], ring[(side + 1u) & 3u],
+                         0.035f * side_tint,
+                         green * side_tint,
+                         blue * side_tint);
+        }
     }
 }
 
