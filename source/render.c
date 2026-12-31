@@ -4,10 +4,11 @@
 
 #include "render.h"
 #include "camera.h"
+#include "track.h"
 #include "vshader_shbin.h"
 
 #define CLEAR_COLOR 0x68B0D8FF
-#define MAX_SCENE_VERTICES 512
+#define MAX_SCENE_VERTICES 4096
 
 #define DISPLAY_TRANSFER_FLAGS \
     (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -106,14 +107,13 @@ static void build_scene(void)
 {
     scene_vertex_count = 0;
 
-    /* Grass plane: submitted first so the road and scenery sit above it. */
+    /* Background ground and distant hills. */
     add_quad(-80.0f, -1.075f, -3.0f,
               80.0f, -1.075f, -3.0f,
               80.0f, -1.075f, -75.0f,
              -80.0f, -1.075f, -75.0f,
              0.19f, 0.43f, 0.24f);
 
-    /* Low-poly distant hills break up the otherwise empty horizon. */
     add_triangle(-35.0f, -1.0f, -42.0f,
                  -20.0f,  3.2f, -42.0f,
                   -5.0f, -1.0f, -42.0f,
@@ -122,56 +122,31 @@ static void build_scene(void)
                   -4.0f,  2.2f, -43.0f,
                   12.0f, -1.0f, -43.0f,
                  0.35f, 0.53f, 0.46f);
-    add_triangle(  4.0f, -1.0f, -44.0f,
-                  21.0f,  3.6f, -44.0f,
-                  38.0f, -1.0f, -44.0f,
+    add_triangle(4.0f, -1.0f, -44.0f,
+                 21.0f, 3.6f, -44.0f,
+                 38.0f, -1.0f, -44.0f,
                  0.28f, 0.45f, 0.40f);
 
-    /* Road surface widens toward the camera to establish clear perspective. */
-    add_quad(-1.75f, -1.045f, -3.0f,
-              1.75f, -1.045f, -3.0f,
-              8.60f, -1.045f, -38.0f,
-             -8.60f, -1.045f, -38.0f,
-             0.20f, 0.21f, 0.23f);
+    /* Append the data-driven closed-loop track mesh. */
+    const TrackVertex* track_mesh = track_get_vertices();
+    const size_t track_count = track_get_vertex_count();
+    if (track_mesh != NULL && track_count <=
+        (MAX_SCENE_VERTICES - scene_vertex_count))
+    {
+        for (size_t i = 0; i < track_count; i++)
+        {
+            add_vertex(
+                track_mesh[i].position[0],
+                track_mesh[i].position[1],
+                track_mesh[i].position[2],
+                track_mesh[i].color[0],
+                track_mesh[i].color[1],
+                track_mesh[i].color[2]
+            );
+        }
+    }
 
-    /* Sandy shoulders and bright road-edge lines. */
-    add_quad(-1.75f, -1.035f, -3.0f,
-             -2.05f, -1.035f, -3.0f,
-             -9.05f, -1.035f, -38.0f,
-             -8.60f, -1.035f, -38.0f,
-             0.78f, 0.68f, 0.48f);
-    add_quad( 1.75f, -1.035f, -3.0f,
-              8.60f, -1.035f, -38.0f,
-              9.05f, -1.035f, -38.0f,
-              2.05f, -1.035f, -3.0f,
-             0.78f, 0.68f, 0.48f);
-
-    add_quad(-1.68f, -1.025f, -3.0f,
-             -1.73f, -1.025f, -3.0f,
-             -8.52f, -1.025f, -38.0f,
-             -8.42f, -1.025f, -38.0f,
-             0.93f, 0.90f, 0.77f);
-    add_quad( 1.68f, -1.025f, -3.0f,
-              8.42f, -1.025f, -38.0f,
-              8.52f, -1.025f, -38.0f,
-              1.73f, -1.025f, -3.0f,
-             0.93f, 0.90f, 0.77f);
-
-    /* Broken center line; each dash becomes smaller with distance. */
-    add_quad(-0.035f, -1.018f, -4.5f, 0.035f, -1.018f, -4.5f,
-             0.035f, -1.018f, -6.0f, -0.035f, -1.018f, -6.0f,
-             0.95f, 0.87f, 0.57f);
-    add_quad(-0.045f, -1.018f, -8.5f, 0.045f, -1.018f, -8.5f,
-             0.045f, -1.018f, -10.2f, -0.045f, -1.018f, -10.2f,
-             0.95f, 0.87f, 0.57f);
-    add_quad(-0.060f, -1.018f, -13.5f, 0.060f, -1.018f, -13.5f,
-             0.060f, -1.018f, -15.8f, -0.060f, -1.018f, -15.8f,
-             0.95f, 0.87f, 0.57f);
-    add_quad(-0.075f, -1.018f, -21.0f, 0.075f, -1.018f, -21.0f,
-             0.075f, -1.018f, -24.0f, -0.075f, -1.018f, -24.0f,
-             0.95f, 0.87f, 0.57f);
-
-    /* Roadside trees at three distances and matching road perspective. */
+    /* Initial roadside props flank the start straight. */
     add_tree(-4.15f, -8.0f, 2.55f, 1.0f);
     add_tree( 4.35f, -8.8f, 2.75f, 1.05f);
     add_tree(-6.20f, -15.0f, 2.75f, 0.95f);
@@ -179,16 +154,16 @@ static void build_scene(void)
     add_tree(-9.10f, -27.0f, 2.50f, 0.82f);
     add_tree( 9.45f, -29.0f, 2.70f, 0.85f);
 
-    /* Player car, viewed from behind: dark wheels, red body, rear glass. */
+    /* Player car silhouette at the track start, viewed from behind. */
     add_quad(-0.70f, -0.96f, -3.70f,
              -0.52f, -0.96f, -3.70f,
              -0.52f, -0.56f, -3.70f,
              -0.70f, -0.56f, -3.70f,
              0.055f, 0.060f, 0.070f);
-    add_quad( 0.52f, -0.96f, -3.70f,
-              0.70f, -0.96f, -3.70f,
-              0.70f, -0.56f, -3.70f,
-              0.52f, -0.56f, -3.70f,
+    add_quad(0.52f, -0.96f, -3.70f,
+             0.70f, -0.96f, -3.70f,
+             0.70f, -0.56f, -3.70f,
+             0.52f, -0.56f, -3.70f,
              0.055f, 0.060f, 0.070f);
 
     add_quad(-0.64f, -0.91f, -3.88f,
@@ -197,14 +172,12 @@ static void build_scene(void)
              -0.58f, -0.50f, -4.02f,
              0.78f, 0.10f, 0.09f);
 
-    /* Rear bumper and lower valance. */
     add_quad(-0.67f, -0.91f, -3.84f,
               0.67f, -0.91f, -3.84f,
               0.64f, -0.82f, -3.84f,
              -0.64f, -0.82f, -3.84f,
              0.35f, 0.055f, 0.045f);
 
-    /* Cabin and rear window sit slightly farther away than the rear body. */
     add_quad(-0.43f, -0.52f, -4.04f,
               0.43f, -0.52f, -4.04f,
               0.31f, -0.13f, -4.34f,
@@ -216,18 +189,25 @@ static void build_scene(void)
              -0.25f, -0.19f, -4.32f,
              0.30f, 0.57f, 0.68f);
 
-    /* Tail lamps, license panel and small spoiler. */
-    add_quad(-0.55f, -0.64f, -3.82f, -0.36f, -0.64f, -3.82f,
-             -0.36f, -0.57f, -3.82f, -0.55f, -0.57f, -3.82f,
+    add_quad(-0.55f, -0.64f, -3.82f,
+             -0.36f, -0.64f, -3.82f,
+             -0.36f, -0.57f, -3.82f,
+             -0.55f, -0.57f, -3.82f,
              1.00f, 0.72f, 0.34f);
-    add_quad(0.36f, -0.64f, -3.82f, 0.55f, -0.64f, -3.82f,
-             0.55f, -0.57f, -3.82f, 0.36f, -0.57f, -3.82f,
+    add_quad(0.36f, -0.64f, -3.82f,
+             0.55f, -0.64f, -3.82f,
+             0.55f, -0.57f, -3.82f,
+             0.36f, -0.57f, -3.82f,
              1.00f, 0.72f, 0.34f);
-    add_quad(-0.18f, -0.78f, -3.815f, 0.18f, -0.78f, -3.815f,
-             0.18f, -0.70f, -3.815f, -0.18f, -0.70f, -3.815f,
+    add_quad(-0.18f, -0.78f, -3.815f,
+              0.18f, -0.78f, -3.815f,
+              0.18f, -0.70f, -3.815f,
+             -0.18f, -0.70f, -3.815f,
              0.82f, 0.80f, 0.72f);
-    add_quad(-0.54f, -0.48f, -4.02f, 0.54f, -0.48f, -4.02f,
-             0.50f, -0.43f, -4.10f, -0.50f, -0.43f, -4.10f,
+    add_quad(-0.54f, -0.48f, -4.02f,
+              0.54f, -0.48f, -4.02f,
+              0.50f, -0.43f, -4.10f,
+             -0.50f, -0.43f, -4.10f,
              0.55f, 0.055f, 0.045f);
 }
 
@@ -288,6 +268,9 @@ bool render_init(void)
     AttrInfo_AddLoader(&render_attributes, 1, GPU_FLOAT, 4);
 
     camera_init();
+    if (!track_init())
+        return false;
+
     build_scene();
     if (scene_vertex_count == 0)
         return false;
@@ -326,6 +309,8 @@ void render_draw(float slider)
 
 void render_exit(void)
 {
+    track_exit();
+
     if (vertex_buffer != NULL)
     {
         linearFree(vertex_buffer);
