@@ -20,10 +20,14 @@ static const CameraDefinition camera_definitions[CAMERA_PROFILE_COUNT] =
 };
 
 static CameraProfile active_profile = CAMERA_PROFILE_CHASE;
+static float smoothed_position[3];
+static float smoothed_forward[3];
+static bool camera_has_state;
 
 void camera_init(void)
 {
     active_profile = CAMERA_PROFILE_CHASE;
+    camera_has_state = false;
 }
 
 bool camera_set_profile(CameraProfile profile)
@@ -40,6 +44,46 @@ CameraProfile camera_get_profile(void)
     return active_profile;
 }
 
+void camera_update(const float target_position[3],
+                   const float forward_direction[3],
+                   float delta_time)
+{
+    if (target_position == NULL || forward_direction == NULL ||
+        !isfinite(delta_time) || delta_time <= 0.0f)
+        return;
+
+    if (!camera_has_state)
+    {
+        for (unsigned i = 0; i < 3; i++)
+        {
+            smoothed_position[i] = target_position[i];
+            smoothed_forward[i] = forward_direction[i];
+        }
+        camera_has_state = true;
+        return;
+    }
+
+    /* Exponential smoothing is frame-rate independent and updated once per
+       simulation frame, never once per stereo eye. */
+    const float alpha = 1.0f - expf(-14.0f * fminf(delta_time, 0.1f));
+    for (unsigned i = 0; i < 3; i++)
+    {
+        smoothed_position[i] +=
+            (target_position[i] - smoothed_position[i]) * alpha;
+        smoothed_forward[i] +=
+            (forward_direction[i] - smoothed_forward[i]) * alpha;
+    }
+
+    const float length = sqrtf(smoothed_forward[0] * smoothed_forward[0] +
+                               smoothed_forward[2] * smoothed_forward[2]);
+    if (length > 0.0001f)
+    {
+        smoothed_forward[0] /= length;
+        smoothed_forward[1] = 0.0f;
+        smoothed_forward[2] /= length;
+    }
+}
+
 void camera_build_follow_view_projection(C3D_Mtx* output,
                                          float eye_offset,
                                          float aspect_ratio,
@@ -48,6 +92,12 @@ void camera_build_follow_view_projection(C3D_Mtx* output,
 {
     if (output == NULL || target_position == NULL || forward_direction == NULL)
         return;
+
+    if (camera_has_state)
+    {
+        target_position = smoothed_position;
+        forward_direction = smoothed_forward;
+    }
 
     const CameraDefinition* definition = &camera_definitions[active_profile];
 
