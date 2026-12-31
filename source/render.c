@@ -37,6 +37,7 @@ static C3D_Tex asphalt_texture;
 static bool asphalt_texture_ready = false;
 static C3D_Tex paint_texture;
 static bool paint_texture_ready = false;
+static C3D_FogLut scene_fog_lut;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
@@ -428,6 +429,9 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_SetBufInfo(&render_buffers);
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+    C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, true);
+    C3D_FogColor(0x00D8B068);
+    C3D_FogLutBind(&scene_fog_lut);
 
     TrackPose player_pose;
     if (!vehicle_get_track_pose(&player_pose))
@@ -501,6 +505,7 @@ bool render_init(void)
     citro3d_ready = true;
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+    FogLut_Exp(&scene_fog_lut, 0.0105f, 1.0f, 0.1f, 160.0f);
 
     target_left = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
     target_right = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
@@ -659,6 +664,9 @@ void render_draw(float slider)
     /* At zero slider, the left-eye image is also the correct 2D image. */
     if (iod > 0.0f)
         render_draw_eye(target_right, iod);
+
+    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, true);
+    C3D_FogLutBind(NULL);
 }
 
 void render_exit(void)
