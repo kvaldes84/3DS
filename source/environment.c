@@ -92,7 +92,7 @@ static void build_sky_dome(void)
        instead of a single flat clear color. It remains static around the loop. */
     const unsigned segments = 32;
     const unsigned rings = 8;
-    const float radius = 150.0f;
+    const float radius = 120.0f;
     const float horizon_y = 4.0f;
     const float dome_height = 86.0f;
     static const float band_colors[8][3] =
@@ -112,11 +112,9 @@ static void build_sky_dome(void)
         const float phi_a = (float)ring * 1.57079632679f / (float)rings;
         const float phi_b = (float)(ring + 1u) *
                             1.57079632679f / (float)rings;
-        const float color_mix = (float)ring / (float)(rings - 1u);
         const float red = band_colors[ring][0];
         const float green = band_colors[ring][1];
         const float blue = band_colors[ring][2];
-        (void)color_mix;
 
         const float radius_a = radius * cosf(phi_a);
         const float radius_b = radius * cosf(phi_b);
