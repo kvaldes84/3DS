@@ -1,5 +1,6 @@
 #include <3ds.h>
 #include <citro3d.h>
+#include <math.h>
 #include <string.h>
 
 #include "render.h"
