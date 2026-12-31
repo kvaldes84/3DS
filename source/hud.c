@@ -40,6 +40,9 @@ void hud_draw(float slider)
     const u32 accent = C2D_Color32(244, 184, 70, 255);
     const u32 empty_bar = C2D_Color32(54, 68, 84, 255);
 
+    /* The 3D renderer binds its own shader and vertex buffers each eye.
+       Re-prepare Citro2D before drawing the bottom-screen HUD. */
+    C2D_Prepare();
     C2D_TargetClear(bottom_target, background);
     C2D_SceneBegin(bottom_target);
 
