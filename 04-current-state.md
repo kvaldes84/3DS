@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Current visual benchmark branch: `visual/coastal-benchmark`; includes the asymmetric coastal circuit, rebuilt blue 1991 NSX with a curved body loft and actual wheel-arch openings, reflective paint/glass matcap, procedural asphalt, warm/cool baked lighting, world-space speed effects, visible ocean and mainland-backed mountains, rounded 3D vegetation, distant tree billboards and spectator silhouettes
-- Current stage: Stage 4 — retro 3D visual production pipeline
+- Current visual benchmark branch: `visual/coastal-benchmark`; includes the asymmetric coastal circuit, Blender-authored blue 1991 NSX source, reflective paint/glass matcap, procedural asphalt, warm/cool baked lighting, world-space speed effects, visible ocean and mainland-backed mountains, rounded 3D vegetation, distant tree billboards and spectator silhouettes
+- Current stage: Stage 4 — retro 3D visual production pipeline; Blender-to-Citro3D vehicle asset pipeline is being integrated
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
 ## Implemented
@@ -112,3 +112,15 @@ The following sources were checked for future original/licensed asset integratio
 - [Kenney — Car Kit](https://kenney-assets.itch.io/car-kit): CC0 1.0 OBJ/FBX/glTF vehicle models suitable for generic traffic and modular parts.
 
 Any integrated asset must retain its source and license record, be converted to 3DS-friendly formats, and be optimized for the hardware. Do not use ripped commercial game assets.
+
+
+## Blender vehicle asset pipeline — implementation in progress
+
+- Vehicle source is authored by Blender's Python API in `tools/blender/build_nsx.py`; this creates a native editable `NSX_1991.blend` project and exports `NSX_1991.glb`.
+- The model is built from separate body, glazing, trim, wheel, rim, lamp and detail objects. Wheel objects retain separate origins in the Blender project for future wheel animation.
+- Blender evaluates mesh modifiers and exports triangle vertices with smooth corner normals and material groups into generated `source/nsx_asset.h`.
+- Citro3D consumes this generated header through the existing vertex-buffer renderer. This avoids requiring a general-purpose glTF runtime parser on the 3DS.
+- GitHub Actions now has a dedicated Ubuntu/Blender asset-generation job followed by the existing devkitPro build job. The `nsx-blender-assets` artifact contains the editable `.blend`, interchange `.glb`, and generated C mesh.
+- The local Makefile regenerates the header when it is absent and therefore requires Blender for local asset regeneration. CI performs this step automatically.
+- Commit `116c8a8b74f035fa05228bd940930dcff491f0c9` also fixes duplicated lateral steering offsets in world-space speed effects and tire dust placement.
+- The Blender model and new import path are not yet visually validated in Azahar. CI success alone does not establish model accuracy, in-game materials, wheel placement, or performance.
