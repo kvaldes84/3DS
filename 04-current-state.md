@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Latest implementation commit: `67dcd5f458f9dbcf54a7b0b4e2d499d9ec6dfab0`
-- Current stage: Stage 3 — initial player driving loop
+- Latest implementation base: `f1c8b1df335998a8fe8a05278a21f20510955fa2` (coastal visual work is under review on `visual/coastal-benchmark`)
+- Current stage: Stage 4 — coastal visual benchmark
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
 ## Implemented
@@ -51,28 +51,27 @@
 
 ## Runtime verification
 
-The owner tested commit `e0c1dea4011b3e224ccd11ff693bcf3b0dc6e441` in Azahar and confirmed:
-- The top screen displayed the road, roadside tree-like geometry, and player-car-like geometry.
-- The bottom screen displayed the HUD text.
-- The emulator test had no controller or physical 3D slider available.
+The owner tested the Stage 3 driving milestone in Azahar and confirmed that acceleration, braking, steering, camera follow around the circuit, lap counting, and START-to-exit all worked.
 
-The new track, camera-follow, vehicle movement, input, and lap systems have compiled but have not yet been confirmed in gameplay. Physical stereoscopic depth, slider response, controller input, and hardware frame rate also remain unverified.
+Earlier graphics testing also confirmed that the top-screen 3D scene and bottom-screen Citro2D HUD render together. The emulator test did not provide a physical 3D slider or controller.
+
+The coastal visual benchmark is being built on a separate branch. Its runtime appearance and performance have not yet been tested. Physical stereoscopic depth, slider response, New Nintendo 3DS XL frame rate, and real-device input remain unverified.
 
 ## Build history
 
 - Initial generated track and distance-query build: https://github.com/kvaldes84/3DS/actions/runs/53003865321 — successful.
 - Track-follow camera build: https://github.com/kvaldes84/3DS/actions/runs/53004118820 — successful.
-- Player driving, input, dynamic car, and HUD build: https://github.com/kvaldes84/3DS/actions/runs/53004854427 — successful.
+- Player driving, input, dynamic car, and HUD build: https://github.com/kvaldes84/3DS/actions/runs/53004854427 — successful.\n- Documentation update build: https://github.com/kvaldes84/3DS/actions/runs/53005031422 — successful.
 - Compiler output contains no source warnings. The only remaining warning is emitted by the devkitARM linker about the toolchain's `crtn.o` GNU-stack note.
 
 Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
 ## Next steps
 
-1. Test the current driving milestone on Azahar or the New Nintendo 3DS XL: acceleration, braking, steering, moving car, camera follow, and lap rollover.
-2. Tune handling and camera behavior from actual gameplay results.
-3. Add road-edge collision response and lap timing.
-4. Add reusable roadside scenery placement and expand track definitions.
+1. Test the coastal visual benchmark in Azahar: ocean, shoreline, island terrain, roadside vegetation, lighthouse, coastal huts, track readability, and player-car visibility.
+2. Check scene stability and frame pacing with stereoscopic rendering enabled and disabled.
+3. Tune the coastal scene from actual emulator and New Nintendo 3DS XL results.
+4. Continue the driving foundation with road-edge collision response and lap timing.
 5. Build race states, countdown, results, and opponent simulation.
 
 CI verifies compilation, linking, shader assembly, output validation, and package creation. It does not prove correct runtime driving behavior or hardware stereoscopy.
