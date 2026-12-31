@@ -166,6 +166,9 @@ def add_panel(name, points, mat):
     verts = [game_to_blender(p) for p in points]
     return make_mesh(name, verts, [tuple(range(len(verts)))], mat, smooth=False)
 
+def add_panel_blender(name, points, mat):
+    return make_mesh(name, points, [tuple(range(len(points)))], mat, smooth=False)
+
 def add_box(name, location, dimensions, mat, bevel=.015):
     bpy.ops.mesh.primitive_cube_add(size=1, location=location)
     obj = bpy.context.object
@@ -214,7 +217,7 @@ def add_wheel(label, x, zlong, radius, tire, alloy, dark):
             (p1[0], p1[1]-tangent[0], p1[2]-tangent[1]),
             (p0[0], p0[1]-tangent[0], p0[2]-tangent[1]),
         ]
-        add_panel("WHEEL_" + label + "_SPOKE_" + str(i), pts, alloy)
+        add_panel_blender("WHEEL_" + label + "_SPOKE_" + str(i), pts, alloy)
     add_box("WHEEL_" + label + "_HUB", (x + (0.048 if x > 0 else -0.048), zlong, .335),
             (.025, radius*.20, radius*.20), alloy, .012)
 
@@ -253,13 +256,13 @@ def build_scene():
 
     # Glazing is split into individual windshield, rear hatch and side windows.
     add_panel("NSX_WINDSHIELD",[
-        (-.565,.91,.625),(.565,.91,.625),(.525,.59,1.055),(-.525,.59,1.055)],glass)
+        (-.565,.625,.91),(.565,.625,.91),(.525,1.055,.59),(-.525,1.055,.59)],glass)
     add_panel("NSX_REAR_HATCH_GLASS",[
-        (-.53,-.43,1.055),(.53,-.43,1.055),(.575,-.91,.64),(-.575,-.91,.64)],glass)
+        (-.53,1.055,-.43),(.53,1.055,-.43),(.575,.64,-.91),(-.575,.64,-.91)],glass)
     for side in (-1,1):
         add_panel("NSX_SIDE_GLASS",[
-            (side*.635,.76,.66),(side*.585,.51,1.035),
-            (side*.57,-.34,1.035),(side*.625,-.77,.68)],glass)
+            (side*.635,.66,.76),(side*.585,1.035,.51),
+            (side*.57,1.035,-.34),(side*.625,.68,-.77)],glass)
         # A/B/C pillars and side-window frames.
         add_curve_mesh("NSX_A_PILLAR",[
             (side*.65,.94,.58),(side*.58,.59,1.10)],paint,.035)
@@ -269,8 +272,8 @@ def build_scene():
             (side*.63,-.78,.61),(side*.57,-.43,1.10)],paint,.038)
         # NSX side intake, sculpted as a recessed dark opening with a painted rim.
         add_panel("NSX_SIDE_INTAKE",[
-            (side*.884,-.78,.36),(side*.884,-.28,.36),
-            (side*.86,-.20,.48),(side*.86,-.70,.49)],black)
+            (side*.884,.36,-.78),(side*.884,.36,-.28),
+            (side*.86,.48,-.20),(side*.86,.49,-.70)],black)
         add_curve_mesh("NSX_INTAKE_RIM",[
             (side*.89,-.80,.35),(side*.89,-.25,.35),
             (side*.87,-.16,.49),(side*.87,-.74,.50)],paint,.018)
