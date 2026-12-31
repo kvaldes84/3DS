@@ -62,6 +62,8 @@ The visual direction is now explicitly **retro-styled 3D, not low-poly as a hard
 Current graphics additions on `visual/coastal-benchmark`:
 - Dedicated UV-enabled track buffer with 128×128 procedural asphalt texture, PICA200 RGB565 storage, 8×8 Morton tiling, repeat wrapping and linear filtering.
 - Separate 64×64 metallic-paint material pass for the player car's primary body panels; glass, tires, lights and trim remain separately colored.
+- Player car rebuilt as a full-scale multi-station body shell with tapered front/rear sections, a defined shoulder line, wedge cabin, roof, glazing, mirrors, impact bumpers, front grille/lamps, rear light bar, exhaust details, diffuser and rear spoiler. The old post-hoc longitudinal stretch was removed; the model now uses world-scale local coordinates around the vehicle origin.
+- Chase-camera framing adjusted to keep the full vehicle in view at a stationary start.
 - Static directional face lighting baked into track, environment and vehicle triangles at initialization, avoiding per-frame lighting work.
 - Layered four-sided pine trees and radial-frond palm trees, replacing single-plane foliage silhouettes.
 - Increased ocean tessellation with static wave forms and selected sunlight glints.
@@ -89,3 +91,14 @@ Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 5. Build race states, countdown, results, and opponent simulation.
 
 CI verifies compilation, linking, shader assembly, output validation, and package creation. It does not prove correct runtime driving behavior or hardware stereoscopy.
+
+
+## External asset research
+
+The following sources were checked for future original/licensed asset integration; none of their binary assets are included in the current build:
+
+- [Grab3D — 1980s Sports Car](https://grab3d.com/models/vehicles/1980s-sports-car/): CC0 1.0, stylized 1980s wedge coupe, 18,905 triangles and 2K material maps. Strong reference and possible source model; must be optimized for PICA200 before use.
+- [ambientCG — Asphalt 033](https://ambientcg.com/view?id=Asphalt033) and [Road 001](https://ambientcg.com/view?id=Road001): CC0 surface assets suitable as sources for reduced-resolution road albedo textures.
+- [Kenney — Car Kit](https://kenney-assets.itch.io/car-kit): CC0 1.0 OBJ/FBX/glTF vehicle models suitable for generic traffic and modular parts.
+
+Any integrated asset must retain its source and license record, be converted to 3DS-friendly formats, and be optimized for the hardware. Do not use ripped commercial game assets.
