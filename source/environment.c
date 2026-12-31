@@ -4,7 +4,7 @@
 
 #include "track.h"
 
-#define ENVIRONMENT_MAX_VERTICES 6144
+#define ENVIRONMENT_MAX_VERTICES 8192
 #define ENVIRONMENT_WATER_DIVISIONS 14
 
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
@@ -61,18 +61,9 @@ static void point_on_pose(const TrackPose* pose, float lateral,
 
 static bool get_inward_side(const TrackPose* pose, float* side)
 {
-    const float center_x = 0.0f;
-    const float center_z = 0.0f;
-    const float toward_x = center_x - pose->position[0];
-    const float toward_z = center_z - pose->position[2];
-    const float dot = toward_x * pose->right[0] +
-                      toward_z * pose->right[2];
-
-    if (fabsf(dot) < 0.001f)
-        return false;
-
-    *side = dot > 0.0f ? 1.0f : -1.0f;
-    return true;
+    (void)pose;
+    *side = track_get_interior_side();
+    return fabsf(*side) > 0.5f;
 }
 
 static void build_ocean(void)
@@ -353,9 +344,9 @@ static void build_landmarks_and_vegetation(void)
     const float track_length = track_get_length();
     const float road_half = track_get_road_width() * 0.5f;
 
-    for (unsigned i = 0; i < 18; i++)
+    for (unsigned i = 0; i < 24; i++)
     {
-        const float distance = track_length * (float)i / 18.0f;
+        const float distance = track_length * (float)i / 24.0f;
         TrackPose pose;
         float inward_side = 1.0f;
 
@@ -375,12 +366,12 @@ static void build_landmarks_and_vegetation(void)
         }
 
         if ((i % 2u) == 0u &&
-            track_sample(distance + track_length / 36.0f,
+            track_sample(distance + track_length / 48.0f,
                          inward_side * (road_half + 6.4f), &inner_pose))
             add_pine_tree(&inner_pose, 2.6f, 1.20f);
 
         if ((i % 2u) == 1u &&
-            track_sample(distance + track_length / 54.0f,
+            track_sample(distance + track_length / 72.0f,
                          -inward_side * (road_half + 3.0f), &outer_pose))
             add_rock(&outer_pose, 0.65f, 0.95f);
     }
