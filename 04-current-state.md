@@ -6,7 +6,7 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Latest implementation commit: `86fb123ae47792136290343c6559d6bd902c9834`
+- Latest implementation commit: `acb776b55b379b7c6deefc7051e61456471c8b00`
 - Current stage: Stage 2 — camera and road foundation
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
@@ -37,6 +37,8 @@
 - A closed Catmull-Rom spline samples a loop of control points, including elevation.
 - Mesh generation produces the road surface, shoulders, edge markings, and dashed center line.
 - The renderer consumes the generated track mesh through a small track interface.
+- Track distance queries wrap around the closed loop and return world position, forward direction, right direction, and lateral-offset position.
+- The chase camera builds its view from the sampled track pose, with three tunable follow profiles.
 - Initial content is a coastal test loop. It is geometry-validation content, not a finished race track.
 
 ## Runtime verification
@@ -54,7 +56,8 @@ This confirms that both rendering systems produce visible output. It does not ve
 - Final wheel visibility adjustment: https://github.com/kvaldes84/3DS/actions/runs/53002039539 — successful.
 - Camera integration: https://github.com/kvaldes84/3DS/actions/runs/53002434345 — successful.
 - Camera profile validation: https://github.com/kvaldes84/3DS/actions/runs/53002512429 — successful.
-- Latest completed baseline build, before track generation: https://github.com/kvaldes84/3DS/actions/runs/53002586313 — successful.
+- Initial generated track and distance-query build: https://github.com/kvaldes84/3DS/actions/runs/53003865321 — successful.
+- Track-follow camera build: https://github.com/kvaldes84/3DS/actions/runs/53004118820 — successful.
 
 Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
@@ -63,7 +66,7 @@ Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 1. Build and review the generated track mesh in Azahar.
 2. Add track sampling queries for world position, heading, lateral offset, and distance along the loop.
 3. Add a player vehicle state and fixed-step arcade movement along the road coordinate system.
-4. Use the track tangent and player position to drive the chase camera.
+4. Connect Circle Pad steering and button acceleration/braking to vehicle controls.
 5. Add road-edge collision boundaries and lap-distance progression.
 6. Expand track definitions and roadside scenery placement.
 
