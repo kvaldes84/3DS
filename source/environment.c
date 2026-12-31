@@ -91,60 +91,6 @@ static bool get_inward_side(const TrackPose* pose, float* side)
     return fabsf(*side) > 0.5f;
 }
 
-static void build_sky_dome(void)
-{
-    /* A large inward-facing dome gives the scene a retro color-graded sky
-       instead of a single flat clear color. It remains static around the loop. */
-    const unsigned segments = 32;
-    const unsigned rings = 8;
-    const float radius = 120.0f;
-    const float horizon_y = 4.0f;
-    const float dome_height = 86.0f;
-    static const float band_colors[8][3] =
-    {
-        { 0.62f, 0.78f, 0.86f },
-        { 0.55f, 0.74f, 0.86f },
-        { 0.46f, 0.68f, 0.85f },
-        { 0.36f, 0.61f, 0.83f },
-        { 0.28f, 0.53f, 0.79f },
-        { 0.21f, 0.44f, 0.73f },
-        { 0.16f, 0.36f, 0.67f },
-        { 0.12f, 0.29f, 0.60f }
-    };
-
-    for (unsigned ring = 0; ring < rings; ring++)
-    {
-        const float phi_a = (float)ring * 1.57079632679f / (float)rings;
-        const float phi_b = (float)(ring + 1u) *
-                            1.57079632679f / (float)rings;
-        const float red = band_colors[ring][0];
-        const float green = band_colors[ring][1];
-        const float blue = band_colors[ring][2];
-
-        const float radius_a = radius * cosf(phi_a);
-        const float radius_b = radius * cosf(phi_b);
-        const float y_a = horizon_y + dome_height * sinf(phi_a);
-        const float y_b = horizon_y + dome_height * sinf(phi_b);
-
-        for (unsigned segment = 0; segment < segments; segment++)
-        {
-            const float angle_a = (float)segment * 6.28318530718f /
-                                  (float)segments;
-            const float angle_b = (float)(segment + 1u) *
-                                  6.28318530718f / (float)segments;
-            const float a[3] =
-                { cosf(angle_a) * radius_a, y_a, sinf(angle_a) * radius_a };
-            const float b[3] =
-                { cosf(angle_b) * radius_a, y_a, sinf(angle_b) * radius_a };
-            const float c[3] =
-                { cosf(angle_b) * radius_b, y_b, sinf(angle_b) * radius_b };
-            const float d[3] =
-                { cosf(angle_a) * radius_b, y_b, sinf(angle_a) * radius_b };
-            add_quad(a, b, c, d, red, green, blue);
-        }
-    }
-}
-
 static void build_ocean(void)
 {
     /* Water follows the outside of the island instead of sitting underneath
@@ -206,94 +152,73 @@ static void build_ocean(void)
     }
 }
 
-static void build_sun(void)
-{
-    /* Warm coastal sun disc with a stepped orange halo. Static geometry keeps
-       the warm key light visually grounded without a costly particle effect. */
-    const float center[3] = { 0.0f, 18.0f, -78.0f };
-    const unsigned segments = 16;
-    const float radii[3] = { 3.4f, 4.4f, 5.8f };
-    const float colors[3][3] =
-    {
-        { 1.00f, 0.83f, 0.54f },
-        { 0.96f, 0.55f, 0.25f },
-        { 0.74f, 0.31f, 0.20f }
-    };
-    for (unsigned ring = 0; ring < 3; ring++)
-    {
-        const float inner = ring == 0 ? 0.0f : radii[ring - 1u];
-        const float outer = radii[ring];
-        for (unsigned i = 0; i < segments; i++)
-        {
-            const float a0 = (float)i * 6.28318530718f / (float)segments;
-            const float a1 = (float)(i + 1u) * 6.28318530718f /
-                             (float)segments;
-            const float a[3] = { center[0] + cosf(a0) * inner,
-                                 center[1] + sinf(a0) * inner, center[2] };
-            const float b[3] = { center[0] + cosf(a1) * inner,
-                                 center[1] + sinf(a1) * inner, center[2] };
-            const float c[3] = { center[0] + cosf(a1) * outer,
-                                 center[1] + sinf(a1) * outer, center[2] };
-            const float d[3] = { center[0] + cosf(a0) * outer,
-                                 center[1] + sinf(a0) * outer, center[2] };
-            add_quad(a, b, c, d, colors[ring][0],
-                     colors[ring][1], colors[ring][2]);
-        }
-    }
-}
-
 static void build_distant_mountains(void)
 {
-    const unsigned segments = 28;
-    const float inner_radius = 43.0f;
-    const float outer_radius = 61.0f;
-
+    /* The sea ends at the mainland coast. A broad, low terrain shelf behind
+       it physically anchors the mountain range instead of placing peaks on
+       an ocean plane. The range sits beyond the 112-unit water horizon. */
+    const unsigned segments = 64;
+    const float coast_radius = 111.0f;
+    const float land_radius = 154.0f;
     for (unsigned i = 0; i < segments; i++)
     {
-        const float angle_a = (float)i * 6.28318530718f / (float)segments;
-        const float angle_b = (float)(i + 1u) * 6.28318530718f /
-                              (float)segments;
-        const float angle_mid = (angle_a + angle_b) * 0.5f;
-        const float peak_radius = 49.0f + (float)(i % 4u) * 2.1f;
-        const float peak_height = 3.4f + (float)((i * 7u) % 5u) * 0.82f;
-
+        const float a0 = (float)i * 6.28318530718f / (float)segments;
+        const float a1 = (float)(i + 1u) * 6.28318530718f / (float)segments;
         const float inner_a[3] =
-        {
-            cosf(angle_a) * inner_radius, -1.30f,
-            sinf(angle_a) * inner_radius
-        };
+            { cosf(a0) * coast_radius, -1.28f, sinf(a0) * coast_radius };
         const float inner_b[3] =
-        {
-            cosf(angle_b) * inner_radius, -1.30f,
-            sinf(angle_b) * inner_radius
-        };
+            { cosf(a1) * coast_radius, -1.28f, sinf(a1) * coast_radius };
         const float outer_a[3] =
-        {
-            cosf(angle_a) * outer_radius, -1.36f,
-            sinf(angle_a) * outer_radius
-        };
+            { cosf(a0) * land_radius, -1.42f, sinf(a0) * land_radius };
         const float outer_b[3] =
-        {
-            cosf(angle_b) * outer_radius, -1.36f,
-            sinf(angle_b) * outer_radius
-        };
-        const float peak[3] =
-        {
-            cosf(angle_mid) * peak_radius, peak_height,
-            sinf(angle_mid) * peak_radius
-        };
+            { cosf(a1) * land_radius, -1.42f, sinf(a1) * land_radius };
+        const float land_tone = (i & 1u) ? 0.19f : 0.22f;
+        add_triangle(inner_a, outer_a, outer_b,
+                     land_tone, land_tone * 0.91f, land_tone * 0.76f);
+        add_triangle(inner_a, outer_b, inner_b,
+                     land_tone * 1.06f, land_tone * 0.98f,
+                     land_tone * 0.80f);
+    }
 
-        const bool sunlit = (i % 3u) == 0u;
-        add_triangle(inner_a, peak, inner_b,
-                     sunlit ? 0.32f : 0.24f,
-                     sunlit ? 0.43f : 0.34f,
-                     sunlit ? 0.48f : 0.40f);
-        add_triangle(inner_a, outer_a, peak,
-                     0.20f, 0.30f, 0.39f);
-        add_triangle(inner_b, peak, outer_b,
-                     0.37f, 0.45f, 0.51f);
-        add_triangle(outer_a, outer_b, peak,
-                     0.27f, 0.36f, 0.43f);
+    /* Layered foothills form a continuous coastal ridge behind the sea. */
+    for (unsigned i = 0; i < 32; i++)
+    {
+        const float a0 = (float)i * 6.28318530718f / 32.0f;
+        const float a1 = (float)(i + 1u) * 6.28318530718f / 32.0f;
+        const float am = (a0 + a1) * 0.5f;
+        const float base_radius = 118.0f + (float)(i % 3u) * 1.8f;
+        const float peak_radius = 124.0f + (float)(i % 4u) * 2.0f;
+        const float height = 4.0f + (float)((i * 5u) % 4u) * 1.2f;
+        const float a[3] = { cosf(a0) * base_radius, -1.20f,
+                             sinf(a0) * base_radius };
+        const float b[3] = { cosf(a1) * base_radius, -1.20f,
+                             sinf(a1) * base_radius };
+        const float peak[3] = { cosf(am) * peak_radius, height,
+                                sinf(am) * peak_radius };
+        add_triangle(a, peak, b, 0.24f, 0.31f, 0.31f);
+    }
+
+    /* Main distant peaks are now part of the mainland, not freestanding
+       triangles over water. Alternating faces give a restrained retro grade. */
+    for (unsigned i = 0; i < 28; i++)
+    {
+        const float a0 = (float)i * 6.28318530718f / 28.0f;
+        const float a1 = (float)(i + 1u) * 6.28318530718f / 28.0f;
+        const float am = (a0 + a1) * 0.5f;
+        const float base_radius = 123.0f + (float)(i % 3u) * 2.0f;
+        const float peak_radius = 128.0f + (float)(i % 4u) * 2.2f;
+        const float peak_height = 8.0f + (float)((i * 7u) % 6u) * 1.45f;
+        const float a[3] = { cosf(a0) * base_radius, -1.24f,
+                             sinf(a0) * base_radius };
+        const float b[3] = { cosf(a1) * base_radius, -1.24f,
+                             sinf(a1) * base_radius };
+        const float peak[3] = { cosf(am) * peak_radius, peak_height,
+                                sinf(am) * peak_radius };
+        const bool warm_face = (i % 3u) == 0u;
+        add_triangle(a, peak, b,
+                     warm_face ? 0.36f : 0.25f,
+                     warm_face ? 0.43f : 0.35f,
+                     warm_face ? 0.43f : 0.42f);
     }
 }
 
@@ -871,8 +796,7 @@ bool environment_init(void)
     if (track_get_length() <= 0.0f)
         return false;
 
-    build_sky_dome();
-    build_sun();
+    /* The clear color supplies the sky; avoid a visible dome and painted sun. */
     build_ocean();
     build_distant_mountains();
     build_island_interior();
