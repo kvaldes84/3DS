@@ -179,27 +179,9 @@ static void build_scene(void)
 
     player_car_vertex_count = scene_vertex_count - player_car_vertex_start;
 
-    TrackPose start_pose;
-    if (track_sample(0.0f, 0.0f, &start_pose))
-    {
-        for (size_t i = 0; i < player_car_vertex_count; i++)
-        {
-            RenderVertex* vertex =
-                &scene_vertices[player_car_vertex_start + i];
-            const float dx = vertex->position[0] - start_pose.position[0];
-            const float dy = vertex->position[1] - start_pose.position[1];
-            const float dz = vertex->position[2] - start_pose.position[2];
-
-            const float local_right =
-                dx * start_pose.right[0] + dz * start_pose.right[2];
-            const float local_forward =
-                dx * start_pose.forward[0] + dz * start_pose.forward[2];
-
-            vertex->position[0] = local_right;
-            vertex->position[1] = dy;
-            vertex->position[2] = local_forward;
-        }
-    }
+    /* Car vertices above are authored directly in vehicle-local space.
+       Do not reinterpret them as world coordinates relative to the track
+       origin: the route start can be far from world origin. */
 }
 
 static void update_player_car_transform(void)
