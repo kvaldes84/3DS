@@ -6,7 +6,7 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Current visual benchmark branch: `visual/coastal-benchmark`; includes the asymmetric coastal circuit, blue first-generation NSX-inspired player model, sphere-map paint/glass reflections, procedural asphalt, hardware distance fog, warm/cool baked lighting, speed effects, coastal waterline, rounded 3D vegetation, distant tree billboards and spectator silhouettes
+- Current visual benchmark branch: `visual/coastal-benchmark`; includes the asymmetric coastal circuit, clean-sheet blue 1991 NSX model, reflective paint/glass matcap, procedural asphalt, warm/cool baked lighting, world-space speed effects, visible ocean and mainland-backed mountains, rounded 3D vegetation, distant tree billboards and spectator silhouettes
 - Current stage: Stage 4 — retro 3D visual production pipeline
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
@@ -57,25 +57,26 @@ Earlier graphics testing also confirmed that the top-screen 3D scene and bottom-
 
 The owner tested the earlier coastal benchmark in Azahar and confirmed that the car was visible while driving, the road was clear, the coastal environment was present, the HUD operated, and driving was functional. The owner then reported that the model still looked odd, the ocean was not visible, and foliage/rocks were too angular. The latest changes address those findings and add a much larger graphics pass. **The latest build has not yet been tested in Azahar.**
 
-The visual direction is **retro-styled 3D, not low-poly as a hard constraint**. Geometry detail is chosen for silhouette and readability, then optimized for PICA200. The hero vehicle is a blue, original-project 1991 first-generation Acura NSX-inspired model. Its modeled proportions now follow the factory specification: 4,405 mm length, 1,810 mm width, 1,170 mm height and 2,530 mm wheelbase. The model includes a smoothly interpolated body shell, long low nose, pop-up headlamp covers, fastback greenhouse, side air intakes, fender arches, alloy wheels, engine-cover vents, rear lights and integrated deck lip. The model is original geometry, not copied from a downloaded model.
+The visual direction is **retro-styled 3D, not low-poly as a hard constraint**. The previous player car was rejected by the owner and has been deleted. The replacement is a clean-sheet original mesh, not a modification of the prior model and not a downloaded asset. It uses separate geometry passes for the lower body shell, canopy, windshield/rear hatch glass, side glazing, front/rear fascias, arches and wheels. It is dimensioned against Acura's 1991 factory data: 4,405 mm length, 1,810 mm width, 1,170 mm height, 2,530 mm wheelbase; 205/50ZR15 front and 225/50ZR16 rear tires. Wheel centers, tire diameters and widths are modeled from those specifications. Source: [Acura 1991 NSX official press kit](https://acuranews.com/en-US/releases/release-4edb8848ab8a9f2f9a24ee004c34ca7a-1991-acura-nsx-introduction).
 
-Current graphics additions on `visual/coastal-benchmark`:
-- 128×128 PICA200 RGB565 procedural asphalt texture, UV-mapped track mesh, worn edge-paint variation and deterministic paired rubber skid marks.
-- 64×64 sphere-map reflection texture on blue body panels and tinted glass; tires and trim use matte vertex colors.
-- Three-layer ground-hugging blob shadow under the player car.
-- Hardware distance fog using the Citro3D fog LUT and linear W-buffer depth mapping, with a warm coastal horizon color.
-- Speed-responsive chase-camera FOV, restrained camera shake, screen-edge speed streaks, drifting tire smoke, off-road dust and scrape sparks.
-- Static warm sun disc, warm key/cool ambient vertex lighting, cool rim contribution on grazing surfaces, and a subtle screen-edge vignette.
-- Static vertex-baked directional lighting and contact ambient-occlusion shading on track and scenery; this is intentionally a low-cost vertex bake, not a separate high-resolution lightmap texture system.
-- Ocean now forms a water ring beyond the island/beach rather than a flat plane hidden under the terrain; wave height variation and selected sunlight glints are retained.
-- Pine crowns and shoreline rocks use rounded multi-ring geometry instead of four-sided pyramids; palms retain radial fronds.
-- Distant tree placements use crossed-card billboard LODs; small spectator silhouettes add distant crowd detail.
-- Scene vertex capacity raised to 49,152 and environment capacity to 32,768 to accommodate the expanded content.
+Current graphics implementation on `visual/coastal-benchmark`:
+- New 13-station lower-body shell with tapered nose, low hood, broad rear haunches, separate fastback canopy, flush pop-up headlamp lids, side intakes, front/rear fascias, wraparound rear lights and period five-spoke wheels.
+- Correct wheelbase and staggered tire dimensions based on Acura's original specifications.
+- Higher-contrast 64×64 sphere-map texture; the full body shell, windshield, rear glass and side glazing are assigned to the reflective pass. The roof is deliberately painted bodywork. Tires and trim remain matte.
+- Procedural asphalt, worn edge markings and paired rubber skid marks.
+- Three-layer ground-hugging blob shadow beneath the car.
+- Speed-responsive chase-camera FOV and subtle camera shake. The previous camera-plane edge bands that produced the transparent rectangular frame have been removed. Speed streaks are now isolated world-space sprites; smoke, dust and sparks are emitted around tire positions during drift, off-road travel and scraping.
+- Static vertex-baked warm key/cool ambient lighting and contact AO. A separate high-resolution texture-lightmap system is not present.
+- The ocean horizon has been shortened so the water ends before a broad mainland terrain shelf; the mountain range is positioned behind the sea and rises from that land shelf rather than appearing as isolated peaks in the water.
+- Removed the painted sun disc and visible sky dome. The sky now uses the renderer's clear color. Per owner direction, hardware fog is disabled/skipped.
+- Pine crowns and shoreline rocks use rounded multi-ring geometry; palms retain radial fronds. Distant trees use crossed-card billboards; small spectator silhouettes add distant crowd detail.
 
-Still outstanding from the requested effects list:
-- True PICA200 bump/normal mapping on the asphalt. The current road uses procedural microtexture and surface markings; I verified the Citro3D bump APIs and the official normal-quaternion shader example, but have not enabled bump mapping with the current shader because it requires a proper normal/view output and texture-unit pipeline.
-- Separate texture lightmaps. Current lighting and contact AO are baked into vertex colors for low memory/bandwidth cost.
-- Distant car LOD selection. The project does not yet have NPC/traffic car rendering, so there is no distant-car population to switch between LOD meshes. The hero car remains full detail.
+Still outstanding:
+- True PICA200 bump/normal mapping on asphalt. Current road uses procedural microtexture and surface markings; bump mapping remains a separate shader task.
+- Separate texture lightmaps. Current lighting and contact AO are baked into vertex colors.
+- Distant car LOD selection. The project does not yet render opponent/traffic cars, so LOD selection will be added with that system.
+
+The owner tested the previous visual build and reported that the NSX was not recognizable, paint/glass reflections were not visible, the speed effect was a large transparent rectangle, mountains looked like they floated in the ocean, and the sun/sky dome looked toy-like. The current branch contains direct corrections for those issues. **The current source has not yet passed CI or been tested in Azahar.**
 
 CI validates compilation, shader assembly, linking, output validation and package creation. It does not establish visual correctness, fog quality, particle visibility, frame rate or stereo behavior. Physical New Nintendo 3DS XL performance and stereoscopic depth remain unverified. Latest validated commit: `e1f7da9d9c5fb18f465f05e9db99ce715f0473aa`; build #108: https://github.com/kvaldes84/3DS/actions/runs/53026410171.
 
