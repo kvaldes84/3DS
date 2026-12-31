@@ -93,6 +93,8 @@ static void add_vertex(float x, float y, float z,
     vertex->color[1] = green;
     vertex->color[2] = blue;
     vertex->color[3] = 1.0f;
+    vertex->texcoord[0] = x * 0.25f;
+    vertex->texcoord[1] = z * 0.25f;
 }
 
 static void add_triangle(const TrackSample* a,
