@@ -344,30 +344,46 @@ static void add_pine_tree(const TrackPose* pose, float height, float width)
 
 static void add_palm_tree(const TrackPose* pose, float height, float width)
 {
-    float base_left[3], base_right[3], trunk_top_left[3], trunk_top_right[3];
-    point_on_pose(pose, -width * 0.08f, -0.15f, 0.0f, base_left);
-    point_on_pose(pose, width * 0.08f, -0.15f, 0.0f, base_right);
-    point_on_pose(pose, -width * 0.025f, height * 0.78f, 0.0f, trunk_top_left);
-    point_on_pose(pose, width * 0.105f, height * 0.78f, 0.0f, trunk_top_right);
-    add_quad(base_left, base_right, trunk_top_right, trunk_top_left,
-             0.47f, 0.30f, 0.15f);
+    /* Four-sided curved trunk base and a radial crown of fronds. */
+    float base[4][3];
+    float top[4][3];
+    const float trunk_radius = width * 0.075f;
+    for (unsigned i = 0; i < 4; i++)
+    {
+        const float angle = (float)i * 1.57079632679f;
+        const float lateral = cosf(angle) * trunk_radius;
+        const float forward = sinf(angle) * trunk_radius;
+        point_on_pose(pose, lateral, -0.15f, forward, base[i]);
+        point_on_pose(pose, lateral * 0.45f + width * 0.05f,
+                      height * 0.78f, forward * 0.45f, top[i]);
+    }
+    for (unsigned i = 0; i < 4; i++)
+        add_quad(base[i], base[(i + 1u) & 3u],
+                 top[(i + 1u) & 3u], top[i],
+                 0.47f, 0.30f, 0.15f);
 
     float crown[3];
-    point_on_pose(pose, width * 0.06f, height * 0.78f, 0.0f, crown);
-
-    for (int frond = -2; frond <= 2; frond++)
+    point_on_pose(pose, width * 0.05f, height * 0.78f, 0.0f, crown);
+    for (unsigned frond = 0; frond < 8; frond++)
     {
-        const float spread = (float)frond * width * 0.30f;
-        const float tip_height = height * (0.68f -
-            fabsf((float)frond) * 0.055f);
+        const float angle = (float)frond * 0.78539816339f;
+        const float dx = cosf(angle);
+        const float dz = sinf(angle);
+        const float spread = width * (0.58f + (float)(frond & 1u) * 0.08f);
+        const float tip_height = height * (0.62f +
+            (float)(frond % 3u) * 0.025f);
         float tip[3], leaf_left[3], leaf_right[3];
-        point_on_pose(pose, spread, tip_height, 0.0f, tip);
-        point_on_pose(pose, spread * 0.42f - width * 0.12f,
-                      height * 0.77f, 0.0f, leaf_left);
-        point_on_pose(pose, spread * 0.42f + width * 0.12f,
-                      height * 0.77f, 0.0f, leaf_right);
-        add_triangle(crown, leaf_left, tip, 0.08f, 0.42f, 0.22f);
-        add_triangle(crown, tip, leaf_right, 0.12f, 0.52f, 0.24f);
+        point_on_pose(pose, width * 0.05f + dx * spread,
+                      tip_height, dz * spread, tip);
+        point_on_pose(pose, width * 0.05f - dz * width * 0.13f,
+                      height * 0.80f, dx * width * 0.13f, leaf_left);
+        point_on_pose(pose, width * 0.05f + dz * width * 0.13f,
+                      height * 0.80f, -dx * width * 0.13f, leaf_right);
+        const float shade = 0.42f + (float)(frond % 3u) * 0.035f;
+        add_triangle(crown, leaf_left, tip,
+                     0.055f, shade, 0.20f);
+        add_triangle(crown, tip, leaf_right,
+                     0.09f, shade + 0.08f, 0.23f);
     }
 }
 
