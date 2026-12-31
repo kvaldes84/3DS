@@ -128,9 +128,11 @@ def loft_body(paint):
     faces.append(tuple((len(stations)-1)*n+j for j in range(n)))
     body = make_mesh("NSX_BODY_PAINT", verts, faces, paint)
     # Real wheel openings are boolean cuts, not painted arch decorations.
-    for axle_z in (1.265, -1.265):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=.405, depth=2.5,
-            location=(0, axle_z, .335), rotation=(0, math.pi/2, 0))
+    for axle_z, center_height, arch_radius in (
+        (1.265, .293, .370), (-1.265, .316, .390)
+    ):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=arch_radius, depth=2.5,
+            location=(0, axle_z, center_height), rotation=(0, math.pi/2, 0))
         cutter = bpy.context.object
         cutter.name = "temporary wheel arch cutter"
         mod = body.modifiers.new("Wheel arch opening", "BOOLEAN")
@@ -184,11 +186,11 @@ def add_box(name, location, dimensions, mat, bevel=.015):
         add_bevel(obj, bevel, 3)
     return obj
 
-def add_wheel(label, x, zlong, radius, tire, alloy, dark):
+def add_wheel(label, x, zlong, radius, tire_width, center_height, tire, alloy, dark):
     # Separate wheel objects and origins are preserved in the .blend for later rotation.
-    center = (x, zlong, .335)
+    center = (x, zlong, center_height)
     bpy.ops.mesh.primitive_torus_add(major_segments=32, minor_segments=12,
-        location=center, major_radius=radius*.72, minor_radius=radius*.28,
+        location=center, major_radius=radius-tire_width*.5, minor_radius=tire_width*.5,
         rotation=(0, math.pi/2, 0))
     tyre = bpy.context.object
     tyre.name = "WHEEL_" + label + "_TIRE"
@@ -208,10 +210,10 @@ def add_wheel(label, x, zlong, radius, tire, alloy, dark):
         r0, r1 = radius*.13, radius*.60
         p0 = (x + (0.043 if x > 0 else -0.043),
               zlong + math.sin(angle)*r0,
-              .335 + math.cos(angle)*r0)
+              center_height + math.cos(angle)*r0)
         p1 = (x + (0.043 if x > 0 else -0.043),
               zlong + math.sin(angle)*r1,
-              .335 + math.cos(angle)*r1)
+              center_height + math.cos(angle)*r1)
         # Narrow tapered spoke extruded across the wheel face.
         width = radius*.075
         tangent = (math.cos(angle)*width, -math.sin(angle)*width)
@@ -222,7 +224,7 @@ def add_wheel(label, x, zlong, radius, tire, alloy, dark):
             (p0[0], p0[1]-tangent[0], p0[2]-tangent[1]),
         ]
         add_panel_blender("WHEEL_" + label + "_SPOKE_" + str(i), pts, alloy)
-    add_box("WHEEL_" + label + "_HUB", (x + (0.048 if x > 0 else -0.048), zlong, .335),
+    add_box("WHEEL_" + label + "_HUB", (x + (0.048 if x > 0 else -0.048), zlong, center_height),
             (.025, radius*.20, radius*.20), alloy, .012)
 
 def build_scene():
@@ -287,13 +289,18 @@ def build_scene():
 
     # Front/rear wheel openings and independent wheel assemblies.
     for side in (-1,1):
-        add_wheel("FRONT_L" if side<0 else "FRONT_R",side*.89,1.265,.315,tire,alloy,matte)
-        add_wheel("REAR_L" if side<0 else "REAR_R",side*.90,-1.265,.325,tire,alloy,matte)
-        for zlong, radius in ((1.265,.405),(-1.265,.415)):
+        add_wheel("FRONT_L" if side<0 else "FRONT_R",
+                  side*.755,1.265,.293,.205,.293,tire,alloy,matte)
+        add_wheel("REAR_L" if side<0 else "REAR_R",
+                  side*.765,-1.265,.316,.225,.316,tire,alloy,matte)
+        for zlong, center_height, radius in (
+            (1.265,.293,.370),(-1.265,.316,.390)
+        ):
             arch=[]
             for i in range(33):
                 a=math.pi*i/32
-                arch.append((side*.895,zlong+math.cos(a)*radius,.335+math.sin(a)*radius))
+                arch.append((side*.895,zlong+math.cos(a)*radius,
+                             center_height+math.sin(a)*radius))
             add_curve_mesh("NSX_WHEEL_ARCH_LIP",arch,paint,.018)
 
     # Rear fascia: full-width lamp signature, dark grille and deep bumper.
