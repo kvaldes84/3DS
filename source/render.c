@@ -222,7 +222,17 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
-    camera_build_view_projection(&view_projection, eye_offset, C3D_AspectRatioTop);
+    TrackPose player_pose;
+    if (!track_sample(0.0f, 0.0f, &player_pose))
+        return;
+
+    camera_build_follow_view_projection(
+        &view_projection,
+        eye_offset,
+        C3D_AspectRatioTop,
+        player_pose.position,
+        player_pose.forward
+    );
 
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
     C3D_FrameDrawOn(target);
