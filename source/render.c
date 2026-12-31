@@ -78,6 +78,60 @@ static void add_quad(float ax, float ay, float az,
     add_triangle(ax, ay, az, cx, cy, cz, dx, dy, dz, red, green, blue);
 }
 
+
+static void add_wheel(float center_x, float center_z)
+{
+    const unsigned segments = 10;
+    const float pi = 3.14159265359f;
+    const float inner_x = center_x * 0.77f;
+    const float outer_x = center_x;
+    const float radius_y = 0.33f;
+    const float radius_z = 0.34f;
+    const float rim_radius_y = 0.205f;
+    const float rim_radius_z = 0.215f;
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float a0 = (float)i * 2.0f * pi / (float)segments;
+        const float a1 = (float)(i + 1u) * 2.0f * pi / (float)segments;
+        const float y0 = 0.39f + cosf(a0) * radius_y;
+        const float y1 = 0.39f + cosf(a1) * radius_y;
+        const float z0 = center_z + sinf(a0) * radius_z;
+        const float z1 = center_z + sinf(a1) * radius_z;
+        const float shade = (i & 1u) ? 0.055f : 0.085f;
+
+        add_quad(inner_x, y0, z0, outer_x, y0, z0,
+                 outer_x, y1, z1, inner_x, y1, z1,
+                 shade, shade + 0.008f, shade + 0.012f);
+
+        const float rim_y0 = 0.39f + cosf(a0) * rim_radius_y;
+        const float rim_y1 = 0.39f + cosf(a1) * rim_radius_y;
+        const float rim_z0 = center_z + sinf(a0) * rim_radius_z;
+        const float rim_z1 = center_z + sinf(a1) * rim_radius_z;
+        const float hub_x = outer_x + (center_x > 0.0f ? 0.012f : -0.012f);
+        add_triangle(hub_x, 0.39f, center_z,
+                     hub_x, rim_y0, rim_z0,
+                     hub_x, rim_y1, rim_z1,
+                     (i & 1u) ? 0.43f : 0.64f,
+                     (i & 1u) ? 0.48f : 0.69f,
+                     (i & 1u) ? 0.53f : 0.73f);
+    }
+
+    const float hub_x = outer_x + (center_x > 0.0f ? 0.018f : -0.018f);
+    const float cap = 0.075f;
+    for (unsigned i = 0; i < 6; i++)
+    {
+        const float a0 = (float)i * 2.0f * pi / 6.0f;
+        const float a1 = (float)(i + 1u) * 2.0f * pi / 6.0f;
+        add_triangle(hub_x, 0.39f, center_z,
+                     hub_x, 0.39f + cosf(a0) * cap,
+                     center_z + sinf(a0) * cap,
+                     hub_x, 0.39f + cosf(a1) * cap,
+                     center_z + sinf(a1) * cap,
+                     0.78f, 0.80f, 0.79f);
+    }
+}
+
 static void build_scene(void)
 {
     scene_vertex_count = 0;
@@ -120,136 +174,190 @@ static void build_scene(void)
         }
     }
 
-    /* Stylized 3D sports car, authored in vehicle-local coordinates.
-       The body sits just above the road; negative Z is behind the vehicle. */
+
+    /* Production-pass low-poly GT coupe, authored in vehicle-local space.
+       Positive Z is the front; the rear fascia faces the chase camera. */
     player_car_vertex_start = scene_vertex_count;
 
-    /* Main lower body and sculpted side panels. */
-    add_quad(-0.62f, 0.10f, -2.62f,
-             -0.62f, 0.43f, -2.62f,
-             -0.62f, 0.43f, -4.72f,
-             -0.62f, 0.10f, -4.72f,
-             0.63f, 0.075f, 0.055f);
-    add_quad(0.62f, 0.10f, -4.72f,
-             0.62f, 0.43f, -4.72f,
-             0.62f, 0.43f, -2.62f,
-             0.62f, 0.10f, -2.62f,
-             0.78f, 0.10f, 0.07f);
+    /* Sculpted lower body, side sills and faceted wheel-arch shoulders. */
+    add_quad(-0.61f, 0.12f, -2.48f,
+             -0.66f, 0.43f, -2.72f,
+             -0.63f, 0.45f, -4.55f,
+             -0.58f, 0.14f, -4.82f,
+             0.66f, 0.075f, 0.045f);
+    add_quad(0.61f, 0.12f, -2.48f,
+             0.58f, 0.14f, -4.82f,
+             0.63f, 0.45f, -4.55f,
+             0.66f, 0.43f, -2.72f,
+             0.79f, 0.105f, 0.055f);
+    add_quad(-0.61f, 0.12f, -2.48f,
+              0.61f, 0.12f, -2.48f,
+              0.66f, 0.43f, -2.72f,
+             -0.66f, 0.43f, -2.72f,
+             0.86f, 0.13f, 0.07f);
+    add_quad(-0.58f, 0.14f, -4.82f,
+             -0.63f, 0.45f, -4.55f,
+              0.63f, 0.45f, -4.55f,
+              0.58f, 0.14f, -4.82f,
+             0.72f, 0.08f, 0.045f);
 
-    /* Hood, rear deck and lower bumper faces. */
-    add_quad(-0.62f, 0.43f, -2.62f,
-              0.62f, 0.43f, -2.62f,
-              0.56f, 0.47f, -3.48f,
-             -0.56f, 0.47f, -3.48f,
-             0.86f, 0.12f, 0.075f);
-    add_quad(-0.58f, 0.43f, -4.35f,
-              0.58f, 0.43f, -4.35f,
-              0.62f, 0.38f, -4.72f,
-             -0.62f, 0.38f, -4.72f,
-             0.67f, 0.085f, 0.065f);
-    add_quad(-0.58f, 0.10f, -2.60f,
-              0.58f, 0.10f, -2.60f,
-              0.58f, 0.31f, -2.60f,
-             -0.58f, 0.31f, -2.60f,
-             0.28f, 0.30f, 0.28f);
-    add_quad(0.58f, 0.10f, -4.74f,
-             -0.58f, 0.10f, -4.74f,
-             -0.58f, 0.30f, -4.74f,
-              0.58f, 0.30f, -4.74f,
-             0.30f, 0.035f, 0.035f);
+    /* Hood crown, front fenders and rear deck planes. */
+    add_quad(-0.66f, 0.43f, -2.72f,
+              0.66f, 0.43f, -2.72f,
+              0.53f, 0.51f, -3.55f,
+             -0.53f, 0.51f, -3.55f,
+             0.91f, 0.16f, 0.075f);
+    add_quad(-0.53f, 0.51f, -3.55f,
+              0.53f, 0.51f, -3.55f,
+              0.58f, 0.46f, -4.46f,
+             -0.58f, 0.46f, -4.46f,
+             0.79f, 0.12f, 0.055f);
+    add_quad(-0.58f, 0.46f, -4.46f,
+              0.58f, 0.46f, -4.46f,
+              0.58f, 0.38f, -4.80f,
+             -0.58f, 0.38f, -4.80f,
+             0.66f, 0.075f, 0.045f);
 
-    /* Sloped windshield, roof and rear glass. */
-    add_quad(-0.56f, 0.47f, -3.48f,
-              0.56f, 0.47f, -3.48f,
-              0.39f, 0.82f, -3.88f,
-             -0.39f, 0.82f, -3.88f,
-             0.12f, 0.22f, 0.27f);
-    add_quad(-0.39f, 0.82f, -3.88f,
-              0.39f, 0.82f, -3.88f,
-              0.37f, 0.82f, -4.34f,
-             -0.37f, 0.82f, -4.34f,
-             0.88f, 0.11f, 0.075f);
-    add_quad(-0.37f, 0.82f, -4.34f,
-              0.37f, 0.82f, -4.34f,
-              0.55f, 0.43f, -4.55f,
-             -0.55f, 0.43f, -4.55f,
-             0.10f, 0.19f, 0.23f);
+    /* Dark lower diffuser, rear bumper and front intake. */
+    add_quad(-0.48f, 0.12f, -4.835f,
+              0.48f, 0.12f, -4.835f,
+              0.53f, 0.27f, -4.835f,
+             -0.53f, 0.27f, -4.835f,
+             0.045f, 0.055f, 0.065f);
+    add_quad(-0.43f, 0.18f, -2.50f,
+              0.43f, 0.18f, -2.50f,
+              0.43f, 0.30f, -2.50f,
+             -0.43f, 0.30f, -2.50f,
+             0.10f, 0.12f, 0.14f);
+    add_quad(-0.18f, 0.15f, -4.842f,
+             -0.10f, 0.15f, -4.842f,
+             -0.10f, 0.22f, -4.842f,
+             -0.18f, 0.22f, -4.842f,
+             0.48f, 0.50f, 0.53f);
+    add_quad(0.10f, 0.15f, -4.842f,
+              0.18f, 0.15f, -4.842f,
+              0.18f, 0.22f, -4.842f,
+              0.10f, 0.22f, -4.842f,
+             0.48f, 0.50f, 0.53f);
 
-    /* Cabin side glass and door trim. */
-    add_quad(-0.625f, 0.46f, -3.54f,
-             -0.625f, 0.77f, -3.90f,
-             -0.625f, 0.77f, -4.30f,
-             -0.625f, 0.44f, -4.48f,
-             0.10f, 0.20f, 0.25f);
-    add_quad(0.625f, 0.46f, -3.54f,
-             0.625f, 0.44f, -4.48f,
-             0.625f, 0.77f, -4.30f,
-             0.625f, 0.77f, -3.90f,
-             0.13f, 0.24f, 0.29f);
-    add_quad(-0.63f, 0.14f, -3.82f,
-             -0.63f, 0.39f, -3.82f,
-             -0.63f, 0.39f, -4.05f,
-             -0.63f, 0.14f, -4.05f,
-             0.94f, 0.29f, 0.11f);
-    add_quad(0.63f, 0.14f, -4.05f,
-             0.63f, 0.39f, -4.05f,
-             0.63f, 0.39f, -3.82f,
-             0.63f, 0.14f, -3.82f,
-             0.94f, 0.29f, 0.11f);
+    /* Sloped windscreen, roof, rear glass and side glazing. */
+    add_quad(-0.53f, 0.51f, -3.55f,
+              0.53f, 0.51f, -3.55f,
+              0.37f, 0.91f, -3.91f,
+             -0.37f, 0.91f, -3.91f,
+             0.095f, 0.20f, 0.26f);
+    add_quad(-0.37f, 0.91f, -3.91f,
+              0.37f, 0.91f, -3.91f,
+              0.36f, 0.91f, -4.30f,
+             -0.36f, 0.91f, -4.30f,
+             0.84f, 0.13f, 0.065f);
+    add_quad(-0.36f, 0.91f, -4.30f,
+              0.36f, 0.91f, -4.30f,
+              0.55f, 0.46f, -4.55f,
+             -0.55f, 0.46f, -4.55f,
+             0.075f, 0.16f, 0.21f);
+    add_quad(-0.665f, 0.51f, -3.58f,
+             -0.625f, 0.83f, -3.91f,
+             -0.625f, 0.82f, -4.28f,
+             -0.645f, 0.47f, -4.52f,
+             0.075f, 0.17f, 0.22f);
+    add_quad(0.665f, 0.51f, -3.58f,
+             0.645f, 0.47f, -4.52f,
+             0.625f, 0.82f, -4.28f,
+             0.625f, 0.83f, -3.91f,
+             0.10f, 0.21f, 0.26f);
 
-    /* Four dark tires with visible metallic hubs. */
-    const float wheel_z[2] = { -3.02f, -4.30f };
-    for (unsigned wheel = 0; wheel < 2; wheel++)
-    {
-        const float z = wheel_z[wheel];
-        add_quad(-0.73f, 0.07f, z - 0.22f,
-                 -0.73f, 0.07f, z + 0.22f,
-                 -0.73f, 0.44f, z + 0.22f,
-                 -0.73f, 0.44f, z - 0.22f,
-                 0.035f, 0.040f, 0.045f);
-        add_quad(0.73f, 0.07f, z + 0.22f,
-                 0.73f, 0.07f, z - 0.22f,
-                 0.73f, 0.44f, z - 0.22f,
-                 0.73f, 0.44f, z + 0.22f,
-                 0.035f, 0.040f, 0.045f);
-        add_quad(-0.745f, 0.17f, z - 0.12f,
-                 -0.745f, 0.17f, z + 0.12f,
-                 -0.745f, 0.34f, z + 0.12f,
-                 -0.745f, 0.34f, z - 0.12f,
-                 0.60f, 0.62f, 0.64f);
-        add_quad(0.745f, 0.17f, z + 0.12f,
-                 0.745f, 0.17f, z - 0.12f,
-                 0.745f, 0.34f, z - 0.12f,
-                 0.745f, 0.34f, z + 0.12f,
-                 0.60f, 0.62f, 0.64f);
-    }
+    /* Window pillars, side mirrors, door seams and side skirts. */
+    add_quad(-0.67f, 0.47f, -3.56f,
+             -0.63f, 0.47f, -3.56f,
+             -0.39f, 0.91f, -3.91f,
+             -0.48f, 0.52f, -3.64f,
+             0.76f, 0.10f, 0.055f);
+    add_quad(0.67f, 0.47f, -3.56f,
+             0.48f, 0.52f, -3.64f,
+             0.39f, 0.91f, -3.91f,
+             0.63f, 0.47f, -3.56f,
+             0.84f, 0.12f, 0.06f);
+    add_quad(-0.64f, 0.14f, -3.78f,
+             -0.69f, 0.14f, -3.78f,
+             -0.69f, 0.20f, -4.46f,
+             -0.62f, 0.20f, -4.46f,
+             0.35f, 0.37f, 0.39f);
+    add_quad(0.64f, 0.14f, -3.78f,
+              0.62f, 0.20f, -4.46f,
+              0.69f, 0.20f, -4.46f,
+              0.69f, 0.14f, -3.78f,
+             0.39f, 0.40f, 0.42f);
+    add_quad(-0.68f, 0.53f, -3.72f,
+             -0.88f, 0.55f, -3.76f,
+             -0.86f, 0.62f, -3.83f,
+             -0.66f, 0.60f, -3.80f,
+             0.78f, 0.12f, 0.06f);
+    add_quad(0.68f, 0.53f, -3.72f,
+              0.66f, 0.60f, -3.80f,
+              0.86f, 0.62f, -3.83f,
+              0.88f, 0.55f, -3.76f,
+             0.86f, 0.15f, 0.07f);
 
-    /* Headlights, rear lamps, mirrors and a contrasting roof stripe. */
-    add_quad(-0.48f, 0.34f, -2.615f,
-              -0.22f, 0.34f, -2.615f,
-              -0.22f, 0.41f, -2.615f,
-             -0.48f, 0.41f, -2.615f,
-             1.00f, 0.84f, 0.55f);
-    add_quad(0.22f, 0.34f, -2.615f,
-              0.48f, 0.34f, -2.615f,
-              0.48f, 0.41f, -2.615f,
-              0.22f, 0.41f, -2.615f,
-             1.00f, 0.84f, 0.55f);
-    add_quad(-0.48f, 0.32f, -4.755f,
-              -0.18f, 0.32f, -4.755f,
-              -0.18f, 0.40f, -4.755f,
-             -0.48f, 0.40f, -4.755f,
-             1.00f, 0.035f, 0.025f);
-    add_quad(0.18f, 0.32f, -4.755f,
-              0.48f, 0.32f, -4.755f,
-              0.48f, 0.40f, -4.755f,
-              0.18f, 0.40f, -4.755f,
-             1.00f, 0.035f, 0.025f);
-    add_quad(-0.11f, 0.476f, -2.78f,
-              0.11f, 0.476f, -2.78f,
-              0.10f, 0.484f, -3.38f,
-             -0.10f, 0.484f, -3.38f,
+    /* Ten-sided tires and machined wheel faces. */
+    add_wheel(-0.80f, -3.03f);
+    add_wheel( 0.80f, -3.03f);
+    add_wheel(-0.80f, -4.35f);
+    add_wheel( 0.80f, -4.35f);
+
+    /* Rear light bar, brake lamps, reverse lamps and number plate. */
+    add_quad(-0.50f, 0.32f, -4.845f,
+              0.50f, 0.32f, -4.845f,
+              0.50f, 0.40f, -4.845f,
+             -0.50f, 0.40f, -4.845f,
+             0.17f, 0.025f, 0.025f);
+    add_quad(-0.54f, 0.34f, -4.85f,
+             -0.28f, 0.34f, -4.85f,
+             -0.28f, 0.43f, -4.85f,
+             -0.54f, 0.43f, -4.85f,
+             1.00f, 0.055f, 0.035f);
+    add_quad(0.28f, 0.34f, -4.85f,
+              0.54f, 0.34f, -4.85f,
+              0.54f, 0.43f, -4.85f,
+              0.28f, 0.43f, -4.85f,
+             1.00f, 0.055f, 0.035f);
+    add_quad(-0.14f, 0.22f, -4.852f,
+              0.14f, 0.22f, -4.852f,
+              0.14f, 0.31f, -4.852f,
+             -0.14f, 0.31f, -4.852f,
+             0.72f, 0.75f, 0.69f);
+
+    /* Raised rear wing with supports, plus bonnet vents and racing stripe. */
+    add_quad(-0.48f, 0.70f, -4.54f,
+             -0.43f, 0.70f, -4.64f,
+             -0.43f, 0.75f, -4.64f,
+             -0.48f, 0.75f, -4.54f,
+             0.24f, 0.25f, 0.27f);
+    add_quad(0.48f, 0.70f, -4.54f,
+              0.48f, 0.75f, -4.54f,
+              0.43f, 0.75f, -4.64f,
+              0.43f, 0.70f, -4.64f,
+             0.24f, 0.25f, 0.27f);
+    add_quad(-0.78f, 0.75f, -4.64f,
+              0.78f, 0.75f, -4.64f,
+              0.75f, 0.84f, -4.78f,
+             -0.75f, 0.84f, -4.78f,
+             0.12f, 0.14f, 0.16f);
+    add_quad(-0.12f, 0.516f, -2.90f,
+              0.12f, 0.516f, -2.90f,
+              0.105f, 0.522f, -3.47f,
+             -0.105f, 0.522f, -3.47f,
              1.00f, 0.76f, 0.36f);
+    add_quad(-0.30f, 0.515f, -3.18f,
+             -0.24f, 0.515f, -3.18f,
+             -0.24f, 0.52f, -3.45f,
+             -0.30f, 0.52f, -3.45f,
+             0.12f, 0.13f, 0.14f);
+    add_quad(0.24f, 0.515f, -3.18f,
+              0.30f, 0.515f, -3.18f,
+              0.30f, 0.52f, -3.45f,
+              0.24f, 0.52f, -3.45f,
+             0.12f, 0.13f, 0.14f);
 
     player_car_vertex_count = scene_vertex_count - player_car_vertex_start;
 
