@@ -10,6 +10,7 @@ static C2D_TextBuf text_buffer = NULL;
 static C2D_TextBuf status_buffer = NULL;
 static C2D_Text title_text;
 static C2D_Text detail_text;
+static C2D_Text status_text;
 static bool citro2d_ready = false;
 
 bool hud_init(void)
