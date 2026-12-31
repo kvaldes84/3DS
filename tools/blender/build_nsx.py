@@ -326,7 +326,7 @@ def build_scene():
     # Front fascia and closed pop-up headlamp covers.
     add_box("NSX_FRONT_GRILLE",(0,2.12,.285),(.86,.055,.09),black,.018)
     for side in (-1,1):
-        add_box("NSX_FRONT_SIDE_INTAKE",(side*.49,2.105,.285),(.22,.05,.075),black,.014)
+        add_box("NSX_FRONT_SIDE_INTAKE",(side*.57,2.105,.285),(.18,.05,.075),black,.014)
     add_box("NSX_FRONT_LIP",(0,2.16,.205),(1.35,.12,.055),matte,.018)
     for side in (-1,1):
         add_box("NSX_POPUP_HEADLAMP",(side*.57,1.83,.455),(.39,.30,.035),paint,.035)
@@ -363,7 +363,9 @@ def write_header(path):
         name = obj.name.upper()
         if "GLASS" in name or "WINDSHIELD" in name or "HATCH_GLASS" in name or "SIDE_GLASS" in name:
             category = MATERIAL_GLASS
-        elif "PAINT" in name or "PILLAR" in name or "MIRROR_HOUSING" in name or "WHEEL_ARCH" in name or "BUMPER" in name or "HEADLAMP" in name:
+        elif "GREENHOUSE" in name or "PILLAR" in name:
+            category = MATERIAL_MATTE
+        elif "PAINT" in name or "MIRROR_HOUSING" in name or "WHEEL_ARCH" in name or "BUMPER" in name or "HEADLAMP" in name:
             category = MATERIAL_PAINT
         else:
             category = MATERIAL_MATTE
