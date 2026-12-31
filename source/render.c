@@ -243,3 +243,59 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
     camera_build_view_projection(&view_projection, eye_offset, C3D_AspectRatioTop);
+
+    C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
+    C3D_FrameDrawOn(target);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location, &view_projection);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)scene_vertex_count);
+}
+
+void render_draw(float slider)
+{
+    const float iod = slider / 3.0f;
+
+    render_draw_eye(target_left, -iod);
+
+    /* At zero slider, the left-eye image is also the correct 2D image. */
+    if (iod > 0.0f)
+        render_draw_eye(target_right, iod);
+}
+
+void render_exit(void)
+{
+    if (vertex_buffer != NULL)
+    {
+        linearFree(vertex_buffer);
+        vertex_buffer = NULL;
+    }
+
+    if (shader_ready)
+    {
+        shaderProgramFree(&shader_program);
+        shader_ready = false;
+    }
+
+    if (vertex_shader != NULL)
+    {
+        DVLB_Free(vertex_shader);
+        vertex_shader = NULL;
+    }
+
+    if (target_left != NULL)
+    {
+        C3D_RenderTargetDelete(target_left);
+        target_left = NULL;
+    }
+
+    if (target_right != NULL)
+    {
+        C3D_RenderTargetDelete(target_right);
+        target_right = NULL;
+    }
+
+    if (citro3d_ready)
+    {
+        C3D_Fini();
+        citro3d_ready = false;
+    }
+}
