@@ -11,8 +11,43 @@ permissions:
   contents: read
 
 jobs:
+  generate-assets:
+    name: Generate Blender vehicle assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --version
+
+      - name: Build editable NSX source and Citro3D mesh
+        run: |
+          mkdir -p build/assets
+          blender --background --factory-startup \
+            --python tools/blender/build_nsx.py -- \
+            --output-dir build/assets --header source/nsx_asset.h
+          test -s source/nsx_asset.h
+          test -s build/assets/NSX_1991.blend
+          test -s build/assets/NSX_1991.glb
+
+      - name: Upload generated Blender and game assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsx-blender-assets
+          path: |
+            source/nsx_asset.h
+            build/assets/NSX_1991.blend
+            build/assets/NSX_1991.glb
+          if-no-files-found: error
+          retention-days: 14
+
   build:
     name: Build .3dsx and Homebrew Launcher package
+    needs: generate-assets
     runs-on: ubuntu-latest
     container:
       image: devkitpro/devkitarm:latest
@@ -20,6 +55,12 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Download generated Citro3D mesh
+        uses: actions/download-artifact@v4
+        with:
+          name: nsx-blender-assets
+          path: .
 
       - name: Build application
         run: make -j"$(nproc)"
