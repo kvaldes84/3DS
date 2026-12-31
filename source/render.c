@@ -598,19 +598,63 @@ static void update_speed_effects(const TrackPose* pose,
     const float speed_ratio = fminf(1.0f, fmaxf(0.0f, vehicle->speed / 45.0f));
     effect_phase += 0.09f + speed_ratio * 0.34f;
 
-    /* Screen-edge speed streaks are camera-facing world-space quads. */
+    /* Camera-facing overlay plane: subtle vignette is always present and
+       the speed streaks fade in progressively with velocity. */
+    const float fov = C3D_AngleFromDegrees(54.0f + speed_ratio * 6.0f);
+    const float distance = 1.35f;
+    const float half_height = distance * tanf(fov * 0.5f);
+    const float half_width = half_height * (400.0f / 240.0f);
+    const float camera[3] =
+    {
+        pose->position[0] - pose->forward[0] * 8.4f,
+        pose->position[1] + 2.8f,
+        pose->position[2] - pose->forward[2] * 8.4f
+    };
+
+    /* Four dark translucent bands form a restrained lens vignette. */
+    const float band_x = half_width * 0.13f;
+    const float band_y = half_height * 0.13f;
+    float a[3], b[3], c[3], d[3];
+    effect_point(camera, pose->right, pose->forward,
+                 -half_width, -half_height, distance, a);
+    effect_point(camera, pose->right, pose->forward,
+                 -half_width + band_x, -half_height, distance, b);
+    effect_point(camera, pose->right, pose->forward,
+                 -half_width + band_x, half_height, distance, c);
+    effect_point(camera, pose->right, pose->forward,
+                 -half_width, half_height, distance, d);
+    effect_add_quad(a, b, c, d, 0.025f, 0.035f, 0.055f, 0.16f);
+    effect_point(camera, pose->right, pose->forward,
+                 half_width - band_x, -half_height, distance, a);
+    effect_point(camera, pose->right, pose->forward,
+                 half_width, -half_height, distance, b);
+    effect_point(camera, pose->right, pose->forward,
+                 half_width, half_height, distance, c);
+    effect_point(camera, pose->right, pose->forward,
+                 half_width - band_x, half_height, distance, d);
+    effect_add_quad(a, b, c, d, 0.025f, 0.035f, 0.055f, 0.16f);
+    effect_point(camera, pose->right, pose->forward,
+                 -half_width, -half_height, distance, a);
+    effect_point(camera, pose->right, pose->forward,
+                 half_width, -half_height, distance, b);
+    effect_point(camera, pose->right, pose->forward,
+                 half_width, -half_height + band_y, distance, c);
+    effect_point(camera, pose->right, pose->forward,
+                 -half_width, -half_height + band_y, distance, d);
+    effect_add_quad(a, b, c, d, 0.025f, 0.035f, 0.055f, 0.12f);
+    effect_point(camera, pose->right, pose->forward,
+                 -half_width, half_height - band_y, distance, a);
+    effect_point(camera, pose->right, pose->forward,
+                 half_width, half_height - band_y, distance, b);
+    effect_point(camera, pose->right, pose->forward,
+                 half_width, half_height, distance, c);
+    effect_point(camera, pose->right, pose->forward,
+                 -half_width, half_height, distance, d);
+    effect_add_quad(a, b, c, d, 0.025f, 0.035f, 0.055f, 0.12f);
+
+    /* Screen-edge streaks appear above 22% throttle speed. */
     if (speed_ratio > 0.22f)
     {
-        const float fov = C3D_AngleFromDegrees(54.0f + speed_ratio * 6.0f);
-        const float distance = 1.35f;
-        const float half_height = distance * tanf(fov * 0.5f);
-        const float half_width = half_height * (400.0f / 240.0f);
-        const float camera[3] =
-        {
-            pose->position[0] - pose->forward[0] * 8.4f,
-            pose->position[1] + 2.8f,
-            pose->position[2] - pose->forward[2] * 8.4f
-        };
         for (unsigned i = 0; i < 4; i++)
         {
             const float y = -half_height * 0.72f +
@@ -622,15 +666,15 @@ static void update_speed_effects(const TrackPose* pose,
                 const float sign = side == 0 ? -1.0f : 1.0f;
                 const float edge_x = sign * half_width * 0.94f;
                 const float inner_x = edge_x - sign * length;
-                float a[3], b[3], c[3], d[3];
-                effect_point(camera, pose->right, pose->forward, edge_x, y, distance, a);
-                effect_point(camera, pose->right, pose->forward, inner_x, y + width, distance, b);
-                effect_point(camera, pose->right, pose->forward, inner_x,
-                             y + width * 2.0f, distance, c);
-                effect_point(camera, pose->right, pose->forward, edge_x,
-                             y + width, distance, d);
-                effect_add_quad(a, b, c, d,
-                                0.60f, 0.83f, 1.0f,
+                effect_point(camera, pose->right, pose->forward,
+                             edge_x, y, distance, a);
+                effect_point(camera, pose->right, pose->forward,
+                             inner_x, y + width, distance, b);
+                effect_point(camera, pose->right, pose->forward,
+                             inner_x, y + width * 2.0f, distance, c);
+                effect_point(camera, pose->right, pose->forward,
+                             edge_x, y + width, distance, d);
+                effect_add_quad(a, b, c, d, 0.60f, 0.83f, 1.0f,
                                 0.10f + speed_ratio * 0.18f);
             }
         }
