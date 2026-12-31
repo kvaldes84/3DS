@@ -70,14 +70,14 @@ Current graphics additions on `visual/coastal-benchmark`:
 - Inward-facing sky dome with a multi-band horizon-to-zenith color grade.
 - Increased environment vertex capacity to 16,384 to accommodate the added scenery geometry.
 
-The owner has not yet tested these latest visual changes. CI verifies compilation, shader assembly, linking, output validation and package creation; it does not establish visual correctness, stationary car visibility, frame rate or stereo behavior. Physical stereoscopic depth, slider response, New Nintendo 3DS XL performance and real-device input remain unverified.
+The owner has not yet tested these latest visual changes. Latest validated CI commit: `5e2e313d0e6d500a337de8aa5cca044ecab1fddf`; build: https://github.com/kvaldes84/3DS/actions/runs/53023566424. CI verifies compilation, shader assembly, linking, output validation and package creation; it does not establish visual correctness, stationary car visibility, frame rate or stereo behavior. Physical stereoscopic depth, slider response, New Nintendo 3DS XL performance and real-device input remain unverified.
 
 ## Build history
 
 - Initial generated track and distance-query build: https://github.com/kvaldes84/3DS/actions/runs/53003865321 — successful.
 - Track-follow camera build: https://github.com/kvaldes84/3DS/actions/runs/53004118820 — successful.
 - Player driving, input, dynamic car, and HUD build: https://github.com/kvaldes84/3DS/actions/runs/53004854427 — successful.\n- Documentation update build: https://github.com/kvaldes84/3DS/actions/runs/53005031422 — successful.
-- Builds #78–#83 passed after the latest renderer, vehicle material, lighting and environment changes. Build #84 covers the sky dome and final ocean/foliage refinements and is currently pending.
+- Builds #84, #85, #87, #88 and #89 passed. Build #86 exposed a compile error in the first parametric-body draft (array arguments passed to the scalar quad helper); the helper was corrected immediately, and Build #87 passed. Build #89 validates the complete current source, shader, `.3dsx`, `.smdh`, `.elf`, and Homebrew Launcher package.
 
 Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
