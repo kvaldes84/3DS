@@ -162,8 +162,8 @@ static void add_wheel(float center_x, float center_z)
     const float pi = 3.14159265359f;
     const float inner_x = center_x * 0.77f;
     const float outer_x = center_x;
-    const float radius_y = 0.33f;
-    const float radius_z = 0.34f;
+    const float radius_y = 0.34f;
+    const float radius_z = 0.35f;
     const float rim_radius_y = 0.205f;
     const float rim_radius_z = 0.215f;
 
@@ -195,6 +195,26 @@ static void add_wheel(float center_x, float center_z)
     }
 
     const float hub_x = outer_x + (center_x > 0.0f ? 0.018f : -0.018f);
+    /* Five machined spokes and a recessed hub make the NSX period alloy
+       wheel read as a wheel rather than a flat silver disc. */
+    for (unsigned spoke = 0; spoke < 5; spoke++)
+    {
+        const float angle = (float)spoke * 1.25663706144f + 0.12f;
+        const float angle_a = angle - 0.12f;
+        const float angle_b = angle + 0.12f;
+        const float outer_radius = 0.19f;
+        const float inner_radius = 0.075f;
+        const float center_y = 0.39f;
+        const float y_a = center_y + cosf(angle_a) * outer_radius;
+        const float z_a = center_z + sinf(angle_a) * outer_radius;
+        const float y_b = center_y + cosf(angle_b) * outer_radius;
+        const float z_b = center_z + sinf(angle_b) * outer_radius;
+        const float y_inner = center_y + cosf(angle) * inner_radius;
+        const float z_inner = center_z + sinf(angle) * inner_radius;
+        add_triangle(hub_x, y_inner, z_inner,
+                     hub_x, y_a, z_a, hub_x, y_b, z_b,
+                     0.72f, 0.76f, 0.81f);
+    }
     const float cap = 0.075f;
     for (unsigned i = 0; i < 6; i++)
     {
@@ -232,9 +252,9 @@ static void build_player_car(void)
         {  1.66f, 0.77f, 0.88f, 0.75f, 0.54f, 0.47f },
         {  1.18f, 0.80f, 0.91f, 0.76f, 0.57f, 0.52f },
         {  0.62f, 0.79f, 0.88f, 0.72f, 0.57f, 0.55f },
-        {  0.08f, 0.79f, 0.89f, 0.73f, 0.57f, 0.57f },
-        { -0.52f, 0.82f, 0.94f, 0.77f, 0.59f, 0.58f },
-        { -1.08f, 0.86f, 0.98f, 0.80f, 0.61f, 0.56f },
+        {  0.08f, 0.79f, 0.89f, 0.73f, 0.57f, 0.59f },
+        { -0.52f, 0.82f, 0.94f, 0.77f, 0.59f, 0.60f },
+        { -1.08f, 0.86f, 0.98f, 0.80f, 0.61f, 0.58f },
         { -1.66f, 0.82f, 0.94f, 0.77f, 0.58f, 0.51f },
         { -2.18f, 0.66f, 0.77f, 0.66f, 0.48f, 0.42f }
     };
@@ -331,19 +351,19 @@ static void build_player_car(void)
     player_car_glass_vertex_start = scene_vertex_count;
     use_matcap_uv = true;
     add_quad(-0.70f, 0.56f, 0.63f, 0.70f, 0.56f, 0.63f,
-              0.55f, 1.00f, 0.10f, -0.55f, 1.00f, 0.10f,
+              0.55f, 1.10f, 0.10f, -0.55f, 1.10f, 0.10f,
              0.055f, 0.17f, 0.24f);
-    add_quad(-0.55f, 1.00f, 0.10f, 0.55f, 1.00f, 0.10f,
-              0.55f, 1.02f, -0.60f, -0.55f, 1.02f, -0.60f,
+    add_quad(-0.55f, 1.10f, 0.10f, 0.55f, 1.10f, 0.10f,
+              0.55f, 1.10f, -0.60f, -0.55f, 1.10f, -0.60f,
              0.018f, 0.13f, 0.58f);
     add_quad(-0.55f, 1.02f, -0.60f, 0.55f, 1.02f, -0.60f,
               0.68f, 0.55f, -1.30f, -0.68f, 0.55f, -1.30f,
              0.045f, 0.15f, 0.23f);
-    add_quad(-0.82f, 0.57f, 0.54f, -0.55f, 0.96f, 0.12f,
-             -0.55f, 0.98f, -0.60f, -0.88f, 0.58f, -0.82f,
+    add_quad(-0.82f, 0.57f, 0.54f, -0.55f, 1.06f, 0.12f,
+             -0.55f, 1.06f, -0.60f, -0.88f, 0.58f, -0.82f,
              0.035f, 0.12f, 0.20f);
     add_quad(0.82f, 0.57f, 0.54f, 0.88f, 0.58f, -0.82f,
-              0.55f, 0.98f, -0.60f, 0.55f, 0.96f, 0.12f,
+              0.55f, 1.06f, -0.60f, 0.55f, 1.06f, 0.12f,
              0.045f, 0.15f, 0.24f);
     player_car_glass_vertex_count =
         scene_vertex_count - player_car_glass_vertex_start;
@@ -351,7 +371,7 @@ static void build_player_car(void)
 
     /* Narrow blue A/B pillars and body-colored mirrors. */
     add_quad(-0.86f, 0.58f, 0.48f, -0.78f, 0.62f, 0.44f,
-             -0.52f, 1.02f, 0.10f, -0.57f, 1.02f, 0.10f,
+             -0.52f, 1.10f, 0.10f, -0.57f, 1.10f, 0.10f,
              0.018f, 0.12f, 0.52f);
     add_quad(0.86f, 0.58f, 0.48f, 0.57f, 1.02f, 0.10f,
              0.52f, 1.02f, 0.10f, 0.78f, 0.62f, 0.44f,
