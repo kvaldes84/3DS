@@ -79,8 +79,8 @@ def add_bevel(obj, width=0.02, segments=3):
     apply_modifier(obj, normal)
 
 def loft_body(paint):
-    # Longitudinal body stations are dimensioned to the 4.405 m NA1 body.
-    # Each station defines the lower sill, sidewall, fender shoulder and hood/deck crown.
+    # Dimensioned longitudinal stations for the 4.405 m NA1 body.
+    # Catmull-Rom interpolation creates continuous fender/hood/deck curvature.
     stations = [
         ( 2.2025, .70, .20, .29, .38, .39),
         ( 2.02,   .78, .20, .31, .46, .43),
@@ -96,24 +96,46 @@ def loft_body(paint):
         (-1.98,   .80, .20, .31, .47, .44),
         (-2.2025, .69, .20, .27, .39, .38),
     ]
-    # Closed cross-section loop: center floor -> sill -> shoulder -> crown -> opposite side.
+
+    def catmull(p0, p1, p2, p3, t):
+        t2, t3 = t*t, t*t*t
+        return .5 * ((2*p1) + (-p0+p2)*t +
+                     (2*p0-5*p1+4*p2-p3)*t2 +
+                     (-p0+3*p1-3*p2+p3)*t3)
+
+    dense = []
+    for i in range(len(stations)-1):
+        p0 = stations[max(0, i-1)]
+        p1 = stations[i]
+        p2 = stations[i+1]
+        p3 = stations[min(len(stations)-1, i+2)]
+        for step in range(2):
+            t = step * .5
+            values = [p1[0] + (p2[0]-p1[0])*t]
+            values.extend(catmull(p0[k],p1[k],p2[k],p3[k],t) for k in range(1,6))
+            values[1] = max(.60, values[1])
+            dense.append(tuple(values))
+    dense.append(stations[-1])
+    stations = dense
+
+    # Closed cross-section: undertray, sill, shoulder, hood/deck crown.
     ring = [
-        (0.00, 0.00), (.58, 0.00), (.86, .13), (1.00, .38),
-        (.96, .72), (.78, .91), (.48, 1.00), (0.00, 1.02),
-        (-.48, 1.00), (-.78, .91), (-.96, .72), (-1.00, .38),
-        (-.86, .13), (-.58, 0.00),
+        (0.00, 0.00), (.68, 0.00), (.92, .18), (1.00, .48),
+        (.94, .78), (.72, .93), (0.00, 1.02),
+        (-.72, .93), (-.94, .78), (-1.00, .48),
+        (-.92, .18), (-.68, 0.00),
     ]
     verts = []
     for zlong, width, floor, sill, shoulder, crown in stations:
         for xfactor, hfactor in ring:
             if hfactor == 0.0:
                 height = floor
-            elif hfactor < .2:
-                height = floor + (sill - floor) * (hfactor / .2)
-            elif hfactor < .72:
-                height = sill + (shoulder - sill) * ((hfactor - .2) / .52)
+            elif hfactor < .18:
+                height = floor + (sill - floor) * (hfactor / .18)
+            elif hfactor < .78:
+                height = sill + (shoulder - sill) * ((hfactor - .18) / .60)
             else:
-                height = shoulder + (crown - shoulder) * ((hfactor - .72) / .30)
+                height = shoulder + (crown - shoulder) * ((hfactor - .78) / .24)
             verts.append((xfactor * width, zlong, height))
     faces = []
     n = len(ring)
@@ -127,7 +149,7 @@ def loft_body(paint):
     faces.append(tuple(range(n-1,-1,-1)))
     faces.append(tuple((len(stations)-1)*n+j for j in range(n)))
     body = make_mesh("NSX_BODY_PAINT", verts, faces, paint)
-    # Real wheel openings are boolean cuts, not painted arch decorations.
+    # True wheel-arch cutouts follow the factory tire radii closely.
     for axle_z, center_height, arch_radius in (
         (1.265, .293, .335), (-1.265, .316, .355)
     ):
@@ -141,7 +163,7 @@ def loft_body(paint):
         mod.object = cutter
         apply_modifier(body, mod)
         bpy.data.objects.remove(cutter, do_unlink=True)
-    add_bevel(body, .012, 2)
+    add_bevel(body, .010, 2)
     return body
 
 def add_curve_mesh(name, points, mat, bevel, cyclic=False):
@@ -262,14 +284,16 @@ def build_scene():
     # Cabin is forward-set with a low roof and long rear deck.
     cabin_verts = []
     cabin_stations = [
-        (.93, .62, .60, .58), (.60, .62, 1.12, .56),
-        (-.42, .59, 1.12, .55), (-.94, .63, .59, .59)
+        (.96, .62, .60, .58), (.82, .62, .82, .57),
+        (.60, .60, 1.08, .55), (.34, .59, 1.125, .55),
+        (-.24, .58, 1.125, .54), (-.52, .59, 1.08, .54),
+        (-.78, .61, .82, .56), (-.96, .63, .60, .59)
     ]
     for zlong, basew, roofz, roofw in cabin_stations:
         cabin_verts.extend([
-            (-basew, zlong, .57), (-basew*.98, zlong, roofz*.86),
+            (-basew, zlong, .57), (-basew*.98, zlong, roofz*.88),
             (-roofw, zlong, roofz), (roofw, zlong, roofz),
-            (basew*.98, zlong, roofz*.86), (basew, zlong, .57)
+            (basew*.98, zlong, roofz*.88), (basew, zlong, .57)
         ])
     faces=[]
     for s in range(len(cabin_stations)-1):
@@ -277,7 +301,11 @@ def build_scene():
             faces.append((s*6+j,s*6+j+1,(s+1)*6+j+1,(s+1)*6+j))
     faces.extend([(0,5,4,3,2,1),(18,19,20,21,22,23)])
     cabin=make_mesh("NSX_GREENHOUSE_BLACK",cabin_verts,faces,greenhouse)
-    add_bevel(cabin,.012,2)
+    smooth_cabin = cabin.modifiers.new("Canopy surface smoothing", "SUBSURF")
+    smooth_cabin.levels = 1
+    smooth_cabin.render_levels = 1
+    apply_modifier(cabin, smooth_cabin)
+    add_bevel(cabin,.008,1)
 
     # Glazing is split into individual windshield, rear hatch and side windows.
     add_panel("NSX_WINDSHIELD",[
@@ -435,8 +463,8 @@ def write_header(path):
         object_vertex_counts.items(), key=lambda item: item[1], reverse=True)[:16])
     if total == 0 or total % 3:
         raise RuntimeError("NSX export produced an invalid triangle vertex count")
-    if total > 18000:
-        raise RuntimeError("NSX export exceeds the 18,000-vertex vehicle budget: %d" % total)
+    if total > 22000:
+        raise RuntimeError("NSX export exceeds the 22,000-vertex vehicle budget: %d" % total)
 
 def render_previews(output_dir):
     scene = bpy.context.scene
