@@ -50,6 +50,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ArcadeRacer-SD-Package
-          path: release/3ds/
+          path: release/
           if-no-files-found: error
           retention-days: 14
