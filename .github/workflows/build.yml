@@ -33,6 +33,7 @@ jobs:
           test -s source/nsx_asset.h
           test -s build/assets/NSX_1991.blend
           test -s build/assets/NSX_1991.glb
+          test -s build/assets/NSX_preview_rear_three_quarter.png
 
       - name: Upload generated Blender and game assets
         uses: actions/upload-artifact@v4
@@ -42,6 +43,7 @@ jobs:
             source/nsx_asset.h
             build/assets/NSX_1991.blend
             build/assets/NSX_1991.glb
+            build/assets/NSX_preview_*.png
           if-no-files-found: error
           retention-days: 14
 
