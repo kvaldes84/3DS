@@ -233,6 +233,17 @@ static void add_wheel(float center_x, float center_z)
     }
 }
 
+static float nsx_catmull_rom(float p0, float p1, float p2,
+                                  float p3, float t)
+{
+    const float t2 = t * t;
+    const float t3 = t2 * t;
+    return 0.5f * ((2.0f * p1) +
+        (-p0 + p2) * t +
+        (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t2 +
+        (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t3);
+}
+
 typedef struct
 {
     float z;
@@ -294,35 +305,64 @@ static void build_player_car(void)
     player_car_paint_vertex_start = scene_vertex_count;
     use_matcap_uv = true;
 
-    for (size_t section = 0; section < section_count; section++)
+    bool have_previous = false;
+    for (size_t section = 0; section + 1u < section_count; section++)
     {
-        const NsXBodySection* shape = &sections[section];
-        float ring[RING_POINTS][3] =
-        {
-            { -shape->lower_width, 0.16f, shape->z },
-            { -shape->shoulder_width, 0.31f, shape->z },
-            { -shape->upper_width, shape->top_height * 0.84f, shape->z },
-            { -shape->roof_width, shape->top_height, shape->z },
-            {  shape->roof_width, shape->top_height, shape->z },
-            {  shape->upper_width, shape->top_height * 0.84f, shape->z },
-            {  shape->shoulder_width, 0.31f, shape->z },
-            {  shape->lower_width, 0.16f, shape->z }
-        };
+        const NsXBodySection* p0 = &sections[section == 0 ? 0 : section - 1u];
+        const NsXBodySection* p1 = &sections[section];
+        const NsXBodySection* p2 = &sections[section + 1u];
+        const NsXBodySection* p3 =
+            &sections[section + 2u < section_count ? section + 2u :
+                      section_count - 1u];
 
-        if (section > 0)
+        for (unsigned step = 0; step <= 4; step++)
         {
-            for (unsigned side = 0; side < RING_POINTS; side++)
+            if (section > 0 && step == 0)
+                continue;
+            const float t = (float)step * 0.25f;
+            NsXBodySection shape =
             {
-                const unsigned next = (side + 1u) % RING_POINTS;
-                const float shade = (side == 0u || side == 6u) ? 0.78f :
-                                    ((side == 2u || side == 4u) ? 1.08f : 1.0f);
-                add_quad_points(previous[side], ring[side], ring[next],
-                                previous[next],
-                                0.018f * shade, 0.16f * shade,
-                                0.68f * shade);
+                nsx_catmull_rom(p0->z, p1->z, p2->z, p3->z, t),
+                nsx_catmull_rom(p0->lower_width, p1->lower_width,
+                                p2->lower_width, p3->lower_width, t),
+                nsx_catmull_rom(p0->shoulder_width, p1->shoulder_width,
+                                p2->shoulder_width, p3->shoulder_width, t),
+                nsx_catmull_rom(p0->upper_width, p1->upper_width,
+                                p2->upper_width, p3->upper_width, t),
+                nsx_catmull_rom(p0->roof_width, p1->roof_width,
+                                p2->roof_width, p3->roof_width, t),
+                nsx_catmull_rom(p0->top_height, p1->top_height,
+                                p2->top_height, p3->top_height, t)
+            };
+            float ring[RING_POINTS][3] =
+            {
+                { -shape.lower_width, 0.16f, shape.z },
+                { -shape.shoulder_width, 0.31f, shape.z },
+                { -shape.upper_width, shape.top_height * 0.84f, shape.z },
+                { -shape.roof_width, shape.top_height, shape.z },
+                {  shape.roof_width, shape.top_height, shape.z },
+                {  shape.upper_width, shape.top_height * 0.84f, shape.z },
+                {  shape.shoulder_width, 0.31f, shape.z },
+                {  shape.lower_width, 0.16f, shape.z }
+            };
+
+            if (have_previous)
+            {
+                for (unsigned side = 0; side < RING_POINTS; side++)
+                {
+                    const unsigned next = (side + 1u) % RING_POINTS;
+                    const float shade =
+                        (side == 0u || side == 6u) ? 0.78f :
+                        ((side == 2u || side == 4u) ? 1.08f : 1.0f);
+                    add_quad_points(previous[side], ring[side], ring[next],
+                                    previous[next],
+                                    0.018f * shade, 0.16f * shade,
+                                    0.68f * shade);
+                }
             }
+            memcpy(previous, ring, sizeof(previous));
+            have_previous = true;
         }
-        memcpy(previous, ring, sizeof(previous));
     }
 
     /* Blue front hood, rear engine cover and factory integrated rear lip. */
