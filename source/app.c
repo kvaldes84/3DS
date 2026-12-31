@@ -29,9 +29,8 @@ void app_run(void)
             break;
         }
 
-        gfxFlushBuffers();
-        gfxSwapBuffers();
         gspWaitForVBlank();
+        gfxSwapBuffers();
     }
 
     gfxExit();
