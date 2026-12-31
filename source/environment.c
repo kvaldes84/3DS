@@ -503,17 +503,17 @@ static void build_safety_barriers(void)
             float a0[3], a1[3], b0[3], b1[3];
 
             /* Upper galvanized rail. */
-            point_on_pose(&pose_a, lateral_a - 0.07f, 0.55f, 0.0f, a0);
-            point_on_pose(&pose_a, lateral_a + 0.07f, 0.55f, 0.0f, a1);
-            point_on_pose(&pose_b, lateral_b + 0.07f, 0.74f, 0.0f, b1);
-            point_on_pose(&pose_b, lateral_b - 0.07f, 0.74f, 0.0f, b0);
+            point_on_pose(&pose_a, lateral_a, 0.55f, 0.0f, a0);
+            point_on_pose(&pose_a, lateral_a, 0.74f, 0.0f, a1);
+            point_on_pose(&pose_b, lateral_b, 0.74f, 0.0f, b1);
+            point_on_pose(&pose_b, lateral_b, 0.55f, 0.0f, b0);
             add_quad(a0, a1, b1, b0, 0.62f, 0.67f, 0.70f);
 
             /* Lower rail catches light below the top beam. */
-            point_on_pose(&pose_a, lateral_a - 0.055f, 0.31f, 0.0f, a0);
-            point_on_pose(&pose_a, lateral_a + 0.055f, 0.31f, 0.0f, a1);
-            point_on_pose(&pose_b, lateral_b + 0.055f, 0.44f, 0.0f, b1);
-            point_on_pose(&pose_b, lateral_b - 0.055f, 0.44f, 0.0f, b0);
+            point_on_pose(&pose_a, lateral_a, 0.31f, 0.0f, a0);
+            point_on_pose(&pose_a, lateral_a, 0.44f, 0.0f, a1);
+            point_on_pose(&pose_b, lateral_b, 0.44f, 0.0f, b1);
+            point_on_pose(&pose_b, lateral_b, 0.31f, 0.0f, b0);
             add_quad(a0, a1, b1, b0, 0.43f, 0.48f, 0.52f);
 
             if ((i % 3u) == 0u)
