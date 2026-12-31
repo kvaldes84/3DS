@@ -194,11 +194,12 @@ static void build_beaches(void)
 
 static void add_pine_tree(const TrackPose* pose, float height, float width)
 {
-    float base_left[3], base_right[3], trunk_top[3];
+    float base_left[3], base_right[3], trunk_top_left[3], trunk_top_right[3];
     point_on_pose(pose, -width * 0.10f, -0.15f, 0.0f, base_left);
     point_on_pose(pose, width * 0.10f, -0.15f, 0.0f, base_right);
-    point_on_pose(pose, 0.0f, height * 0.40f, 0.0f, trunk_top);
-    add_quad(base_left, base_right, trunk_top, trunk_top,
+    point_on_pose(pose, -width * 0.045f, height * 0.40f, 0.0f, trunk_top_left);
+    point_on_pose(pose, width * 0.045f, height * 0.40f, 0.0f, trunk_top_right);
+    add_quad(base_left, base_right, trunk_top_right, trunk_top_left,
              0.34f, 0.20f, 0.11f);
 
     for (unsigned tier = 0; tier < 3; tier++)
@@ -219,11 +220,12 @@ static void add_pine_tree(const TrackPose* pose, float height, float width)
 
 static void add_palm_tree(const TrackPose* pose, float height, float width)
 {
-    float base_left[3], base_right[3], trunk_top[3];
+    float base_left[3], base_right[3], trunk_top_left[3], trunk_top_right[3];
     point_on_pose(pose, -width * 0.08f, -0.15f, 0.0f, base_left);
     point_on_pose(pose, width * 0.08f, -0.15f, 0.0f, base_right);
-    point_on_pose(pose, width * 0.06f, height * 0.78f, 0.0f, trunk_top);
-    add_quad(base_left, base_right, trunk_top, trunk_top,
+    point_on_pose(pose, -width * 0.025f, height * 0.78f, 0.0f, trunk_top_left);
+    point_on_pose(pose, width * 0.105f, height * 0.78f, 0.0f, trunk_top_right);
+    add_quad(base_left, base_right, trunk_top_right, trunk_top_left,
              0.47f, 0.30f, 0.15f);
 
     float crown[3];
@@ -264,7 +266,7 @@ static void add_lighthouse(const TrackPose* pose)
 {
     const float half = 0.72f;
     const float base_y = -0.15f;
-    const float top_y = 4.35f;
+    const float top_y = pose->position[1] + 4.35f;
     float corners[4][3];
     const float lateral[4] = { -half, half, half, -half };
     const float forward[4] = { -half, -half, half, half };
@@ -283,10 +285,10 @@ static void add_lighthouse(const TrackPose* pose)
                  red_band ? 0.19f : 0.84f,
                  red_band ? 0.16f : 0.73f);
 
-        float band_a[3] = { corners[side][0], 3.55f, corners[side][2] };
-        float band_b[3] = { corners[next][0], 3.55f, corners[next][2] };
-        float band_top_a[3] = { corners[side][0], 3.82f, corners[side][2] };
-        float band_top_b[3] = { corners[next][0], 3.82f, corners[next][2] };
+        float band_a[3] = { corners[side][0], pose->position[1] + 3.55f, corners[side][2] };
+        float band_b[3] = { corners[next][0], pose->position[1] + 3.55f, corners[next][2] };
+        float band_top_a[3] = { corners[side][0], pose->position[1] + 3.82f, corners[side][2] };
+        float band_top_b[3] = { corners[next][0], pose->position[1] + 3.82f, corners[next][2] };
         add_quad(band_a, band_b, band_top_b, band_top_a,
                  0.92f, 0.24f, 0.17f);
     }
@@ -320,7 +322,7 @@ static void add_coastal_hut(const TrackPose* pose)
     for (unsigned i = 0; i < 4; i++)
     {
         upper[i][0] = corners[i][0];
-        upper[i][1] = 1.05f;
+        upper[i][1] = pose->position[1] + 1.05f;
         upper[i][2] = corners[i][2];
     }
 
@@ -336,10 +338,10 @@ static void add_coastal_hut(const TrackPose* pose)
     float roof_peak_a[3], roof_peak_b[3];
     point_on_pose(pose, 0.0f, 2.0f, -half_depth, roof_peak_a);
     point_on_pose(pose, 0.0f, 2.0f, half_depth, roof_peak_b);
-    add_quad(upper[0], upper[1], roof_peak_a, roof_peak_a,
-             0.58f, 0.20f, 0.15f);
-    add_quad(upper[2], upper[3], roof_peak_b, roof_peak_b,
-             0.62f, 0.22f, 0.16f);
+    add_triangle(upper[0], upper[1], roof_peak_a,
+                 0.58f, 0.20f, 0.15f);
+    add_triangle(upper[2], upper[3], roof_peak_b,
+                 0.62f, 0.22f, 0.16f);
     add_quad(upper[1], upper[2], roof_peak_b, roof_peak_a,
              0.70f, 0.25f, 0.17f);
     add_quad(upper[3], upper[0], roof_peak_a, roof_peak_b,
