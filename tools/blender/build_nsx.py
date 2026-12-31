@@ -149,8 +149,9 @@ def add_curve_mesh(name, points, mat, bevel, cyclic=False):
     curve.dimensions = "3D"
     curve.resolution_u = 1
     curve.bevel_depth = bevel
-    curve.bevel_resolution = 2
+    curve.bevel_resolution = 1
     spline = curve.splines.new("POLY")
+    spline.resolution_u = 1
     spline.points.add(len(points)-1)
     for point, co in zip(spline.points, points):
         point.co = (*co, 1.0)
