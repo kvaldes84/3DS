@@ -29,10 +29,14 @@ static RenderVertex scene_vertices[MAX_SCENE_VERTICES];
 static size_t scene_vertex_count = 0;
 static size_t player_car_vertex_start = 0;
 static size_t player_car_vertex_count = 0;
+static size_t player_car_paint_vertex_start = 0;
+static size_t player_car_paint_vertex_count = 0;
 static RenderVertex* track_vertex_buffer = NULL;
 static size_t track_vertex_count = 0;
 static C3D_Tex asphalt_texture;
 static bool asphalt_texture_ready = false;
+static C3D_Tex paint_texture;
+static bool paint_texture_ready = false;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
@@ -59,8 +63,8 @@ static void add_vertex(float x, float y, float z,
     vertex->color[1] = green;
     vertex->color[2] = blue;
     vertex->color[3] = 1.0f;
-    vertex->texcoord[0] = 0.0f;
-    vertex->texcoord[1] = 0.0f;
+    vertex->texcoord[0] = x * 0.75f + 0.5f;
+    vertex->texcoord[1] = z * 0.35f;
 }
 
 static void add_triangle(float ax, float ay, float az,
@@ -192,6 +196,8 @@ static void build_scene(void)
        Positive Z is the front; the rear fascia faces the chase camera. */
     player_car_vertex_start = scene_vertex_count;
 
+    player_car_paint_vertex_start = scene_vertex_count;
+
     /* Sculpted lower body, side sills and faceted wheel-arch shoulders. */
     add_quad(-0.61f, 0.12f, -2.48f,
              -0.66f, 0.43f, -2.72f,
@@ -230,6 +236,9 @@ static void build_scene(void)
               0.58f, 0.38f, -4.80f,
              -0.58f, 0.38f, -4.80f,
              0.66f, 0.075f, 0.045f);
+
+    player_car_paint_vertex_count =
+        scene_vertex_count - player_car_paint_vertex_start;
 
     /* Dark lower diffuser, rear bumper and front intake. */
     add_quad(-0.48f, 0.12f, -4.835f,
@@ -448,14 +457,39 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count);
 
-    /* Environment and car retain their authored vertex colors. */
+    /* Environment stays vertex-colored. */
     C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, vertex_buffer,
                 sizeof(RenderVertex), 3, 0x210);
     C3D_SetBufInfo(&render_buffers);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)scene_vertex_count);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_car_vertex_start);
+
+    /* Body panels receive a restrained metallic-paint sheen texture. */
+    C3D_TexBind(0, &paint_texture);
+    C3D_TexEnvSrc(environment, C3D_Both,
+                  GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers,
+                vertex_buffer + player_car_paint_vertex_start,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_car_paint_vertex_count);
+
+    /* Glass, tires, lights, trim and aero details remain separate colors. */
+    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers,
+                vertex_buffer + player_car_paint_vertex_start +
+                    player_car_paint_vertex_count,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0,
+        (int)(scene_vertex_count - player_car_paint_vertex_start -
+              player_car_paint_vertex_count));
 }
 
 bool render_init(void)
@@ -557,6 +591,38 @@ bool render_init(void)
     C3D_TexSetFilter(&asphalt_texture, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&asphalt_texture, GPU_REPEAT, GPU_REPEAT);
 
+    if (!C3D_TexInit(&paint_texture, 64, 64, GPU_RGB565))
+        return false;
+    paint_texture_ready = true;
+    u16* paint_pixels = (u16*)paint_texture.data;
+    for (unsigned y = 0; y < 64; y++)
+    {
+        for (unsigned x = 0; x < 64; x++)
+        {
+            const float u = (float)x * 0.09817477042f;
+            const float v = (float)y * 0.09817477042f;
+            const float sheen =
+                0.62f * sinf(v * 2.0f + sinf(u * 2.0f)) +
+                0.25f * cosf(v * 5.0f - u * 3.0f) +
+                0.13f * sinf(u * 11.0f + v * 7.0f);
+            const unsigned red = (unsigned)(220 + sheen * 27.0f);
+            const unsigned green = (unsigned)(218 + sheen * 25.0f);
+            const unsigned blue = (unsigned)(214 + sheen * 23.0f);
+            const u16 pixel = (u16)(((red >> 3) << 11) |
+                                    ((green >> 2) << 5) |
+                                    (blue >> 3));
+            const unsigned morton =
+                (x & 1u) | ((y & 1u) << 1) |
+                ((x & 2u) << 1) | ((y & 2u) << 2) |
+                ((x & 4u) << 2) | ((y & 4u) << 3);
+            const unsigned block = (y >> 3) * 8u + (x >> 3);
+            paint_pixels[block * 64u + morton] = pixel;
+        }
+    }
+    C3D_TexFlush(&paint_texture);
+    C3D_TexSetFilter(&paint_texture, GPU_LINEAR, GPU_LINEAR);
+    C3D_TexSetWrap(&paint_texture, GPU_REPEAT, GPU_REPEAT);
+
     build_scene();
     if (scene_vertex_count == 0)
         return false;
@@ -610,6 +676,12 @@ void render_exit(void)
     {
         C3D_TexDelete(&asphalt_texture);
         asphalt_texture_ready = false;
+    }
+
+    if (paint_texture_ready)
+    {
+        C3D_TexDelete(&paint_texture);
+        paint_texture_ready = false;
     }
 
     if (vertex_buffer != NULL)
