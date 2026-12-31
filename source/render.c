@@ -292,8 +292,8 @@ static void build_player_car(void)
         { -0.82f,   0.90f, 0.49f, 0.84f, 0.565f, 0.75f },
         { -1.25f,   0.905f,0.51f, 0.85f, 0.565f, 0.75f },
         { -1.66f,   0.87f, 0.47f, 0.81f, 0.525f, 0.71f },
-        { -1.98f,   0.76f, 0.39f, 0.70f, 0.455f, 0.60f },
-        { -2.2025f, 0.58f, 0.32f, 0.53f, 0.385f, 0.45f }
+        { -1.98f,   0.82f, 0.39f, 0.75f, 0.455f, 0.64f },
+        { -2.2025f, 0.72f, 0.32f, 0.65f, 0.385f, 0.56f }
     };
     enum { BODY_RING = 13, LONG_STEPS = 8 };
     const size_t profile_count = sizeof(profile) / sizeof(profile[0]);
@@ -536,17 +536,17 @@ static void build_player_car(void)
              0.012f, 0.018f, 0.035f);
 
     /* Front bumper, central intake, brake ducts and corner markers. */
-    add_quad(-0.78f, 0.19f, 2.08f, 0.78f, 0.19f, 2.08f,
-              0.80f, 0.31f, 2.16f, -0.80f, 0.31f, 2.16f,
+    add_quad(-0.56f, 0.19f, 2.08f, 0.56f, 0.19f, 2.08f,
+              0.55f, 0.31f, 2.16f, -0.55f, 0.31f, 2.16f,
              0.025f, 0.030f, 0.040f);
-    add_quad(-0.47f, 0.295f, 2.165f, 0.47f, 0.295f, 2.165f,
-              0.39f, 0.405f, 2.165f, -0.39f, 0.405f, 2.165f,
+    add_quad(-0.34f, 0.295f, 2.165f, 0.34f, 0.295f, 2.165f,
+              0.29f, 0.405f, 2.165f, -0.29f, 0.405f, 2.165f,
              0.006f, 0.014f, 0.022f);
-    add_quad(-0.80f, 0.37f, 2.13f, -0.73f, 0.37f, 2.13f,
-             -0.73f, 0.43f, 2.13f, -0.80f, 0.43f, 2.13f,
+    add_quad(-0.55f, 0.37f, 2.13f, -0.48f, 0.37f, 2.13f,
+             -0.48f, 0.43f, 2.13f, -0.55f, 0.43f, 2.13f,
              0.96f, 0.40f, 0.045f);
-    add_quad(0.73f, 0.37f, 2.13f, 0.80f, 0.37f, 2.13f,
-              0.80f, 0.43f, 2.13f, 0.73f, 0.43f, 2.13f,
+    add_quad(0.48f, 0.37f, 2.13f, 0.55f, 0.37f, 2.13f,
+              0.55f, 0.43f, 2.13f, 0.48f, 0.43f, 2.13f,
              0.96f, 0.40f, 0.045f);
 
     /* Side intake recess behind each door, immediately ahead of the rear
@@ -608,8 +608,8 @@ static void build_player_car(void)
     add_quad(-0.15f, 0.235f, -2.21f, 0.15f, 0.235f, -2.21f,
               0.15f, 0.325f, -2.21f, -0.15f, 0.325f, -2.21f,
              0.74f, 0.78f, 0.72f);
-    add_quad(-0.73f, 0.15f, -2.12f, 0.73f, 0.15f, -2.12f,
-              0.73f, 0.27f, -2.17f, -0.73f, 0.27f, -2.17f,
+    add_quad(-0.68f, 0.15f, -2.12f, 0.68f, 0.15f, -2.12f,
+              0.68f, 0.27f, -2.17f, -0.68f, 0.27f, -2.17f,
              0.018f, 0.024f, 0.034f);
 
     /* Five-spoke alloys, factory staggered tires and true exposed wheel
