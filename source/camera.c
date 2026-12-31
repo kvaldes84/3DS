@@ -23,11 +23,15 @@ static CameraProfile active_profile = CAMERA_PROFILE_CHASE;
 static float smoothed_position[3];
 static float smoothed_forward[3];
 static bool camera_has_state;
+static float camera_speed_ratio;
+static float camera_shake_phase;
 
 void camera_init(void)
 {
     active_profile = CAMERA_PROFILE_CHASE;
     camera_has_state = false;
+    camera_speed_ratio = 0.0f;
+    camera_shake_phase = 0.0f;
 }
 
 bool camera_set_profile(CameraProfile profile)
@@ -46,11 +50,14 @@ CameraProfile camera_get_profile(void)
 
 void camera_update(const float target_position[3],
                    const float forward_direction[3],
-                   float delta_time)
+                   float speed, float delta_time)
 {
     if (target_position == NULL || forward_direction == NULL ||
-        !isfinite(delta_time) || delta_time <= 0.0f)
+        !isfinite(delta_time) || delta_time <= 0.0f || !isfinite(speed))
         return;
+
+    camera_speed_ratio = fminf(1.0f, fmaxf(0.0f, speed / 45.0f));
+    camera_shake_phase += delta_time * (8.0f + camera_speed_ratio * 14.0f);
 
     if (!camera_has_state)
     {
@@ -117,9 +124,12 @@ void camera_build_follow_view_projection(C3D_Mtx* output,
         forward_z /= forward_length;
     }
 
+    const float shake = camera_speed_ratio * 0.035f;
+    const float shake_x = sinf(camera_shake_phase * 1.31f) * shake;
+    const float shake_y = cosf(camera_shake_phase * 1.77f) * shake * 0.55f;
     const C3D_FVec position = FVec4_New(
-        target_position[0] - forward_x * definition->follow_distance,
-        target_position[1] + definition->follow_height,
+        target_position[0] - forward_x * definition->follow_distance + shake_x,
+        target_position[1] + definition->follow_height + shake_y,
         target_position[2] - forward_z * definition->follow_distance,
         1.0f
     );
@@ -137,7 +147,7 @@ void camera_build_follow_view_projection(C3D_Mtx* output,
     Mtx_LookAt(&view, position, target, up, false);
     Mtx_PerspStereoTilt(
         &projection,
-        C3D_AngleFromDegrees(definition->field_of_view),
+        C3D_AngleFromDegrees(definition->field_of_view + camera_speed_ratio * 6.0f),
         aspect_ratio,
         0.1f,
         160.0f,
