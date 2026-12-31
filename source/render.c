@@ -78,35 +78,6 @@ static void add_quad(float ax, float ay, float az,
     add_triangle(ax, ay, az, cx, cy, cz, dx, dy, dz, red, green, blue);
 }
 
-static void add_tree(float center_x, float z, float height, float scale)
-{
-    const float ground = -1.045f;
-    const float trunk_half = 0.09f * scale;
-    const float trunk_top = ground + height * 0.42f;
-
-    /* Flat billboard trunk, followed by three layered foliage tiers. */
-    add_quad(center_x - trunk_half, ground, z,
-             center_x + trunk_half, ground, z,
-             center_x + trunk_half, trunk_top, z,
-             center_x - trunk_half, trunk_top, z,
-             0.34f, 0.20f, 0.10f);
-
-    add_triangle(center_x, ground + height, z,
-                 center_x - height * 0.31f, trunk_top - height * 0.05f, z,
-                 center_x + height * 0.31f, trunk_top - height * 0.05f, z,
-                 0.08f, 0.36f, 0.20f);
-
-    add_triangle(center_x, ground + height * 0.79f, z - 0.015f,
-                 center_x - height * 0.28f, ground + height * 0.34f, z - 0.015f,
-                 center_x + height * 0.28f, ground + height * 0.34f, z - 0.015f,
-                 0.10f, 0.43f, 0.22f);
-
-    add_triangle(center_x, ground + height * 0.58f, z - 0.03f,
-                 center_x - height * 0.24f, ground + height * 0.20f, z - 0.03f,
-                 center_x + height * 0.24f, ground + height * 0.20f, z - 0.03f,
-                 0.14f, 0.49f, 0.25f);
-}
-
 static void build_scene(void)
 {
     scene_vertex_count = 0;
