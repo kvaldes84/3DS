@@ -71,9 +71,31 @@ static void add_triangle(float ax, float ay, float az,
     if (scene_vertex_count + 3 > MAX_SCENE_VERTICES)
         return;
 
-    add_vertex(ax, ay, az, red, green, blue);
-    add_vertex(bx, by, bz, red, green, blue);
-    add_vertex(cx, cy, cz, red, green, blue);
+    /* Flat directional lighting gives the retro geometry readable form
+       without requiring expensive per-pixel lighting on PICA200. */
+    const float abx = bx - ax;
+    const float aby = by - ay;
+    const float abz = bz - az;
+    const float acx = cx - ax;
+    const float acy = cy - ay;
+    const float acz = cz - az;
+    const float nx = aby * acz - abz * acy;
+    const float ny = abz * acx - abx * acz;
+    const float nz = abx * acy - aby * acx;
+    const float normal_length = sqrtf(nx * nx + ny * ny + nz * nz);
+    const float light_length = 1.0f;
+    float diffuse = 0.0f;
+    if (normal_length > 0.0001f)
+        diffuse = fabsf((nx * -0.36f + ny * 0.86f + nz * 0.36f) /
+                        (normal_length * light_length));
+    const float intensity = 0.62f + 0.38f * diffuse;
+    const float lit_red = fminf(1.0f, red * intensity * 1.035f);
+    const float lit_green = fminf(1.0f, green * intensity);
+    const float lit_blue = fminf(1.0f, blue * intensity * 0.94f);
+
+    add_vertex(ax, ay, az, lit_red, lit_green, lit_blue);
+    add_vertex(bx, by, bz, lit_red, lit_green, lit_blue);
+    add_vertex(cx, cy, cz, lit_red, lit_green, lit_blue);
 }
 
 static void add_quad(float ax, float ay, float az,
