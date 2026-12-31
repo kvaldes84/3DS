@@ -160,23 +160,23 @@ static void add_quad_points(const float a[3], const float b[3],
              red, green, blue);
 }
 
-static void add_wheel(float center_x, float center_z)
+static void add_wheel(float center_x, float center_z,
+                      float radius_y, float radius_z)
 {
     const unsigned segments = 16;
     const float pi = 3.14159265359f;
     const float inner_x = center_x * 0.77f;
     const float outer_x = center_x;
-    const float radius_y = 0.34f;
-    const float radius_z = 0.35f;
-    const float rim_radius_y = 0.205f;
-    const float rim_radius_z = 0.215f;
+    const float center_y = 0.36f;
+    const float rim_radius_y = radius_y * 0.61f;
+    const float rim_radius_z = radius_z * 0.61f;
 
     for (unsigned i = 0; i < segments; i++)
     {
         const float a0 = (float)i * 2.0f * pi / (float)segments;
         const float a1 = (float)(i + 1u) * 2.0f * pi / (float)segments;
-        const float y0 = 0.39f + cosf(a0) * radius_y;
-        const float y1 = 0.39f + cosf(a1) * radius_y;
+        const float y0 = center_y + cosf(a0) * radius_y;
+        const float y1 = center_y + cosf(a1) * radius_y;
         const float z0 = center_z + sinf(a0) * radius_z;
         const float z1 = center_z + sinf(a1) * radius_z;
         const float shade = (i & 1u) ? 0.055f : 0.085f;
@@ -185,12 +185,12 @@ static void add_wheel(float center_x, float center_z)
                  outer_x, y1, z1, inner_x, y1, z1,
                  shade, shade + 0.008f, shade + 0.012f);
 
-        const float rim_y0 = 0.39f + cosf(a0) * rim_radius_y;
-        const float rim_y1 = 0.39f + cosf(a1) * rim_radius_y;
+        const float rim_y0 = center_y + cosf(a0) * rim_radius_y;
+        const float rim_y1 = center_y + cosf(a1) * rim_radius_y;
         const float rim_z0 = center_z + sinf(a0) * rim_radius_z;
         const float rim_z1 = center_z + sinf(a1) * rim_radius_z;
         const float hub_x = outer_x + (center_x > 0.0f ? 0.012f : -0.012f);
-        add_triangle(hub_x, 0.39f, center_z,
+        add_triangle(hub_x, center_y, center_z,
                      hub_x, rim_y0, rim_z0,
                      hub_x, rim_y1, rim_z1,
                      (i & 1u) ? 0.43f : 0.64f,
@@ -208,26 +208,26 @@ static void add_wheel(float center_x, float center_z)
         const float angle_b = angle + 0.12f;
         const float outer_radius = 0.19f;
         const float inner_radius = 0.075f;
-        const float center_y = 0.39f;
-        const float y_a = center_y + cosf(angle_a) * outer_radius;
+        const float spoke_center_y = center_y;
+        const float y_a = spoke_center_y + cosf(angle_a) * outer_radius;
         const float z_a = center_z + sinf(angle_a) * outer_radius;
-        const float y_b = center_y + cosf(angle_b) * outer_radius;
+        const float y_b = spoke_center_y + cosf(angle_b) * outer_radius;
         const float z_b = center_z + sinf(angle_b) * outer_radius;
-        const float y_inner = center_y + cosf(angle) * inner_radius;
+        const float y_inner = spoke_center_y + cosf(angle) * inner_radius;
         const float z_inner = center_z + sinf(angle) * inner_radius;
         add_triangle(hub_x, y_inner, z_inner,
                      hub_x, y_a, z_a, hub_x, y_b, z_b,
                      0.72f, 0.76f, 0.81f);
     }
-    const float cap = 0.075f;
+    const float cap = 0.065f;
     for (unsigned i = 0; i < 6; i++)
     {
         const float a0 = (float)i * 2.0f * pi / 6.0f;
         const float a1 = (float)(i + 1u) * 2.0f * pi / 6.0f;
         add_triangle(hub_x, 0.39f, center_z,
-                     hub_x, 0.39f + cosf(a0) * cap,
+                     hub_x, center_y + cosf(a0) * cap,
                      center_z + sinf(a0) * cap,
-                     hub_x, 0.39f + cosf(a1) * cap,
+                     hub_x, center_y + cosf(a1) * cap,
                      center_z + sinf(a1) * cap,
                      0.78f, 0.80f, 0.79f);
     }
@@ -508,10 +508,10 @@ static void build_player_car(void)
              0.20f, 0.24f, 0.30f);
 
     /* Four road-sized tires and silver period-correct alloy wheels. */
-    add_wheel(-0.84f, 1.08f);
-    add_wheel( 0.84f, 1.08f);
-    add_wheel(-0.84f, -1.28f);
-    add_wheel( 0.84f, -1.28f);
+    add_wheel(-0.84f, 1.08f, 0.30f, 0.30f);
+    add_wheel( 0.84f, 1.08f, 0.30f, 0.30f);
+    add_wheel(-0.84f, -1.28f, 0.32f, 0.32f);
+    add_wheel( 0.84f, -1.28f, 0.32f, 0.32f);
 
     /* Wide rear light panel, amber indicators, reverse lamps and plate. */
     add_quad(-0.62f, 0.39f, -2.205f, 0.62f, 0.39f, -2.205f,
@@ -608,11 +608,11 @@ static void update_player_car_transform(void)
         const RenderVertex* local = &scene_vertices[index];
         RenderVertex* world = &vertex_buffer[index];
         world->position[0] = pose.position[0] +
-            pose.right[0] * local->position[0] +
+            pose.right[0] * local->position[0] * 0.92f +
             pose.forward[0] * local->position[2];
         world->position[1] = pose.position[1] + local->position[1];
         world->position[2] = pose.position[2] +
-            pose.right[2] * local->position[0] +
+            pose.right[2] * local->position[0] * 0.92f +
             pose.forward[2] * local->position[2];
     }
 
