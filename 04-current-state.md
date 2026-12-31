@@ -6,7 +6,7 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Current visual benchmark branch: `visual/coastal-modeling-polish`; includes the revised circuit, refined GT coupe, modeled roadside barriers, detailed coastal landmarks, upgraded HUD, kerbs, distant mountain silhouettes, and chase-camera smoothing
+- Current visual benchmark branch: `visual/coastal-benchmark`; includes the revised circuit, refined GT coupe, modeled roadside barriers, detailed coastal landmarks, upgraded HUD, kerbs, distant mountain silhouettes, and chase-camera smoothing
 - Current stage: Stage 4 — coastal visual benchmark
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
@@ -55,7 +55,7 @@ The owner tested the Stage 3 driving milestone in Azahar and confirmed that acce
 
 Earlier graphics testing also confirmed that the top-screen 3D scene and bottom-screen Citro2D HUD render together. The emulator test did not provide a physical 3D slider or controller.
 
-The owner tested the earlier coastal benchmark in Azahar and reported that the course still felt too circular and the player vehicle was not visible. The vehicle issue was traced to incorrect vertical coordinates after the track origin changed. The current branch corrects the vehicle-local placement and upgrades the coupe with faceted body panels, sloped glazing, side skirts, mirrors, detailed ten-sided tires, machined wheel faces, rear lighting, diffuser, number plate, and rear wing. The asymmetric grand-prix circuit retains long straights and broad sweepers; its control polygon was checked for convexity and the sampled spline for self-intersections. Track edge kerbs, coastal mountain silhouettes, denser vegetation, two modeled roadside safety-barrier runs, lighthouse lantern glazing, hut doors/windows, and a revised racing telemetry HUD have been added. The chase camera smooths position and heading once per frame before stereo rendering. The current combined visual-polish milestone is awaiting its CI build and owner runtime validation. Physical stereoscopic depth, slider response, New Nintendo 3DS XL frame rate, and real-device input remain unverified.
+The owner tested the earlier coastal benchmark in Azahar and reported that the course still felt too circular and the player vehicle was not visible. The vehicle issue was traced to incorrect vertical coordinates after the track origin changed. The current branch corrects the vehicle-local placement and upgrades the coupe with faceted body panels, sloped glazing, side skirts, mirrors, detailed ten-sided tires, machined wheel faces, rear lighting, diffuser, number plate, and rear wing. The asymmetric grand-prix circuit retains long straights and broad sweepers; its control polygon was checked for convexity and the sampled spline for self-intersections. Track edge kerbs, coastal mountain silhouettes, denser vegetation, two modeled roadside safety-barrier runs with vertical rail profiles, lighthouse lantern glazing, hut doors/windows, and a revised racing telemetry HUD have been added. The chase camera smooths position and heading once per frame before stereo rendering. The current combined visual-polish milestone is awaiting its CI build and owner runtime validation. Physical stereoscopic depth, slider response, New Nintendo 3DS XL frame rate, and real-device input remain unverified.
 
 ## Build history
 
