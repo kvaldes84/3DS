@@ -407,7 +407,7 @@ static void build_player_car(void)
     use_matcap_uv = true;
     add_quad(-0.67f, 0.585f, 0.67f, 0.67f, 0.585f, 0.67f,
               0.545f, 1.105f, 0.075f, -0.545f, 1.105f, 0.075f,
-             0.035f, 0.11f, 0.19f);
+             0.22f, 0.40f, 0.56f);
     add_quad(-0.545f, 1.165f, -0.57f, 0.545f, 1.165f, -0.57f,
               0.68f, 0.59f, -1.20f, -0.68f, 0.59f, -1.20f,
              0.025f, 0.10f, 0.17f);
@@ -415,13 +415,13 @@ static void build_player_car(void)
     /* Side glazing and rear-quarter glass share the reflective glass pass. */
     add_quad(-0.69f, 0.61f, 0.60f, -0.55f, 1.08f, 0.10f,
              -0.55f, 1.12f, -0.50f, -0.72f, 0.64f, -0.64f,
-             0.025f, 0.12f, 0.19f);
+             0.16f, 0.31f, 0.44f);
     add_quad(0.69f, 0.61f, 0.60f, 0.72f, 0.64f, -0.64f,
               0.55f, 1.12f, -0.50f, 0.55f, 1.08f, 0.10f,
              0.025f, 0.12f, 0.19f);
     add_quad(-0.72f, 0.64f, -0.64f, -0.55f, 1.12f, -0.50f,
              -0.64f, 0.84f, -1.06f, -0.82f, 0.61f, -1.06f,
-             0.018f, 0.085f, 0.14f);
+             0.13f, 0.27f, 0.39f);
     add_quad(0.72f, 0.64f, -0.64f, 0.82f, 0.61f, -1.06f,
               0.64f, 0.84f, -1.06f, 0.55f, 1.12f, -0.50f,
              0.018f, 0.085f, 0.14f);
