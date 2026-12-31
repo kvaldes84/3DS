@@ -299,7 +299,10 @@ def build_scene():
     for s in range(len(cabin_stations)-1):
         for j in range(5):
             faces.append((s*6+j,s*6+j+1,(s+1)*6+j+1,(s+1)*6+j))
-    faces.extend([(0,5,4,3,2,1),(18,19,20,21,22,23)])
+    faces.extend([
+        tuple(range(5,-1,-1)),
+        tuple(range((len(cabin_stations)-1)*6, len(cabin_stations)*6))
+    ])
     cabin=make_mesh("NSX_GREENHOUSE_BLACK",cabin_verts,faces,greenhouse)
     smooth_cabin = cabin.modifiers.new("Canopy surface smoothing", "SUBSURF")
     smooth_cabin.levels = 1
