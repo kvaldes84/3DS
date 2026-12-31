@@ -153,7 +153,7 @@ static void add_quad_points(const float a[3], const float b[3],
 
 static void add_wheel(float center_x, float center_z)
 {
-    const unsigned segments = 10;
+    const unsigned segments = 16;
     const float pi = 3.14159265359f;
     const float inner_x = center_x * 0.77f;
     const float outer_x = center_x;
@@ -589,8 +589,27 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_car_paint_vertex_count);
 
+    /* Front and rear valances, mirrors, intake trim and other components
+       authored between the body and glass remain matte. */
+    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers,
+                vertex_buffer + player_car_paint_vertex_start +
+                    player_car_paint_vertex_count,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0,
+        (int)(player_car_glass_vertex_start -
+              player_car_paint_vertex_start -
+              player_car_paint_vertex_count));
+
     /* Blue-tinted glass uses the same sphere-map reflection with a darker
        vertex tint; tires, lights and trim remain matte. */
+    C3D_TexBind(0, &paint_texture);
+    C3D_TexEnvSrc(environment, C3D_Both,
+                  GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers,
                 vertex_buffer + player_car_glass_vertex_start,
