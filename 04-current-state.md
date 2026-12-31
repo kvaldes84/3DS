@@ -47,7 +47,7 @@
 - Vehicle distance follows the closed track and lap count advances on each completed circuit.
 - Player-car geometry is transformed from track-local coordinates to the current sampled track pose.
 - Chase camera follows the player position and track heading.
-- Bottom HUD displays live speed in km/h and current lap.
+- Bottom HUD displays live speed in mph and current lap.
 
 ## Runtime verification
 
@@ -55,7 +55,7 @@ The owner tested the Stage 3 driving milestone in Azahar and confirmed that acce
 
 Earlier graphics testing also confirmed that the top-screen 3D scene and bottom-screen Citro2D HUD render together. The emulator test did not provide a physical 3D slider or controller.
 
-The owner tested the earlier coastal benchmark in Azahar and reported that the course still felt too circular and the player vehicle was not visible. The vehicle issue was traced to incorrect vertical coordinates after the track origin changed. The current branch corrects the vehicle-local placement and upgrades the coupe with faceted body panels, sloped glazing, side skirts, mirrors, detailed ten-sided tires, machined wheel faces, rear lighting, diffuser, number plate, and rear wing. The asymmetric grand-prix circuit retains long straights and broad sweepers; its control polygon was checked for convexity and the sampled spline for self-intersections. Track edge kerbs, coastal mountain silhouettes, denser vegetation, two modeled roadside safety-barrier runs with vertical rail profiles correctly oriented along the circuit, lighthouse lantern glazing, hut doors/windows, and a revised racing telemetry HUD have been added. The chase camera smooths position and heading once per frame before stereo rendering. The current combined visual-polish milestone is awaiting its CI build and owner runtime validation. Physical stereoscopic depth, slider response, New Nintendo 3DS XL frame rate, and real-device input remain unverified.
+The owner tested the earlier coastal benchmark in Azahar and reported that the course still felt too circular and the player vehicle was not visible. The vehicle issue was traced to incorrect vertical coordinates after the track origin changed. The current branch corrects the vehicle-local placement and upgrades the coupe with faceted body panels, sloped glazing, side skirts, mirrors, detailed ten-sided tires, machined wheel faces, rear lighting, diffuser, number plate, and rear wing. The asymmetric grand-prix circuit retains long straights and broad sweepers; its control polygon was checked for convexity and the sampled spline for self-intersections. Track edge kerbs, coastal mountain silhouettes, denser vegetation, two modeled roadside safety-barrier runs with vertical rail profiles correctly oriented along the circuit, lighthouse lantern glazing, hut doors/windows, and a revised racing telemetry HUD have been added. The chase camera smooths position and heading once per frame before stereo rendering. The owner tested the coastal visual milestone in Azahar and confirmed that the car is visible while driving, the road is clear, the coastal environment is present, the HUD operates, and driving is functional. The owner also identified that the vehicle disappears when stationary, the car proportions read as an RC car, and the presentation remains too rudimentary. The latest correction scales/recenters the model longitudinally, reframes the chase camera, increases the scene vertex budget to avoid starving the player model, and changes the speed display to mph. These latest corrections are awaiting CI and another runtime validation. Physical stereoscopic depth, slider response, New Nintendo 3DS XL frame rate, and real-device input remain unverified.
 
 ## Build history
 
@@ -68,7 +68,7 @@ Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
 ## Next steps
 
-1. Validate the modeling-polish milestone in Azahar: visible GT coupe, readable wheel/lighting detail, clear road, visible barriers and coastal landmarks, and improved HUD layout.
+1. Validate the stationary vehicle visibility, improved GT proportions/camera framing, and mph HUD in Azahar.
 2. Begin the reusable material and texture pipeline for more detailed 3D vehicles and environments, using 80's Overdrive as a visual-density and color-design reference rather than copying its sprite-based rendering architecture.
 3. Check scene stability and frame pacing with stereoscopic rendering enabled and disabled.
 4. Continue the driving foundation with road-edge collision response and lap timing.
