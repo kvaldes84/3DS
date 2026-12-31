@@ -506,16 +506,20 @@ bool render_init(void)
     {
         for (unsigned x = 0; x < 64; x++)
         {
-            unsigned noise = (x * 73856093u) ^ (y * 19349663u) ^
-                             ((x * y + 17u) * 83492791u);
-            noise ^= noise >> 13;
-            noise *= 1274126177u;
-            noise ^= noise >> 16;
-            const int grain = (int)(noise % 25u) - 12;
-            const unsigned gray = (unsigned)(224 + grain);
-            const u16 rgb565 = (u16)(((gray >> 3) << 11) |
-                                     ((gray >> 2) << 5) |
-                                     (gray >> 3));
+            const float angle_x = (float)x * 0.09817477042f;
+            const float angle_y = (float)y * 0.09817477042f;
+            const float grain =
+                sinf(angle_x * 7.0f) * sinf(angle_y * 5.0f) +
+                0.35f * sinf(angle_x * 13.0f + angle_y * 11.0f) +
+                0.20f * sinf(angle_x * 3.0f - angle_y * 9.0f);
+            int gray = 232 + (int)(grain * 6.0f);
+            if (gray < 0)
+                gray = 0;
+            if (gray > 255)
+                gray = 255;
+            const u16 rgb565 = (u16)(((unsigned)gray >> 3 << 11) |
+                                     ((unsigned)gray >> 2 << 5) |
+                                     ((unsigned)gray >> 3));
             const unsigned morton =
                 (x & 1u) | ((y & 1u) << 1) |
                 ((x & 2u) << 1) | ((y & 2u) << 2) |
