@@ -102,6 +102,25 @@ static void add_triangle(const TrackSample* a,
                          const TrackSample* c,
                          float red, float green, float blue)
 {
+    const float abx = b->x - a->x;
+    const float aby = b->y - a->y;
+    const float abz = b->z - a->z;
+    const float acx = c->x - a->x;
+    const float acy = c->y - a->y;
+    const float acz = c->z - a->z;
+    const float nx = aby * acz - abz * acy;
+    const float ny = abz * acx - abx * acz;
+    const float nz = abx * acy - aby * acx;
+    const float normal_length = sqrtf(nx * nx + ny * ny + nz * nz);
+    float diffuse = 0.0f;
+    if (normal_length > 0.0001f)
+        diffuse = fabsf((nx * -0.36f + ny * 0.86f + nz * 0.36f) /
+                        normal_length);
+    const float intensity = 0.68f + 0.32f * diffuse;
+    red = fminf(1.0f, red * intensity * 1.025f);
+    green = fminf(1.0f, green * intensity);
+    blue = fminf(1.0f, blue * intensity * 0.95f);
+
     add_vertex(a->x, a->y, a->z, red, green, blue);
     add_vertex(b->x, b->y, b->z, red, green, blue);
     add_vertex(c->x, c->y, c->z, red, green, blue);
