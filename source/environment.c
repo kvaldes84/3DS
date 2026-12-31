@@ -4,7 +4,7 @@
 
 #include "track.h"
 
-#define ENVIRONMENT_MAX_VERTICES 12288
+#define ENVIRONMENT_MAX_VERTICES 16384
 #define ENVIRONMENT_WATER_DIVISIONS 18
 
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
@@ -84,6 +84,62 @@ static bool get_inward_side(const TrackPose* pose, float* side)
     (void)pose;
     *side = track_get_interior_side();
     return fabsf(*side) > 0.5f;
+}
+
+static void build_sky_dome(void)
+{
+    /* A large inward-facing dome gives the scene a retro color-graded sky
+       instead of a single flat clear color. It remains static around the loop. */
+    const unsigned segments = 32;
+    const unsigned rings = 8;
+    const float radius = 150.0f;
+    const float horizon_y = 4.0f;
+    const float dome_height = 86.0f;
+    static const float band_colors[8][3] =
+    {
+        { 0.62f, 0.78f, 0.86f },
+        { 0.55f, 0.74f, 0.86f },
+        { 0.46f, 0.68f, 0.85f },
+        { 0.36f, 0.61f, 0.83f },
+        { 0.28f, 0.53f, 0.79f },
+        { 0.21f, 0.44f, 0.73f },
+        { 0.16f, 0.36f, 0.67f },
+        { 0.12f, 0.29f, 0.60f }
+    };
+
+    for (unsigned ring = 0; ring < rings; ring++)
+    {
+        const float phi_a = (float)ring * 1.57079632679f / (float)rings;
+        const float phi_b = (float)(ring + 1u) *
+                            1.57079632679f / (float)rings;
+        const float color_mix = (float)ring / (float)(rings - 1u);
+        const float red = band_colors[ring][0];
+        const float green = band_colors[ring][1];
+        const float blue = band_colors[ring][2];
+        (void)color_mix;
+
+        const float radius_a = radius * cosf(phi_a);
+        const float radius_b = radius * cosf(phi_b);
+        const float y_a = horizon_y + dome_height * sinf(phi_a);
+        const float y_b = horizon_y + dome_height * sinf(phi_b);
+
+        for (unsigned segment = 0; segment < segments; segment++)
+        {
+            const float angle_a = (float)segment * 6.28318530718f /
+                                  (float)segments;
+            const float angle_b = (float)(segment + 1u) *
+                                  6.28318530718f / (float)segments;
+            const float a[3] =
+                { cosf(angle_a) * radius_a, y_a, sinf(angle_a) * radius_a };
+            const float b[3] =
+                { cosf(angle_b) * radius_a, y_a, sinf(angle_b) * radius_a };
+            const float c[3] =
+                { cosf(angle_b) * radius_b, y_b, sinf(angle_b) * radius_b };
+            const float d[3] =
+                { cosf(angle_a) * radius_b, y_b, sinf(angle_a) * radius_b };
+            add_quad(a, b, c, d, red, green, blue);
+        }
+    }
 }
 
 static void build_ocean(void)
@@ -691,6 +747,7 @@ bool environment_init(void)
     if (track_get_length() <= 0.0f)
         return false;
 
+    build_sky_dome();
     build_ocean();
     build_distant_mountains();
     build_island_interior();
