@@ -19,6 +19,14 @@ typedef struct
 
 typedef struct
 {
+    float position[3];
+    float forward[3];
+    float right[3];
+    float distance;
+} TrackPose;
+
+typedef struct
+{
     const char* id;
     const char* name;
     const TrackControlPoint* control_points;
@@ -34,5 +42,8 @@ const TrackVertex* track_get_vertices(void);
 size_t track_get_vertex_count(void);
 const char* track_get_id(void);
 const char* track_get_name(void);
+float track_get_length(void);
+float track_get_road_width(void);
+bool track_sample(float distance, float lateral_offset, TrackPose* pose);
 
 #endif
