@@ -254,6 +254,32 @@ typedef struct
     float top_height;
 } NsXBodySection;
 
+static void add_nsx_wheel_arch(float side, float center_z)
+{
+    const float x_outer = side * 0.925f;
+    const float x_inner = side * 0.900f;
+    const float center_y = 0.39f;
+    const float outer_radius = 0.445f;
+    const float inner_radius = 0.395f;
+    for (unsigned segment = 0; segment < 10; segment++)
+    {
+        const float a0 = (float)segment * 3.14159265359f / 10.0f;
+        const float a1 = (float)(segment + 1u) *
+                         3.14159265359f / 10.0f;
+        const float y0o = center_y + sinf(a0) * outer_radius;
+        const float z0o = center_z + cosf(a0) * outer_radius;
+        const float y1o = center_y + sinf(a1) * outer_radius;
+        const float z1o = center_z + cosf(a1) * outer_radius;
+        const float y0i = center_y + sinf(a0) * inner_radius;
+        const float z0i = center_z + cosf(a0) * inner_radius;
+        const float y1i = center_y + sinf(a1) * inner_radius;
+        const float z1i = center_z + cosf(a1) * inner_radius;
+        add_quad(x_outer, y0o, z0o, x_outer, y1o, z1o,
+                 x_inner, y1i, z1i, x_inner, y0i, z0i,
+                 0.018f, 0.14f, 0.57f);
+    }
+}
+
 static void build_player_car(void)
 {
     /* Original 1991 NSX-inspired body mesh. The longitudinal stations follow
@@ -511,6 +537,25 @@ static void build_player_car(void)
     add_quad(-0.70f, 0.53f, -2.10f, 0.70f, 0.53f, -2.10f,
               0.68f, 0.57f, -2.19f, -0.68f, 0.57f, -2.19f,
              0.015f, 0.10f, 0.42f);
+
+    /* Four shaped arches follow the tire radius and give the body its
+       characteristic rounded front and rear fender shoulders. */
+    add_nsx_wheel_arch(-1.0f, 1.08f);
+    add_nsx_wheel_arch( 1.0f, 1.08f);
+    add_nsx_wheel_arch(-1.0f, -1.28f);
+    add_nsx_wheel_arch( 1.0f, -1.28f);
+
+    /* Fine engine-cover cooling slots and front intake detail. */
+    for (unsigned vent = 0; vent < 5; vent++)
+    {
+        const float x = -0.42f + (float)vent * 0.21f;
+        add_quad(x, 0.515f, -1.67f, x + 0.075f, 0.515f, -1.67f,
+                 x + 0.075f, 0.515f, -1.96f, x, 0.515f, -1.96f,
+                 0.025f, 0.045f, 0.075f);
+    }
+    add_quad(-0.35f, 0.27f, 2.245f, 0.35f, 0.27f, 2.245f,
+              0.35f, 0.36f, 2.245f, -0.35f, 0.36f, 2.245f,
+             0.018f, 0.025f, 0.035f);
 
     player_car_vertex_count = scene_vertex_count - player_car_vertex_start;
 }
