@@ -5,6 +5,7 @@
 static C3D_RenderTarget* bottom_target = NULL;
 static C2D_TextBuf text_buffer = NULL;
 static C2D_Text title_text;
+static C2D_Text detail_text;
 static bool citro2d_ready = false;
 
 bool hud_init(void)
@@ -23,25 +24,32 @@ bool hud_init(void)
     if (text_buffer == NULL)
         return false;
 
-    if (C2D_TextParse(&title_text, text_buffer,
-        "ARCADE RACER\n3D GRAPHICS FOUNDATION\n\n"
-        "Move the 3D slider to adjust depth.\n"
+    if (C2D_TextParse(&title_text, text_buffer, "ARCADE RACER") == NULL)
+        return false;
+
+    if (C2D_TextParse(&detail_text, text_buffer,
+        "3D GRAPHICS TEST SCENE\n\n"
+        "The top screen shows the road, scenery,\n"
+        "and player car from the chase camera.\n\n"
+        "The physical 3D slider adjusts depth.\n"
         "Press START to exit.") == NULL)
         return false;
 
     C2D_TextOptimize(&title_text);
+    C2D_TextOptimize(&detail_text);
     return true;
 }
 
 void hud_draw(float slider)
 {
-    const u32 background = C2D_Color32(12, 20, 34, 255);
-    const u32 panel = C2D_Color32(25, 42, 62, 255);
-    const u32 accent = C2D_Color32(244, 184, 70, 255);
-    const u32 empty_bar = C2D_Color32(54, 68, 84, 255);
+    const u32 background = C2D_Color32(8, 14, 25, 255);
+    const u32 panel = C2D_Color32(20, 34, 52, 255);
+    const u32 title_color = C2D_Color32(250, 250, 245, 255);
+    const u32 detail_color = C2D_Color32(210, 220, 230, 255);
+    const u32 accent = C2D_Color32(245, 177, 64, 255);
+    const u32 empty_bar = C2D_Color32(55, 70, 88, 255);
 
-    /* The 3D renderer binds its own shader and vertex buffers each eye.
-       Re-prepare Citro2D before drawing the bottom-screen HUD. */
+    /* Restore Citro2D's own shader and vertex state after the 3D eye passes. */
     C2D_Prepare();
     C2D_TargetClear(bottom_target, background);
     C2D_SceneBegin(bottom_target);
@@ -51,15 +59,18 @@ void hud_draw(float slider)
     C2D_DrawRectangle(10.0f, 10.0f, 0.1f, 300.0f, 4.0f,
         accent, accent, accent, accent);
 
-    C2D_DrawText(&title_text, 0, 22.0f, 28.0f, 0.2f, 0.48f, 0.48f);
+    C2D_DrawText(&title_text, C2D_WithColor,
+        22.0f, 25.0f, 0.2f, 0.58f, 0.58f, title_color);
+    C2D_DrawText(&detail_text, C2D_WithColor,
+        22.0f, 62.0f, 0.2f, 0.42f, 0.42f, detail_color);
 
-    C2D_DrawRectangle(22.0f, 178.0f, 0.2f, 276.0f, 12.0f,
+    C2D_DrawRectangle(22.0f, 190.0f, 0.2f, 276.0f, 10.0f,
         empty_bar, empty_bar, empty_bar, empty_bar);
 
     if (slider > 0.0f)
     {
         const float width = 276.0f * slider;
-        C2D_DrawRectangle(22.0f, 178.0f, 0.3f, width, 12.0f,
+        C2D_DrawRectangle(22.0f, 190.0f, 0.3f, width, 10.0f,
             accent, accent, accent, accent);
     }
 }
