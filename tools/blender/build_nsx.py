@@ -190,12 +190,14 @@ def add_box(name, location, dimensions, mat, bevel=.015):
 def add_wheel(label, x, zlong, radius, tire_width, center_height, tire, alloy, dark):
     # Separate wheel objects and origins are preserved in the .blend for later rotation.
     center = (x, zlong, center_height)
+    wheel_components = []
     bpy.ops.mesh.primitive_torus_add(major_segments=18, minor_segments=6,
         location=center, major_radius=radius-tire_width*.5, minor_radius=tire_width*.5,
         rotation=(0, math.pi/2, 0))
     tyre = bpy.context.object
     tyre.name = "WHEEL_" + label + "_TIRE"
     tyre.data.materials.append(tire)
+    wheel_components.append(tyre)
     for p in tyre.data.polygons: p.use_smooth = True
 
     bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=radius*.68,
@@ -204,6 +206,7 @@ def add_wheel(label, x, zlong, radius, tire_width, center_height, tire, alloy, d
     rim.name = "WHEEL_" + label + "_RIM"
     rim.data.materials.append(alloy)
     add_bevel(rim, .008, 2)
+    wheel_components.append(rim)
 
     # Five broad spokes, built as separate geometry around the wheel axis.
     for i in range(5):
@@ -224,9 +227,23 @@ def add_wheel(label, x, zlong, radius, tire_width, center_height, tire, alloy, d
             (p1[0], p1[1]-tangent[0], p1[2]-tangent[1]),
             (p0[0], p0[1]-tangent[0], p0[2]-tangent[1]),
         ]
-        add_panel_blender("WHEEL_" + label + "_SPOKE_" + str(i), pts, alloy)
-    add_box("WHEEL_" + label + "_HUB", (x + (0.048 if x > 0 else -0.048), zlong, center_height),
-            (.025, radius*.20, radius*.20), alloy, .012)
+        spoke = add_panel_blender("WHEEL_" + label + "_SPOKE_" + str(i), pts, alloy)
+        wheel_components.append(spoke)
+    hub = add_box("WHEEL_" + label + "_HUB",
+        (x + (0.048 if x > 0 else -0.048), zlong, center_height),
+        (.025, radius*.20, radius*.20), alloy, .012)
+    wheel_components.append(hub)
+
+    # One pivot at the axle center controls the complete wheel assembly.
+    root = bpy.data.objects.new("WHEEL_" + label + "_ROOT", None)
+    root.empty_display_type = "PLAIN_AXES"
+    root.location = center
+    bpy.context.collection.objects.link(root)
+    bpy.context.view_layer.update()
+    inverse = root.matrix_world.inverted()
+    for component in wheel_components:
+        component.parent = root
+        component.matrix_parent_inverse = inverse
 
 def build_scene():
     clear_scene()
