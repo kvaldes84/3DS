@@ -6,7 +6,7 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Latest implementation commit: `5728abad9f942b2ea4e2d100c413ccb9ff3c199b`
+- Latest implementation commit: `17383d32d35cf0062f1479f880b14728dc0b8cf2`
 - Current stage: Stage 1 — graphics and stereoscopic rendering foundation
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
@@ -14,57 +14,47 @@
 
 ### Stage 0 — application and build foundation
 
-- Initial README and project build instructions.
-- Standard libctru application entry point and Homebrew Launcher-friendly main loop.
-- START exits the application loop cleanly.
+- Standard libctru application lifecycle and Homebrew Launcher-friendly main loop.
+- START exits the application cleanly.
 - devkitPro 3DS Makefile based on the official application template.
-- GitHub Actions workflow using `devkitpro/devkitarm:latest`.
-- CI checks for `.3dsx`, `.smdh`, and `.elf` outputs.
-- CI assembles the Homebrew Launcher folder layout:
-  `3ds/ArcadeRacer/ArcadeRacer.3dsx` and matching `.smdh`.
+- GitHub Actions build using `devkitpro/devkitarm:latest`.
+- CI verifies `.3dsx`, `.smdh`, and `.elf`, and creates the Homebrew Launcher SD folder package.
 
-### Stage 1 — first graphics proof
+### Stage 1 — graphics foundation
 
-- Added a dedicated Citro3D renderer module (`source/render.c/.h`).
-- Added a dedicated Citro2D bottom-screen HUD module (`source/hud.c/.h`).
-- Added a PICA200 vertex shader, assembled by the Makefile using devkitPro's `picasso` tool.
-- Added a static 3D test scene with a road surface, shoulders, lane markings, roadside silhouettes, and a simple player-car silhouette.
-- Added separate left- and right-eye render targets.
-- Enabled stereoscopic output and read the physical 3D slider each frame.
-- The right-eye render is skipped when the slider is at zero.
-- Enabled reverse-Z depth mapping and GEQUAL depth testing, clearing depth to zero each frame.
-- Added a separate bottom-screen status panel and a slider-level indicator.
-- START exits back to Homebrew Launcher.
+- Dedicated Citro3D renderer and Citro2D HUD modules.
+- PICA200 vertex shader assembled by devkitPro's `picasso`.
+- Separate left- and right-eye render targets; right-eye rendering is skipped when the 3D slider is at zero.
+- Renderer-owned attribute and buffer state is rebound for each 3D eye; Citro2D is prepared again before drawing the bottom HUD.
+- Reverse-Z depth mapping and depth testing.
+- Static low-poly test scene with a perspective road, shoulders, edge lines, broken center markings, grass, distant hills, layered roadside trees, and a rear-view player-car silhouette.
+- Bottom-screen test panel with explicit text colors and a slider indicator.
 
-The scene is a renderer test, not yet a playable track or final vehicle asset.
+The scene is a renderer and perspective test. It is not yet a playable track or final vehicle asset.
 
-## Verification status
+## Runtime verification
 
-- Core application foundation CI run #6 passed for commit `cc91c7a15ad1a18ebcb72df6e23aad177b577567`.
-- First complete graphics build passed CI for commit `c06b5fc6baf04e8e0d7cc67ede0d2594335e887c`.
-- Latest depth-enabled graphics build passed GitHub Actions run `52999397787` for commit `5728abad9f942b2ea4e2d100c413ccb9ff3c199b`.
-- Latest build successfully compiled and linked the application, verified `.3dsx`, `.smdh`, and `.elf`, and created both CI artifacts.
-- The Homebrew Launcher SD package preserves:
-  `3ds/ArcadeRacer/ArcadeRacer.3dsx`
-  and `3ds/ArcadeRacer/ArcadeRacer.smdh`.
-- Earlier package inspection confirmed the `3DSX` and `SMDH` binary headers and populated SMDH metadata.
-- Azahar runtime test of the graphics scene: pending.
-- New Nintendo 3DS XL Homebrew Launcher test: pending.
+The owner tested commit `e0c1dea4011b3e224ccd11ff693bcf3b0dc6e441` in Azahar and confirmed:
+- The top screen displayed the road, roadside tree-like geometry, and player-car-like geometry.
+- The bottom screen displayed the HUD text.
+- The emulator test had no controller or physical 3D slider available.
 
-CI confirms compilation, linking, shader assembly, output validation, and package creation. It does not prove that the graphics scene renders correctly or that stereoscopic depth behaves correctly at runtime.
+This confirms that both rendering systems produce visible output. It does not verify physical stereoscopic depth, slider response, controller input, frame rate on hardware, or final visual quality.
+
+## Current revision and build
+
+- Latest code commit: `17383d32d35cf0062f1479f880b14728dc0b8cf2`.
+- It improves scene perspective and object recognition, brings the car wheels forward so they remain visible, and changes HUD text to explicit light colors on a dark panel.
+- Build run for the main scene/HUD revision: https://github.com/kvaldes84/3DS/actions/runs/53001963190 — successful.
+- Build run for the final wheel visibility adjustment: https://github.com/kvaldes84/3DS/actions/runs/53002039539 — pending at time of this update.
+- Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
 ## Next steps
 
-1. Launch the latest `.3dsx` in Azahar.
-2. Confirm the top screen displays the road and car test scene.
-3. Confirm the bottom screen displays the status panel and slider indicator.
-4. Move the 3D slider from zero to maximum and confirm depth changes without visual instability; at zero, the image should remain correctly visible.
-5. Press START and confirm the application returns cleanly to Homebrew Launcher.
-6. After emulator confirmation, test the same SD package on the New Nintendo 3DS XL.
-7. Continue Stage 1 by validating render-target behavior and preparing the reusable camera/projection interface before building the road system.
+1. Confirm the latest commit builds and packages successfully.
+2. Owner tests the latest `.3dsx` in Azahar: top-screen scene visibility, car silhouette, road perspective, and readable bottom HUD.
+3. After emulator confirmation, test on the New Nintendo 3DS XL.
+4. Verify actual slider-controlled stereoscopic depth and zero-slider behavior on hardware.
+5. Continue Stage 1 by establishing reusable camera/projection controls before implementing the road/track system.
 
-## Latest build
-
-- Workflow: https://github.com/kvaldes84/3DS/actions/runs/52999397787
-- Commit: `5728abad9f942b2ea4e2d100c413ccb9ff3c199b`
-- Artifact names: `ArcadeRacer-build` and `ArcadeRacer-SD-Package`
+CI verifies compilation, linking, shader assembly, output validation, and package creation. It does not prove correct runtime rendering or hardware stereoscopy.
