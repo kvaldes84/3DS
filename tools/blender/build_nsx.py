@@ -342,7 +342,7 @@ def build_scene():
 
     # Set the vehicle's origin at its ground-plane center and leave wheel objects separate.
     bpy.context.scene.unit_settings.system = "METRIC"
-    bpy.context.scene.render.engine = "BLENDER_EEVEE"
+    bpy.context.scene.render.engine = "BLENDER_WORKBENCH"
     bpy.context.scene.world.color = (.055,.055,.055)
     bpy.ops.object.select_all(action="DESELECT")
 
@@ -406,6 +406,48 @@ def write_header(path):
         raise RuntimeError("NSX export exceeds the 18,000-vertex vehicle budget: %d" % total)
     print("Generated NSX mesh: %d vertices (%s)" % (total, counts))
 
+def render_previews(output_dir):
+    scene = bpy.context.scene
+    ground = material("PREVIEW_GROUND", (.105, .12, .14), 0.0, 0.9)
+    bpy.ops.mesh.primitive_plane_add(size=200.0, location=(0.0, 0.0, 0.0))
+    floor = bpy.context.object
+    floor.name = "PREVIEW_ONLY_GROUND"
+    floor.data.materials.append(ground)
+
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "MATERIAL"
+    scene.display.shading.show_shadows = True
+    scene.display.shading.show_cavity = True
+    scene.display.shading.cavity_type = "BOTH"
+    scene.display.shading.curvature_ridge_factor = 1.2
+    scene.display.shading.curvature_valley_factor = 1.0
+    scene.display.shading.background_type = "WORLD"
+    scene.render.resolution_x = 800
+    scene.render.resolution_y = 600
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+
+    camera_data = bpy.data.cameras.new("NSX Preview Camera")
+    camera = bpy.data.objects.new("NSX Preview Camera", camera_data)
+    bpy.context.collection.objects.link(camera)
+    camera_data.type = "ORTHO"
+    scene.camera = camera
+    target = Vector((0.0, 0.0, .62))
+    views = [
+        ("rear", (0.0, -7.0, 1.65), 3.15),
+        ("front", (0.0, 7.0, 1.65), 3.15),
+        ("side", (7.0, 0.0, 1.55), 5.25),
+        ("rear_three_quarter", (4.7, -6.2, 2.65), 5.1),
+    ]
+    for name, location, scale in views:
+        camera.location = location
+        direction = target - camera.location
+        camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        camera_data.ortho_scale = scale
+        scene.render.filepath = os.path.join(output_dir, "NSX_preview_" + name + ".png")
+        bpy.ops.render.render(write_still=True)
+
 def main():
     args = args_after_separator()
     output_dir = os.path.abspath(args.output_dir)
@@ -418,6 +460,8 @@ def main():
         export_apply=True, export_yup=True, export_materials="EXPORT",
         export_normals=True, export_texcoords=True)
     write_header(os.path.abspath(args.header))
+    render_previews(output_dir)
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     print("Blender source: " + blend_path)
     print("glTF export: " + glb_path)
 
