@@ -6,7 +6,7 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Latest implementation base: `f1c8b1df335998a8fe8a05278a21f20510955fa2` (coastal visual work is under review on `visual/coastal-benchmark`)
+- Latest reviewed visual build: `a8f0ebb5ba6670fb266cc48f00138de1c3cee1e6`; road/camera correction is being developed on `fix/coastal-road-camera`
 - Current stage: Stage 4 — coastal visual benchmark
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
@@ -55,7 +55,7 @@ The owner tested the Stage 3 driving milestone in Azahar and confirmed that acce
 
 Earlier graphics testing also confirmed that the top-screen 3D scene and bottom-screen Citro2D HUD render together. The emulator test did not provide a physical 3D slider or controller.
 
-The coastal visual benchmark is being built on a separate branch. Its runtime appearance and performance have not yet been tested. Physical stereoscopic depth, slider response, New Nintendo 3DS XL frame rate, and real-device input remain unverified.
+The owner tested the coastal benchmark in Azahar: scenery was visible and driving remained functional, but the road overlapped terrain in places, the loop contained excessively tight turns, and the camera view shook. The current review identified the loop geometry, fixed island-centre assumption, and piecewise-linear track heading as likely causes. The correction branch replaces the route with a broad non-crossing loop, increases spline sampling, uses analytic spline tangents for continuous heading, reduces elevation variation, and recentres the environment generator. These corrections still require a new emulator test. Physical stereoscopic depth, slider response, New Nintendo 3DS XL frame rate, and real-device input remain unverified.
 
 ## Build history
 
@@ -68,9 +68,9 @@ Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
 ## Next steps
 
-1. Test the coastal visual benchmark in Azahar: ocean, shoreline, island terrain, roadside vegetation, lighthouse, coastal huts, track readability, and player-car visibility.
-2. Check scene stability and frame pacing with stereoscopic rendering enabled and disabled.
-3. Tune the coastal scene from actual emulator and New Nintendo 3DS XL results.
+1. Test the corrected coastal loop in Azahar: road must remain unobstructed, turns must be broad and readable, and the camera must remain stable.
+2. Raise the visual benchmark beyond placeholder geometry with higher-detail vehicle and environment assets, richer materials, and improved surface treatment while profiling the New 3DS GPU budget.
+3. Check scene stability and frame pacing with stereoscopic rendering enabled and disabled.
 4. Continue the driving foundation with road-edge collision response and lap timing.
 5. Build race states, countdown, results, and opponent simulation.
 
