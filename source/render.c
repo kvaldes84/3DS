@@ -765,11 +765,11 @@ static void update_speed_effects(const TrackPose* pose,
             const float center[3] =
             {
                 pose->position[0] + pose->right[0] *
-                    (vehicle->lateral_offset + side * 2.45f) +
+                    (side * 2.45f) +
                     pose->forward[0] * longitudinal,
                 pose->position[1] + 0.62f + (float)(i & 1u) * 0.24f,
                 pose->position[2] + pose->right[2] *
-                    (vehicle->lateral_offset + side * 2.45f) +
+                    (side * 2.45f) +
                     pose->forward[2] * longitudinal
             };
             const float length = 0.26f + speed_ratio * 0.34f;
@@ -806,11 +806,11 @@ static void update_speed_effects(const TrackPose* pose,
                 const float center[3] =
                 {
                     pose->position[0] + pose->right[0] *
-                        (vehicle->lateral_offset + side + sinf(phase) * spread) -
+                        (side + sinf(phase) * spread) -
                         pose->forward[0] * (1.55f + (float)puff * 0.23f),
                     pose->position[1] + 0.22f + (float)puff * 0.15f,
                     pose->position[2] + pose->right[2] *
-                        (vehicle->lateral_offset + side + sinf(phase) * spread) -
+                        (side + sinf(phase) * spread) -
                         pose->forward[2] * (1.55f + (float)puff * 0.23f)
                 };
                 float p0[3], p1[3], p2[3], p3[3];
