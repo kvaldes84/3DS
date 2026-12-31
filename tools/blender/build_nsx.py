@@ -405,7 +405,6 @@ def write_header(path):
         raise RuntimeError("NSX export produced an invalid triangle vertex count")
     if total > 18000:
         raise RuntimeError("NSX export exceeds the 18,000-vertex vehicle budget: %d" % total)
-    print("Generated NSX mesh: %d vertices (%s)" % (total, counts))
 
 def render_previews(output_dir):
     scene = bpy.context.scene
