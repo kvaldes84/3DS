@@ -23,11 +23,17 @@
 ## Verification status
 
 - Source/API pattern checked against official devkitPro 3DS application template.
-- GitHub Actions build: pending.
+- GitHub Actions run #5: **passed** for commit `d142b771f34603cdffb1502511dfe9671a9b41b3`.
+- Build output checks passed for `.3dsx`, `.smdh`, and `.elf`.
+- The generated SD-package ZIP was downloaded and inspected. It contains exactly:
+  `3ds/ArcadeRacer/ArcadeRacer.3dsx`
+  and `3ds/ArcadeRacer/ArcadeRacer.smdh`.
+- Binary header checks passed: `3DSX` for the application and `SMDH` for its metadata.
+- SMDH metadata was inspected: title, description, and publisher fields are populated.
 - Azahar launch test: pending.
 - New Nintendo 3DS XL Homebrew Launcher test: pending.
 
-A successful CI compile is not treated as proof of runtime or physical-console compatibility.
+CI confirms the toolchain and package structure. It does not prove that the application launches or behaves correctly on an emulator or physical console.
 
 ## Next steps
 
