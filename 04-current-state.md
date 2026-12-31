@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Latest implementation commit: `67dcd5f458f9dbcf54a7b0b4e2d499d9ec6dfab0`
-- Current stage: Stage 3 — initial player driving loop
+- Current visual benchmark branch: `visual/coastal-benchmark`; includes the asymmetric coastal circuit, Blender-authored blue 1991 NSX source, reflective paint/glass matcap, procedural asphalt, warm/cool baked lighting, world-space speed effects, visible ocean and mainland-backed mountains, rounded 3D vegetation, distant tree billboards and spectator silhouettes
+- Current stage: Stage 4 — retro 3D visual production pipeline; Blender-to-Citro3D vehicle asset pipeline is being integrated
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
 ## Implemented
@@ -47,32 +47,80 @@
 - Vehicle distance follows the closed track and lap count advances on each completed circuit.
 - Player-car geometry is transformed from track-local coordinates to the current sampled track pose.
 - Chase camera follows the player position and track heading.
-- Bottom HUD displays live speed in km/h and current lap.
+- Bottom HUD displays live speed in mph and current lap.
 
 ## Runtime verification
 
-The owner tested commit `e0c1dea4011b3e224ccd11ff693bcf3b0dc6e441` in Azahar and confirmed:
-- The top screen displayed the road, roadside tree-like geometry, and player-car-like geometry.
-- The bottom screen displayed the HUD text.
-- The emulator test had no controller or physical 3D slider available.
+The owner tested the Stage 3 driving milestone in Azahar and confirmed that acceleration, braking, steering, camera follow around the circuit, lap counting, and START-to-exit all worked.
 
-The new track, camera-follow, vehicle movement, input, and lap systems have compiled but have not yet been confirmed in gameplay. Physical stereoscopic depth, slider response, controller input, and hardware frame rate also remain unverified.
+Earlier graphics testing also confirmed that the top-screen 3D scene and bottom-screen Citro2D HUD render together. The emulator test did not provide a physical 3D slider or controller.
+
+The owner tested the earlier coastal benchmark in Azahar and confirmed that the road, coastal environment, HUD and driving worked. The owner rejected the previous NSX model as visually incorrect. The replacement now uses a curved longitudinal loft, real wheel-arch openings, a forward-set cockpit and a broad wedge nose. Build #126 passed CI; this model revision has not yet been tested in Azahar.
+
+The visual direction is **retro-styled 3D, not low-poly as a hard constraint**. The previous NSX mesh was rejected and its body geometry has been replaced again. The current original model uses a Catmull-Rom longitudinal body loft, a broad blunt wedge nose, forward-set greenhouse, separate reflective glass surfaces, crowned roof, sculpted front/rear fender shoulders, side intake recesses and actual wheel-arch openings formed by raising the lower side-panel boundary around each tire. The old continuous side slab that obscured the wheels is gone. It uses factory dimensions from Acura's 1991 press kit: 4,405 mm length, 1,810 mm width, 1,170 mm height, 2,530 mm wheelbase; front tire 205/50ZR15 and rear tire 225/50ZR16. Source: [Acura 1991 NSX official press kit](https://acuranews.com/en-US/releases/release-4edb8848ab8a9f2f9a24ee004c34ca7a-1991-acura-nsx-introduction).
+
+Current graphics implementation on `visual/coastal-benchmark`:
+- Curved 13-station body profile sampled with Catmull-Rom interpolation and eight subdivisions per station span.
+- Broad, blunt wedge nose and fascia; the nose width now transitions into the front fenders instead of tapering to a narrow point.
+- Open-bottom body shell with real front/rear wheel openings; fender lower edges follow the tire radii, so the wheels are no longer hidden behind a continuous side panel.
+- Low hood, broad front/rear fenders, forward-set greenhouse, crowned roof, separate glass, side intake recesses, closed pop-up headlamp covers, rear deck vents and wraparound tail lamps.
+- Correct 2,530 mm wheelbase, 1,510/1,530 mm track widths, and staggered front/rear tire diameters and widths.
+- Higher-contrast 64×64 sphere-map texture; the full body shell, windshield, rear glass and side glazing are assigned to the reflective pass. The roof is deliberately painted bodywork. Tires and trim remain matte.
+- Procedural asphalt, worn edge markings and paired rubber skid marks.
+- Three-layer ground-hugging blob shadow beneath the car.
+- Speed-responsive chase-camera FOV and subtle camera shake. The previous camera-plane edge bands that produced the transparent rectangular frame have been removed. Speed streaks are now isolated world-space sprites; smoke, dust and sparks are emitted around tire positions during drift, off-road travel and scraping.
+- Static vertex-baked warm key/cool ambient lighting and contact AO. A separate high-resolution texture-lightmap system is not present.
+- The ocean horizon has been shortened so the water ends before a broad mainland terrain shelf; the mountain range is positioned behind the sea and rises from that land shelf rather than appearing as isolated peaks in the water.
+- Removed the painted sun disc and visible sky dome. The sky now uses the renderer's clear color. Per owner direction, hardware fog is disabled/skipped.
+- Pine crowns and shoreline rocks use rounded multi-ring geometry; palms retain radial fronds. Distant trees use crossed-card billboards; small spectator silhouettes add distant crowd detail.
+
+Still outstanding:
+- True PICA200 bump/normal mapping on asphalt. Current road uses procedural microtexture and surface markings; bump mapping remains a separate shader task.
+- Separate texture lightmaps. Current lighting and contact AO are baked into vertex colors.
+- Distant car LOD selection. The project does not yet render opponent/traffic cars, so LOD selection will be added with that system.
+
+The owner tested the prior clean-sheet NSX attempt and still found the car model incorrect. The latest rebuild addresses the structural defects found in source review: the former solid shell covered the tire sidewalls, the arches were decorative overlays, the nose was too pointed, and the greenhouse sat too far back. The new model has genuine openings, a broad nose and forward-set cockpit. **Build #126 passes CI; runtime appearance is still unverified.**
+
+CI validates compilation, shader assembly, linking, output validation and package creation. It does not establish visual correctness, frame rate or stereo behavior. Physical New Nintendo 3DS XL performance and stereoscopic depth remain unverified. Latest code commit: `bac445d1ed20a43d01753efdf982f7573c30be25`; build #126: https://github.com/kvaldes84/3DS/actions/runs/53029319526 — successful.
 
 ## Build history
 
 - Initial generated track and distance-query build: https://github.com/kvaldes84/3DS/actions/runs/53003865321 — successful.
 - Track-follow camera build: https://github.com/kvaldes84/3DS/actions/runs/53004118820 — successful.
-- Player driving, input, dynamic car, and HUD build: https://github.com/kvaldes84/3DS/actions/runs/53004854427 — successful.
-- Compiler output contains no source warnings. The only remaining warning is emitted by the devkitARM linker about the toolchain's `crtn.o` GNU-stack note.
+- Player driving, input, dynamic car, and HUD build: https://github.com/kvaldes84/3DS/actions/runs/53004854427 — successful.\n- Documentation update build: https://github.com/kvaldes84/3DS/actions/runs/53005031422 — successful.
+- Builds #96–#108 passed after the retro graphics additions. Builds #112–#116 failed during initial clean-sheet model integration; the missing type declaration was corrected and #117–#119 passed. Build #121 validates the curved NSX body rebuild, shader, `.3dsx`, `.smdh`, `.elf`, and Homebrew Launcher package.
 
 Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
 ## Next steps
 
-1. Test the current driving milestone on Azahar or the New Nintendo 3DS XL: acceleration, braking, steering, moving car, camera follow, and lap rollover.
-2. Tune handling and camera behavior from actual gameplay results.
-3. Add road-edge collision response and lap timing.
-4. Add reusable roadside scenery placement and expand track definitions.
-5. Build race states, countdown, results, and opponent simulation.
+1. Validate the rebuilt NSX in Azahar: visible wheels and arch openings, broad front and rear proportions, forward cockpit, front/rear silhouette, and no driving regression.
+2. Implement true PICA200 asphalt bump mapping using the verified normal-quaternion shader and light-environment pipeline.
+3. Add a compact texture-lightmap path where vertex-baked lighting is not sufficiently detailed; retain vertex AO for distant scenery.
+4. Add low-poly car LODs when opponent/traffic car rendering is introduced.
+5. Check scene stability and frame pacing with stereoscopic rendering enabled and disabled, then continue the driving foundation with road-edge collision response and lap timing.
 
 CI verifies compilation, linking, shader assembly, output validation, and package creation. It does not prove correct runtime driving behavior or hardware stereoscopy.
+
+
+## External asset research
+
+The following sources were checked for future original/licensed asset integration; none of their binary assets are included in the current build:
+
+- [Grab3D — 1980s Sports Car](https://grab3d.com/models/vehicles/1980s-sports-car/): CC0 1.0, stylized 1980s wedge coupe, 18,905 triangles and 2K material maps. Strong reference and possible source model; must be optimized for PICA200 before use.
+- [ambientCG — Asphalt 033](https://ambientcg.com/view?id=Asphalt033) and [Road 001](https://ambientcg.com/view?id=Road001): CC0 surface assets suitable as sources for reduced-resolution road albedo textures.
+- [Kenney — Car Kit](https://kenney-assets.itch.io/car-kit): CC0 1.0 OBJ/FBX/glTF vehicle models suitable for generic traffic and modular parts.
+
+Any integrated asset must retain its source and license record, be converted to 3DS-friendly formats, and be optimized for the hardware. Do not use ripped commercial game assets.
+
+
+## Blender vehicle asset pipeline — implementation in progress
+
+- Vehicle source is authored by Blender's Python API in `tools/blender/build_nsx.py`; this creates a native editable `NSX_1991.blend` project and exports `NSX_1991.glb`.
+- The model is built from separate body, glazing, trim, wheel, rim, lamp and detail objects. Wheel objects retain separate origins in the Blender project for future wheel animation.
+- Blender evaluates mesh modifiers and exports triangle vertices with smooth corner normals and material groups into generated `source/nsx_asset.h`.
+- Citro3D consumes this generated header through the existing vertex-buffer renderer. This avoids requiring a general-purpose glTF runtime parser on the 3DS.
+- GitHub Actions now has a dedicated Ubuntu/Blender asset-generation job followed by the existing devkitPro build job. The `nsx-blender-assets` artifact contains the editable `.blend`, interchange `.glb`, and generated C mesh.
+- The local Makefile regenerates the header when it is absent and therefore requires Blender for local asset regeneration. CI performs this step automatically.
+- Commit `116c8a8b74f035fa05228bd940930dcff491f0c9` also fixes duplicated lateral steering offsets in world-space speed effects and tire dust placement.
+- The Blender model and new import path are not yet visually validated in Azahar. CI success alone does not establish model accuracy, in-game materials, wheel placement, or performance.

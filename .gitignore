@@ -1,5 +1,6 @@
 # devkitPro build outputs
 build/
+source/nsx_asset.h
 *.elf
 *.3dsx
 *.smdh

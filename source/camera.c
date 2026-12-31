@@ -14,16 +14,24 @@ typedef struct
 /* Distances are world units and are tuned for the current 6-unit road. */
 static const CameraDefinition camera_definitions[CAMERA_PROFILE_COUNT] =
 {
-    { 5.2f, 2.1f, 13.0f, 55.0f, 3.0f },
-    { 4.0f, 1.4f, 10.0f, 50.0f, 3.0f },
-    { 6.2f, 3.2f, 15.0f, 58.0f, 3.5f }
+    { 8.4f, 2.8f, 12.0f, 54.0f, 3.8f },
+    { 5.8f, 1.9f, 12.5f, 49.0f, 3.8f },
+    { 9.0f, 3.8f, 18.0f, 55.0f, 4.2f }
 };
 
 static CameraProfile active_profile = CAMERA_PROFILE_CHASE;
+static float smoothed_position[3];
+static float smoothed_forward[3];
+static bool camera_has_state;
+static float camera_speed_ratio;
+static float camera_shake_phase;
 
 void camera_init(void)
 {
     active_profile = CAMERA_PROFILE_CHASE;
+    camera_has_state = false;
+    camera_speed_ratio = 0.0f;
+    camera_shake_phase = 0.0f;
 }
 
 bool camera_set_profile(CameraProfile profile)
@@ -40,6 +48,49 @@ CameraProfile camera_get_profile(void)
     return active_profile;
 }
 
+void camera_update(const float target_position[3],
+                   const float forward_direction[3],
+                   float speed, float delta_time)
+{
+    if (target_position == NULL || forward_direction == NULL ||
+        !isfinite(delta_time) || delta_time <= 0.0f || !isfinite(speed))
+        return;
+
+    camera_speed_ratio = fminf(1.0f, fmaxf(0.0f, speed / 45.0f));
+    camera_shake_phase += delta_time * (8.0f + camera_speed_ratio * 14.0f);
+
+    if (!camera_has_state)
+    {
+        for (unsigned i = 0; i < 3; i++)
+        {
+            smoothed_position[i] = target_position[i];
+            smoothed_forward[i] = forward_direction[i];
+        }
+        camera_has_state = true;
+        return;
+    }
+
+    /* Exponential smoothing is frame-rate independent and updated once per
+       simulation frame, never once per stereo eye. */
+    const float alpha = 1.0f - expf(-14.0f * fminf(delta_time, 0.1f));
+    for (unsigned i = 0; i < 3; i++)
+    {
+        smoothed_position[i] +=
+            (target_position[i] - smoothed_position[i]) * alpha;
+        smoothed_forward[i] +=
+            (forward_direction[i] - smoothed_forward[i]) * alpha;
+    }
+
+    const float length = sqrtf(smoothed_forward[0] * smoothed_forward[0] +
+                               smoothed_forward[2] * smoothed_forward[2]);
+    if (length > 0.0001f)
+    {
+        smoothed_forward[0] /= length;
+        smoothed_forward[1] = 0.0f;
+        smoothed_forward[2] /= length;
+    }
+}
+
 void camera_build_follow_view_projection(C3D_Mtx* output,
                                          float eye_offset,
                                          float aspect_ratio,
@@ -48,6 +99,12 @@ void camera_build_follow_view_projection(C3D_Mtx* output,
 {
     if (output == NULL || target_position == NULL || forward_direction == NULL)
         return;
+
+    if (camera_has_state)
+    {
+        target_position = smoothed_position;
+        forward_direction = smoothed_forward;
+    }
 
     const CameraDefinition* definition = &camera_definitions[active_profile];
 
@@ -67,9 +124,12 @@ void camera_build_follow_view_projection(C3D_Mtx* output,
         forward_z /= forward_length;
     }
 
+    const float shake = camera_speed_ratio * 0.035f;
+    const float shake_x = sinf(camera_shake_phase * 1.31f) * shake;
+    const float shake_y = cosf(camera_shake_phase * 1.77f) * shake * 0.55f;
     const C3D_FVec position = FVec4_New(
-        target_position[0] - forward_x * definition->follow_distance,
-        target_position[1] + definition->follow_height,
+        target_position[0] - forward_x * definition->follow_distance + shake_x,
+        target_position[1] + definition->follow_height + shake_y,
         target_position[2] - forward_z * definition->follow_distance,
         1.0f
     );
@@ -87,7 +147,7 @@ void camera_build_follow_view_projection(C3D_Mtx* output,
     Mtx_LookAt(&view, position, target, up, false);
     Mtx_PerspStereoTilt(
         &projection,
-        C3D_AngleFromDegrees(definition->field_of_view),
+        C3D_AngleFromDegrees(definition->field_of_view + camera_speed_ratio * 6.0f),
         aspect_ratio,
         0.1f,
         160.0f,

@@ -1,15 +1,19 @@
 #include <3ds.h>
 #include <citro3d.h>
+#include <math.h>
 #include <string.h>
 
 #include "render.h"
 #include "camera.h"
 #include "track.h"
 #include "vehicle.h"
+#include "environment.h"
 #include "vshader_shbin.h"
+#include "nsx_asset.h"
 
 #define CLEAR_COLOR 0x68B0D8FF
-#define MAX_SCENE_VERTICES 4096
+#define MAX_SCENE_VERTICES 49152
+#define MAX_EFFECT_VERTICES 128
 
 #define DISPLAY_TRANSFER_FLAGS \
     (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -20,18 +24,36 @@ typedef struct
 {
     float position[3];
     float color[4];
+    float texcoord[2];
 } RenderVertex;
 
 static RenderVertex scene_vertices[MAX_SCENE_VERTICES];
 static size_t scene_vertex_count = 0;
 static size_t player_car_vertex_start = 0;
 static size_t player_car_vertex_count = 0;
+static size_t player_car_paint_vertex_start = 0;
+static size_t player_car_paint_vertex_count = 0;
+static size_t player_car_glass_vertex_start = 0;
+static size_t player_car_glass_vertex_count = 0;
+static size_t player_shadow_vertex_start = 0;
+static size_t player_shadow_vertex_count = 0;
+static bool use_matcap_uv = false;
+static float current_face_normal[3] = { 0.0f, 1.0f, 0.0f };
+static RenderVertex* track_vertex_buffer = NULL;
+static size_t track_vertex_count = 0;
+static C3D_Tex asphalt_texture;
+static bool asphalt_texture_ready = false;
+static C3D_Tex paint_texture;
+static bool paint_texture_ready = false;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
 static C3D_RenderTarget* target_left = NULL;
 static C3D_RenderTarget* target_right = NULL;
 static RenderVertex* vertex_buffer = NULL;
+static RenderVertex* effect_buffer = NULL;
+static size_t effect_vertex_count = 0;
+static float effect_phase = 0.0f;
 static C3D_AttrInfo render_attributes;
 static C3D_BufInfo render_buffers;
 static int view_projection_location = -1;
@@ -52,6 +74,22 @@ static void add_vertex(float x, float y, float z,
     vertex->color[1] = green;
     vertex->color[2] = blue;
     vertex->color[3] = 1.0f;
+    if (use_matcap_uv)
+    {
+        const float denominator = 2.0f * sqrtf(
+            current_face_normal[0] * current_face_normal[0] +
+            current_face_normal[1] * current_face_normal[1] +
+            (current_face_normal[2] + 1.0f) *
+            (current_face_normal[2] + 1.0f));
+        const float inverse = denominator > 0.0001f ? 1.0f / denominator : 0.5f;
+        vertex->texcoord[0] = current_face_normal[0] * inverse + 0.5f;
+        vertex->texcoord[1] = current_face_normal[1] * inverse + 0.5f;
+    }
+    else
+    {
+        vertex->texcoord[0] = x * 0.75f + 0.5f;
+        vertex->texcoord[1] = z * 0.35f;
+    }
 }
 
 static void add_triangle(float ax, float ay, float az,
@@ -62,9 +100,42 @@ static void add_triangle(float ax, float ay, float az,
     if (scene_vertex_count + 3 > MAX_SCENE_VERTICES)
         return;
 
-    add_vertex(ax, ay, az, red, green, blue);
-    add_vertex(bx, by, bz, red, green, blue);
-    add_vertex(cx, cy, cz, red, green, blue);
+    /* Flat directional lighting gives the retro geometry readable form
+       without requiring expensive per-pixel lighting on PICA200. */
+    const float abx = bx - ax;
+    const float aby = by - ay;
+    const float abz = bz - az;
+    const float acx = cx - ax;
+    const float acy = cy - ay;
+    const float acz = cz - az;
+    const float nx = aby * acz - abz * acy;
+    const float ny = abz * acx - abx * acz;
+    const float nz = abx * acy - aby * acx;
+    const float normal_length = sqrtf(nx * nx + ny * ny + nz * nz);
+    const float light_length = 1.0f;
+    float diffuse = 0.0f;
+    if (normal_length > 0.0001f)
+        diffuse = fabsf((nx * -0.36f + ny * 0.86f + nz * 0.36f) /
+                        (normal_length * light_length));
+    if (normal_length > 0.0001f)
+    {
+        current_face_normal[0] = nx / normal_length;
+        current_face_normal[1] = ny / normal_length;
+        current_face_normal[2] = nz / normal_length;
+    }
+    /* Warm key light, cool sky fill, and a restrained blue rim on
+       grazing surfaces are baked once into the vertex colors. */
+    const float intensity = 0.66f + 0.34f * diffuse;
+    const float rim = powf(fmaxf(0.0f, 1.0f - fabsf(
+        normal_length > 0.0001f ? ny / normal_length : 1.0f)), 3.0f);
+    const float lit_red = fminf(1.0f, red * intensity * 1.055f);
+    const float lit_green = fminf(1.0f, green * intensity * 1.015f);
+    const float lit_blue = fminf(1.0f, blue * intensity * 1.025f +
+                                 rim * 0.045f);
+
+    add_vertex(ax, ay, az, lit_red, lit_green, lit_blue);
+    add_vertex(bx, by, bz, lit_red, lit_green, lit_blue);
+    add_vertex(cx, cy, cz, lit_red, lit_green, lit_blue);
 }
 
 static void add_quad(float ax, float ay, float az,
@@ -77,166 +148,88 @@ static void add_quad(float ax, float ay, float az,
     add_triangle(ax, ay, az, cx, cy, cz, dx, dy, dz, red, green, blue);
 }
 
-static void add_tree(float center_x, float z, float height, float scale)
+
+static void add_quad_points(const float a[3], const float b[3],
+                              const float c[3], const float d[3],
+                              float red, float green, float blue)
 {
-    const float ground = -1.045f;
-    const float trunk_half = 0.09f * scale;
-    const float trunk_top = ground + height * 0.42f;
-
-    /* Flat billboard trunk, followed by three layered foliage tiers. */
-    add_quad(center_x - trunk_half, ground, z,
-             center_x + trunk_half, ground, z,
-             center_x + trunk_half, trunk_top, z,
-             center_x - trunk_half, trunk_top, z,
-             0.34f, 0.20f, 0.10f);
-
-    add_triangle(center_x, ground + height, z,
-                 center_x - height * 0.31f, trunk_top - height * 0.05f, z,
-                 center_x + height * 0.31f, trunk_top - height * 0.05f, z,
-                 0.08f, 0.36f, 0.20f);
-
-    add_triangle(center_x, ground + height * 0.79f, z - 0.015f,
-                 center_x - height * 0.28f, ground + height * 0.34f, z - 0.015f,
-                 center_x + height * 0.28f, ground + height * 0.34f, z - 0.015f,
-                 0.10f, 0.43f, 0.22f);
-
-    add_triangle(center_x, ground + height * 0.58f, z - 0.03f,
-                 center_x - height * 0.24f, ground + height * 0.20f, z - 0.03f,
-                 center_x + height * 0.24f, ground + height * 0.20f, z - 0.03f,
-                 0.14f, 0.49f, 0.25f);
+    add_quad(a[0], a[1], a[2],
+             b[0], b[1], b[2],
+             c[0], c[1], c[2],
+             d[0], d[1], d[2],
+             red, green, blue);
 }
 
-static void build_scene(void)
+static void add_nsx_group(const NsxAssetVertex* vertices,
+                          size_t vertex_count, bool matcap)
 {
-    scene_vertex_count = 0;
-
-    /* Background ground and distant hills. */
-    add_quad(-80.0f, -1.075f, -3.0f,
-              80.0f, -1.075f, -3.0f,
-              80.0f, -1.075f, -75.0f,
-             -80.0f, -1.075f, -75.0f,
-             0.19f, 0.43f, 0.24f);
-
-    add_triangle(-35.0f, -1.0f, -42.0f,
-                 -20.0f,  3.2f, -42.0f,
-                  -5.0f, -1.0f, -42.0f,
-                 0.30f, 0.48f, 0.43f);
-    add_triangle(-20.0f, -1.0f, -43.0f,
-                  -4.0f,  2.2f, -43.0f,
-                  12.0f, -1.0f, -43.0f,
-                 0.35f, 0.53f, 0.46f);
-    add_triangle(4.0f, -1.0f, -44.0f,
-                 21.0f, 3.6f, -44.0f,
-                 38.0f, -1.0f, -44.0f,
-                 0.28f, 0.45f, 0.40f);
-
-    /* Append the data-driven closed-loop track mesh. */
-    const TrackVertex* track_mesh = track_get_vertices();
-    const size_t track_count = track_get_vertex_count();
-    if (track_mesh != NULL && track_count <=
-        (MAX_SCENE_VERTICES - scene_vertex_count))
+    const float light[3] = { -0.36f, 0.86f, 0.36f };
+    use_matcap_uv = matcap;
+    for (size_t i = 0; i < vertex_count; i++)
     {
-        for (size_t i = 0; i < track_count; i++)
+        const NsxAssetVertex* source = &vertices[i];
+        current_face_normal[0] = source->normal[0];
+        current_face_normal[1] = source->normal[1];
+        current_face_normal[2] = source->normal[2];
+
+        const float diffuse = fabsf(
+            source->normal[0] * light[0] +
+            source->normal[1] * light[1] +
+            source->normal[2] * light[2]);
+        const float rim = powf(fmaxf(0.0f, 1.0f -
+            fabsf(source->normal[1])), 3.0f);
+        const float intensity = 0.66f + 0.34f * diffuse;
+        add_vertex(source->position[0], source->position[1],
+                   source->position[2],
+                   fminf(1.0f, source->color[0] * intensity * 1.055f),
+                   fminf(1.0f, source->color[1] * intensity * 1.015f),
+                   fminf(1.0f, source->color[2] * intensity * 1.025f +
+                         rim * 0.045f));
+    }
+}
+
+static void build_player_car(void)
+{
+    player_shadow_vertex_start = scene_vertex_count;
+    for (unsigned ring = 0; ring < 3; ring++)
+    {
+        const float rx = 0.94f - (float)ring * 0.13f;
+        const float rz = 1.98f - (float)ring * 0.23f;
+        const float ix = rx - 0.14f;
+        const float iz = rz - 0.18f;
+        for (unsigned segment = 0; segment < 24; segment++)
         {
-            add_vertex(
-                track_mesh[i].position[0],
-                track_mesh[i].position[1],
-                track_mesh[i].position[2],
-                track_mesh[i].color[0],
-                track_mesh[i].color[1],
-                track_mesh[i].color[2]
-            );
+            const float a0 = (float)segment * 6.28318530718f / 24.0f;
+            const float a1 = (float)(segment + 1u) * 6.28318530718f / 24.0f;
+            add_quad(cosf(a0) * rx, 0.012f, sinf(a0) * rz,
+                     cosf(a1) * rx, 0.012f, sinf(a1) * rz,
+                     cosf(a1) * ix, 0.012f, sinf(a1) * iz,
+                     cosf(a0) * ix, 0.012f, sinf(a0) * iz,
+                     0.022f + ring * 0.006f,
+                     0.030f + ring * 0.006f,
+                     0.046f + ring * 0.008f);
         }
     }
+    player_shadow_vertex_count = scene_vertex_count - player_shadow_vertex_start;
 
-    /* Initial roadside props flank the start straight. */
-    add_tree(-4.15f, -8.0f, 2.55f, 1.0f);
-    add_tree( 4.35f, -8.8f, 2.75f, 1.05f);
-    add_tree(-6.20f, -15.0f, 2.75f, 0.95f);
-    add_tree( 6.50f, -16.5f, 2.55f, 0.90f);
-    add_tree(-9.10f, -27.0f, 2.50f, 0.82f);
-    add_tree( 9.45f, -29.0f, 2.70f, 0.85f);
-
-    /* Player car silhouette is stored in track-local coordinates. */
     player_car_vertex_start = scene_vertex_count;
-    add_quad(-0.70f, -0.96f, -3.70f,
-             -0.52f, -0.96f, -3.70f,
-             -0.52f, -0.56f, -3.70f,
-             -0.70f, -0.56f, -3.70f,
-             0.055f, 0.060f, 0.070f);
-    add_quad(0.52f, -0.96f, -3.70f,
-             0.70f, -0.96f, -3.70f,
-             0.70f, -0.56f, -3.70f,
-             0.52f, -0.56f, -3.70f,
-             0.055f, 0.060f, 0.070f);
+    player_car_paint_vertex_start = scene_vertex_count;
 
-    add_quad(-0.64f, -0.91f, -3.88f,
-              0.64f, -0.91f, -3.88f,
-              0.58f, -0.50f, -4.02f,
-             -0.58f, -0.50f, -4.02f,
-             0.78f, 0.10f, 0.09f);
+    /* The body and components are authored in Blender, exported to glTF,
+       then baked into smooth-normal Citro3D vertex data by the asset job. */
+    add_nsx_group(nsx_paint_vertices, NSX_PAINT_VERTEX_COUNT, true);
+    player_car_paint_vertex_count =
+        scene_vertex_count - player_car_paint_vertex_start;
 
-    add_quad(-0.67f, -0.91f, -3.84f,
-              0.67f, -0.91f, -3.84f,
-              0.64f, -0.82f, -3.84f,
-             -0.64f, -0.82f, -3.84f,
-             0.35f, 0.055f, 0.045f);
+    add_nsx_group(nsx_matte_vertices, NSX_MATTE_VERTEX_COUNT, false);
 
-    add_quad(-0.43f, -0.52f, -4.04f,
-              0.43f, -0.52f, -4.04f,
-              0.31f, -0.13f, -4.34f,
-             -0.31f, -0.13f, -4.34f,
-             0.16f, 0.23f, 0.29f);
-    add_quad(-0.34f, -0.48f, -4.025f,
-              0.34f, -0.48f, -4.025f,
-              0.25f, -0.19f, -4.32f,
-             -0.25f, -0.19f, -4.32f,
-             0.30f, 0.57f, 0.68f);
+    player_car_glass_vertex_start = scene_vertex_count;
+    add_nsx_group(nsx_glass_vertices, NSX_GLASS_VERTEX_COUNT, true);
+    player_car_glass_vertex_count =
+        scene_vertex_count - player_car_glass_vertex_start;
 
-    add_quad(-0.55f, -0.64f, -3.82f,
-             -0.36f, -0.64f, -3.82f,
-             -0.36f, -0.57f, -3.82f,
-             -0.55f, -0.57f, -3.82f,
-             1.00f, 0.72f, 0.34f);
-    add_quad(0.36f, -0.64f, -3.82f,
-             0.55f, -0.64f, -3.82f,
-             0.55f, -0.57f, -3.82f,
-             0.36f, -0.57f, -3.82f,
-             1.00f, 0.72f, 0.34f);
-    add_quad(-0.18f, -0.78f, -3.815f,
-              0.18f, -0.78f, -3.815f,
-              0.18f, -0.70f, -3.815f,
-             -0.18f, -0.70f, -3.815f,
-             0.82f, 0.80f, 0.72f);
-    add_quad(-0.54f, -0.48f, -4.02f,
-              0.54f, -0.48f, -4.02f,
-              0.50f, -0.43f, -4.10f,
-             -0.50f, -0.43f, -4.10f,
-             0.55f, 0.055f, 0.045f);
-
+    use_matcap_uv = false;
     player_car_vertex_count = scene_vertex_count - player_car_vertex_start;
-
-    TrackPose start_pose;
-    if (track_sample(0.0f, 0.0f, &start_pose))
-    {
-        for (size_t i = 0; i < player_car_vertex_count; i++)
-        {
-            RenderVertex* vertex =
-                &scene_vertices[player_car_vertex_start + i];
-            const float dx = vertex->position[0] - start_pose.position[0];
-            const float dy = vertex->position[1] - start_pose.position[1];
-            const float dz = vertex->position[2] - start_pose.position[2];
-
-            const float local_right =
-                dx * start_pose.right[0] + dz * start_pose.right[2];
-            const float local_forward =
-                dx * start_pose.forward[0] + dz * start_pose.forward[2];
-
-            vertex->position[0] = local_right;
-            vertex->position[1] = dy;
-            vertex->position[2] = local_forward;
-        }
-    }
 }
 
 static void update_player_car_transform(void)
@@ -248,20 +241,206 @@ static void update_player_car_transform(void)
     if (!vehicle_get_track_pose(&pose))
         return;
 
+    for (size_t i = 0; i < player_shadow_vertex_count; i++)
+    {
+        const size_t index = player_shadow_vertex_start + i;
+        const RenderVertex* local = &scene_vertices[index];
+        RenderVertex* world = &vertex_buffer[index];
+        world->position[0] = pose.position[0] +
+            pose.right[0] * local->position[0] * 0.92f +
+            pose.forward[0] * local->position[2];
+        world->position[1] = pose.position[1] + local->position[1];
+        world->position[2] = pose.position[2] +
+            pose.right[2] * local->position[0] * 0.92f +
+            pose.forward[2] * local->position[2];
+    }
+
     for (size_t i = 0; i < player_car_vertex_count; i++)
     {
         const size_t index = player_car_vertex_start + i;
         const RenderVertex* local = &scene_vertices[index];
         RenderVertex* world = &vertex_buffer[index];
 
+        /* The body is authored around the vehicle origin in world-scale
+           units; no post-hoc stretch or camera-relative offset is required. */
+        const float body_longitudinal = local->position[2];
         world->position[0] = pose.position[0] +
             pose.right[0] * local->position[0] +
-            pose.forward[0] * local->position[2];
+            pose.forward[0] * body_longitudinal;
         world->position[1] = pose.position[1] + local->position[1];
         world->position[2] = pose.position[2] +
             pose.right[2] * local->position[0] +
-            pose.forward[2] * local->position[2];
+            pose.forward[2] * body_longitudinal;
     }
+}
+
+static void effect_add_vertex(const float position[3],
+                               float red, float green, float blue, float alpha)
+{
+    if (effect_vertex_count >= MAX_EFFECT_VERTICES || effect_buffer == NULL)
+        return;
+    RenderVertex* vertex = &effect_buffer[effect_vertex_count++];
+    vertex->position[0] = position[0];
+    vertex->position[1] = position[1];
+    vertex->position[2] = position[2];
+    vertex->color[0] = red;
+    vertex->color[1] = green;
+    vertex->color[2] = blue;
+    vertex->color[3] = alpha;
+    vertex->texcoord[0] = 0.0f;
+    vertex->texcoord[1] = 0.0f;
+}
+
+static void effect_add_quad(const float a[3], const float b[3],
+                            const float c[3], const float d[3],
+                            float red, float green, float blue, float alpha)
+{
+    effect_add_vertex(a, red, green, blue, alpha);
+    effect_add_vertex(b, red, green, blue, alpha);
+    effect_add_vertex(c, red, green, blue, alpha);
+    effect_add_vertex(a, red, green, blue, alpha);
+    effect_add_vertex(c, red, green, blue, alpha);
+    effect_add_vertex(d, red, green, blue, alpha);
+}
+
+static void effect_point(const float origin[3], const float right[3],
+                         const float forward[3], float x, float y,
+                         float forward_offset, float output[3])
+{
+    output[0] = origin[0] + right[0] * x + forward[0] * forward_offset;
+    output[1] = origin[1] + y;
+    output[2] = origin[2] + right[2] * x + forward[2] * forward_offset;
+}
+
+static void update_speed_effects(const TrackPose* pose,
+                                 const VehicleState* vehicle)
+{
+    effect_vertex_count = 0;
+    if (pose == NULL || vehicle == NULL || effect_buffer == NULL)
+        return;
+
+    const float speed_ratio = fminf(1.0f, fmaxf(0.0f, vehicle->speed / 45.0f));
+    effect_phase += 0.08f + speed_ratio * 0.38f;
+
+    const bool drifting = fabsf(vehicle->steering) > 0.52f &&
+                          vehicle->speed > 13.0f;
+    const bool offroad = fabsf(vehicle->lateral_offset) >
+                         track_get_road_width() * 0.5f - 0.22f;
+    const bool scraping = fabsf(vehicle->lateral_offset) >
+                          track_get_road_width() * 0.5f - 0.055f;
+
+    /* Short, isolated peripheral streak sprites sit in the world beside the
+       road. There is deliberately no camera-plane border or full-screen quad. */
+    if (speed_ratio > 0.58f)
+    {
+        for (unsigned i = 0; i < 4; i++)
+        {
+            const float side = (i & 1u) ? 1.0f : -1.0f;
+            const float longitudinal = 1.0f + (float)(i / 2u) * 1.35f;
+            const float center[3] =
+            {
+                pose->position[0] + pose->right[0] *
+                    (side * 2.45f) +
+                    pose->forward[0] * longitudinal,
+                pose->position[1] + 0.62f + (float)(i & 1u) * 0.24f,
+                pose->position[2] + pose->right[2] *
+                    (side * 2.45f) +
+                    pose->forward[2] * longitudinal
+            };
+            const float length = 0.26f + speed_ratio * 0.34f;
+            const float width = 0.010f + speed_ratio * 0.008f;
+            float p0[3], p1[3], p2[3], p3[3];
+            effect_point(center, pose->right, pose->forward,
+                         -length, -width, 0.0f, p0);
+            effect_point(center, pose->right, pose->forward,
+                         length, -width, 0.0f, p1);
+            effect_point(center, pose->right, pose->forward,
+                         length * 0.75f, width, 0.0f, p2);
+            effect_point(center, pose->right, pose->forward,
+                         -length * 0.75f, width, 0.0f, p3);
+            effect_add_quad(p0, p1, p2, p3,
+                            0.58f, 0.79f, 1.0f,
+                            0.18f + speed_ratio * 0.12f);
+        }
+    }
+
+    /* Tire smoke and coastal dust are small animated world-space sprites,
+       attached to the rear tire contact patches rather than the camera. */
+    if (drifting || offroad)
+    {
+        for (unsigned wheel = 0; wheel < 2; wheel++)
+        {
+            const float side = wheel == 0 ? -0.77f : 0.77f;
+            for (unsigned puff = 0; puff < 3; puff++)
+            {
+                const float phase = effect_phase + (float)wheel * 1.9f +
+                                    (float)puff * 2.1f;
+                const float spread = 0.10f + (float)puff * 0.12f;
+                const float size = (offroad ? 0.20f : 0.15f) +
+                                   (float)puff * 0.075f;
+                const float center[3] =
+                {
+                    pose->position[0] + pose->right[0] *
+                        (side + sinf(phase) * spread) -
+                        pose->forward[0] * (1.55f + (float)puff * 0.23f),
+                    pose->position[1] + 0.22f + (float)puff * 0.15f,
+                    pose->position[2] + pose->right[2] *
+                        (side + sinf(phase) * spread) -
+                        pose->forward[2] * (1.55f + (float)puff * 0.23f)
+                };
+                float p0[3], p1[3], p2[3], p3[3];
+                effect_point(center, pose->right, pose->forward,
+                             -size, -size * 0.62f, 0.0f, p0);
+                effect_point(center, pose->right, pose->forward,
+                             size, -size * 0.62f, 0.0f, p1);
+                effect_point(center, pose->right, pose->forward,
+                             size * 0.82f, size * 0.62f, 0.0f, p2);
+                effect_point(center, pose->right, pose->forward,
+                             -size * 0.82f, size * 0.62f, 0.0f, p3);
+                if (offroad)
+                    effect_add_quad(p0, p1, p2, p3,
+                                    0.70f, 0.56f, 0.38f,
+                                    0.36f - (float)puff * 0.075f);
+                else
+                    effect_add_quad(p0, p1, p2, p3,
+                                    0.68f, 0.73f, 0.79f,
+                                    0.28f - (float)puff * 0.055f);
+            }
+        }
+    }
+
+    if (scraping)
+    {
+        for (unsigned spark = 0; spark < 3; spark++)
+        {
+            const float side = (spark & 1u) ? 0.82f : -0.82f;
+            const float center[3] =
+            {
+                pose->position[0] + pose->right[0] *
+                    (vehicle->lateral_offset + side),
+                pose->position[1] + 0.28f + (float)spark * 0.06f,
+                pose->position[2] + pose->right[2] *
+                    (vehicle->lateral_offset + side) -
+                    pose->forward[2] * (0.9f + (float)spark * 0.16f)
+            };
+            const float size = 0.055f + (float)spark * 0.018f;
+            float p0[3], p1[3], p2[3], p3[3];
+            effect_point(center, pose->right, pose->forward,
+                         -size, -size, 0.04f, p0);
+            effect_point(center, pose->right, pose->forward,
+                         size, -size, 0.04f, p1);
+            effect_point(center, pose->right, pose->forward,
+                         size * 0.5f, size, 0.04f, p2);
+            effect_point(center, pose->right, pose->forward,
+                         -size * 0.5f, size, 0.04f, p3);
+            effect_add_quad(p0, p1, p2, p3,
+                            1.0f, 0.64f, 0.19f, 0.94f);
+        }
+    }
+
+    if (effect_vertex_count > 0)
+        GSPGPU_FlushDataCache(effect_buffer,
+                              (u32)(effect_vertex_count * sizeof(RenderVertex)));
 }
 
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
@@ -290,7 +469,104 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
     C3D_FrameDrawOn(target);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location, &view_projection);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)scene_vertex_count);
+    C3D_TexEnv* environment = C3D_GetTexEnv(0);
+
+    /* Textured road and shoulders are drawn first. Depth testing keeps the
+       surrounding scene correctly layered over the road where geometry meets. */
+    C3D_TexBind(0, &asphalt_texture);
+    C3D_TexEnvSrc(environment, C3D_Both,
+                  GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers, track_vertex_buffer,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count);
+
+    /* Environment stays vertex-colored. */
+    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers, vertex_buffer,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_shadow_vertex_start);
+
+    /* Soft-edged nested ellipses are rendered immediately below the car. */
+    C3D_DrawArrays(GPU_TRIANGLES, (int)player_shadow_vertex_start,
+                   (int)player_shadow_vertex_count);
+
+    /* Body panels receive a restrained metallic-paint sheen texture. */
+    C3D_TexBind(0, &paint_texture);
+    C3D_TexEnvSrc(environment, C3D_Both,
+                  GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers,
+                vertex_buffer + player_car_paint_vertex_start,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_car_paint_vertex_count);
+
+    /* Front and rear valances, mirrors, intake trim and other components
+       authored between the body and glass remain matte. */
+    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers,
+                vertex_buffer + player_car_paint_vertex_start +
+                    player_car_paint_vertex_count,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0,
+        (int)(player_car_glass_vertex_start -
+              player_car_paint_vertex_start -
+              player_car_paint_vertex_count));
+
+    /* Blue-tinted glass uses the same sphere-map reflection with a darker
+       vertex tint; tires, lights and trim remain matte. */
+    C3D_TexBind(0, &paint_texture);
+    C3D_TexEnvSrc(environment, C3D_Both,
+                  GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers,
+                vertex_buffer + player_car_glass_vertex_start,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_car_glass_vertex_count);
+
+    /* Tires, lights, trim and aero details remain matte vertex colors. */
+    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers,
+                vertex_buffer + player_car_glass_vertex_start +
+                    player_car_glass_vertex_count,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0,
+        (int)(scene_vertex_count - player_car_glass_vertex_start -
+              player_car_glass_vertex_count));
+
+    if (effect_vertex_count > 0)
+    {
+        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+                       GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
+                       GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+        C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_COLOR);
+        C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+        C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+        BufInfo_Init(&render_buffers);
+        BufInfo_Add(&render_buffers, effect_buffer,
+                    sizeof(RenderVertex), 3, 0x210);
+        C3D_SetBufInfo(&render_buffers);
+        C3D_DrawArrays(GPU_TRIANGLES, 0, (int)effect_vertex_count);
+        C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+                       GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
+                       GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+    }
 }
 
 bool render_init(void)
@@ -329,13 +605,115 @@ bool render_init(void)
     AttrInfo_Init(&render_attributes);
     AttrInfo_AddLoader(&render_attributes, 0, GPU_FLOAT, 3);
     AttrInfo_AddLoader(&render_attributes, 1, GPU_FLOAT, 4);
+    AttrInfo_AddLoader(&render_attributes, 2, GPU_FLOAT, 2);
 
     camera_init();
     if (!track_init())
         return false;
+    if (!environment_init())
+        return false;
+
+    const TrackVertex* track_mesh = track_get_vertices();
+    track_vertex_count = track_get_vertex_count();
+    if (track_mesh == NULL || track_vertex_count == 0)
+        return false;
+
+    track_vertex_buffer = (RenderVertex*)linearAlloc(
+        track_vertex_count * sizeof(RenderVertex));
+    if (track_vertex_buffer == NULL)
+        return false;
+
+    for (size_t i = 0; i < track_vertex_count; i++)
+    {
+        memcpy(&track_vertex_buffer[i], &track_mesh[i], sizeof(RenderVertex));
+    }
+
+    if (!C3D_TexInit(&asphalt_texture, 128, 128, GPU_RGB565))
+        return false;
+    asphalt_texture_ready = true;
+
+    /* PICA200 stores texture texels in 8x8 Morton-ordered tiles. Generate
+       a subtle, seamless asphalt grain directly in that hardware layout. */
+    u16* texture_pixels = (u16*)asphalt_texture.data;
+    for (unsigned y = 0; y < 128; y++)
+    {
+        for (unsigned x = 0; x < 128; x++)
+        {
+            const float angle_x = (float)x * 0.04908738521f;
+            const float angle_y = (float)y * 0.04908738521f;
+            const float broad =
+                sinf(angle_x * 3.0f + sinf(angle_y * 2.0f)) *
+                cosf(angle_y * 4.0f - angle_x * 1.5f);
+            const float aggregate =
+                0.52f * sinf(angle_x * 17.0f) * sinf(angle_y * 19.0f) +
+                0.31f * sinf(angle_x * 29.0f + angle_y * 23.0f) +
+                0.17f * cosf(angle_x * 37.0f - angle_y * 31.0f);
+            int gray = 202 + (int)(broad * 10.0f + aggregate * 17.0f);
+            if (gray < 0)
+                gray = 0;
+            if (gray > 255)
+                gray = 255;
+            const u16 rgb565 = (u16)(((unsigned)gray >> 3 << 11) |
+                                     ((unsigned)gray >> 2 << 5) |
+                                     ((unsigned)gray >> 3));
+            const unsigned morton =
+                (x & 1u) | ((y & 1u) << 1) |
+                ((x & 2u) << 1) | ((y & 2u) << 2) |
+                ((x & 4u) << 2) | ((y & 4u) << 3);
+            const unsigned block = (y >> 3) * 16u + (x >> 3);
+            texture_pixels[block * 64u + morton] = rgb565;
+        }
+    }
+    C3D_TexFlush(&asphalt_texture);
+    C3D_TexSetFilter(&asphalt_texture, GPU_LINEAR, GPU_LINEAR);
+    C3D_TexSetWrap(&asphalt_texture, GPU_REPEAT, GPU_REPEAT);
+
+    if (!C3D_TexInit(&paint_texture, 64, 64, GPU_RGB565))
+        return false;
+    paint_texture_ready = true;
+    u16* paint_pixels = (u16*)paint_texture.data;
+    for (unsigned y = 0; y < 64; y++)
+    {
+        for (unsigned x = 0; x < 64; x++)
+        {
+            const float u = (float)x / 63.0f;
+            const float v = (float)y / 63.0f;
+            const float horizon = expf(-((v - 0.50f) * (v - 0.50f) * 190.0f));
+            const float studio = expf(-((u - 0.31f) * (u - 0.31f) * 42.0f +
+                                        (v - 0.82f) * (v - 0.82f) * 105.0f));
+            const float broad = expf(-((u - 0.73f) * (u - 0.73f) * 8.0f +
+                                       (v - 0.76f) * (v - 0.76f) * 15.0f));
+            const float lower = fmaxf(0.0f, (0.42f - v) * 0.75f);
+            float red = 0.055f + horizon * 0.18f + studio * 0.88f +
+                        broad * 0.18f - lower * 0.025f;
+            float green = 0.13f + horizon * 0.30f + studio * 0.88f +
+                          broad * 0.24f - lower * 0.045f;
+            float blue = 0.28f + horizon * 0.46f + studio * 0.82f +
+                         broad * 0.31f - lower * 0.055f;
+            const unsigned r = (unsigned)(fminf(1.0f, fmaxf(0.0f, red)) * 255.0f);
+            const unsigned g = (unsigned)(fminf(1.0f, fmaxf(0.0f, green)) * 255.0f);
+            const unsigned b = (unsigned)(fminf(1.0f, fmaxf(0.0f, blue)) * 255.0f);
+            const u16 pixel = (u16)(((r >> 3) << 11) |
+                                    ((g >> 2) << 5) | (b >> 3));
+            const unsigned morton =
+                (x & 1u) | ((y & 1u) << 1) |
+                ((x & 2u) << 1) | ((y & 2u) << 2) |
+                ((x & 4u) << 2) | ((y & 4u) << 3);
+            const unsigned block = (y >> 3) * 8u + (x >> 3);
+            paint_pixels[block * 64u + morton] = pixel;
+        }
+    }
+    C3D_TexFlush(&paint_texture);
+    C3D_TexSetFilter(&paint_texture, GPU_LINEAR, GPU_LINEAR);
+    C3D_TexSetWrap(&paint_texture, GPU_REPEAT, GPU_REPEAT);
 
     build_scene();
     if (scene_vertex_count == 0)
+        return false;
+
+    effect_buffer = (RenderVertex*)linearAlloc(
+        MAX_EFFECT_VERTICES * sizeof(RenderVertex));
+    if (effect_buffer == NULL)
         return false;
 
     vertex_buffer = (RenderVertex*)linearAlloc(scene_vertex_count * sizeof(RenderVertex));
@@ -345,7 +723,7 @@ bool render_init(void)
     memcpy(vertex_buffer, scene_vertices, scene_vertex_count * sizeof(RenderVertex));
 
     BufInfo_Init(&render_buffers);
-    BufInfo_Add(&render_buffers, vertex_buffer, sizeof(RenderVertex), 2, 0x10);
+    BufInfo_Add(&render_buffers, vertex_buffer, sizeof(RenderVertex), 3, 0x210);
 
     C3D_SetAttrInfo(&render_attributes);
     C3D_SetBufInfo(&render_buffers);
@@ -363,17 +741,51 @@ void render_draw(float slider)
 {
     const float iod = slider / 3.0f;
     update_player_car_transform();
+    TrackPose pose;
+    if (vehicle_get_track_pose(&pose))
+        update_speed_effects(&pose, vehicle_get_state());
 
     render_draw_eye(target_left, -iod);
 
     /* At zero slider, the left-eye image is also the correct 2D image. */
     if (iod > 0.0f)
         render_draw_eye(target_right, iod);
+
+    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, true);
+    C3D_FogLutBind(NULL);
+    C3D_DepthMap(true, -1.0f, 0.0f);
 }
 
 void render_exit(void)
 {
+    environment_exit();
     track_exit();
+
+    if (track_vertex_buffer != NULL)
+    {
+        linearFree(track_vertex_buffer);
+        track_vertex_buffer = NULL;
+        track_vertex_count = 0;
+    }
+
+    if (asphalt_texture_ready)
+    {
+        C3D_TexDelete(&asphalt_texture);
+        asphalt_texture_ready = false;
+    }
+
+    if (paint_texture_ready)
+    {
+        C3D_TexDelete(&paint_texture);
+        paint_texture_ready = false;
+    }
+
+    if (effect_buffer != NULL)
+    {
+        linearFree(effect_buffer);
+        effect_buffer = NULL;
+        effect_vertex_count = 0;
+    }
 
     if (vertex_buffer != NULL)
     {
