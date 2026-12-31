@@ -1,0 +1,55 @@
+name: Build Nintendo 3DS Homebrew
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build .3dsx and Homebrew Launcher package
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitarm:latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build application
+        run: make -j"$(nproc)"
+
+      - name: Verify required build outputs
+        run: |
+          test -s ArcadeRacer.3dsx
+          test -s ArcadeRacer.smdh
+          test -s ArcadeRacer.elf
+
+      - name: Assemble SD-card application folder
+        run: |
+          mkdir -p release/3ds/ArcadeRacer
+          cp ArcadeRacer.3dsx ArcadeRacer.smdh release/3ds/ArcadeRacer/
+
+      - name: Upload build outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArcadeRacer-build
+          path: |
+            ArcadeRacer.3dsx
+            ArcadeRacer.smdh
+            ArcadeRacer.elf
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Homebrew Launcher SD package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArcadeRacer-SD-Package
+          path: release/3ds/
+          if-no-files-found: error
+          retention-days: 14

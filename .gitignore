@@ -1,0 +1,13 @@
+# devkitPro build outputs
+build/
+*.elf
+*.3dsx
+*.smdh
+*.cia
+*.map
+
+# Local editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
