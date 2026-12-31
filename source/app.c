@@ -64,7 +64,8 @@ void app_run(void)
 
         TrackPose camera_pose;
         if (vehicle_get_track_pose(&camera_pose))
-            camera_update(camera_pose.position, camera_pose.forward, frame_delta);
+            camera_update(camera_pose.position, camera_pose.forward,
+                          vehicle_get_state()->speed, frame_delta);
 
         const float slider = osGet3DSliderState();
 
