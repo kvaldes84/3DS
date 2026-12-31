@@ -578,11 +578,11 @@ static void build_player_car(void)
              0.32f, 0.38f, 0.52f);
 
     /* Compact side mirrors mounted at the front corners of the windows. */
-    add_quad(-0.69f, 0.70f, 0.63f, -0.82f, 0.72f, 0.59f,
-             -0.80f, 0.78f, 0.50f, -0.65f, 0.76f, 0.55f,
+    add_quad(-0.69f, 0.70f, 0.80f, -0.82f, 0.72f, 0.76f,
+             -0.80f, 0.78f, 0.67f, -0.65f, 0.76f, 0.72f,
              0.018f, 0.025f, 0.040f);
-    add_quad(0.69f, 0.70f, 0.63f, 0.65f, 0.76f, 0.55f,
-              0.80f, 0.78f, 0.50f, 0.82f, 0.72f, 0.59f,
+    add_quad(0.69f, 0.70f, 0.80f, 0.65f, 0.76f, 0.72f,
+              0.80f, 0.78f, 0.67f, 0.82f, 0.72f, 0.76f,
              0.018f, 0.025f, 0.040f);
 
     /* Rear deck cooling vents, wide tail lamps and integrated rear valance. */
