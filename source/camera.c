@@ -44,7 +44,7 @@ void camera_init(void)
 
 bool camera_set_profile(CameraProfile profile)
 {
-    if (profile >= CAMERA_PROFILE_COUNT)
+    if ((unsigned)profile >= (unsigned)CAMERA_PROFILE_COUNT)
         return false;
 
     active_profile = profile;
