@@ -206,6 +206,42 @@ static void build_ocean(void)
     }
 }
 
+static void build_sun(void)
+{
+    /* Warm coastal sun disc with a stepped orange halo. Static geometry keeps
+       the warm key light visually grounded without a costly particle effect. */
+    const float center[3] = { 0.0f, 18.0f, -78.0f };
+    const unsigned segments = 16;
+    const float radii[3] = { 3.4f, 4.4f, 5.8f };
+    const float colors[3][3] =
+    {
+        { 1.00f, 0.83f, 0.54f },
+        { 0.96f, 0.55f, 0.25f },
+        { 0.74f, 0.31f, 0.20f }
+    };
+    for (unsigned ring = 0; ring < 3; ring++)
+    {
+        const float inner = ring == 0 ? 0.0f : radii[ring - 1u];
+        const float outer = radii[ring];
+        for (unsigned i = 0; i < segments; i++)
+        {
+            const float a0 = (float)i * 6.28318530718f / (float)segments;
+            const float a1 = (float)(i + 1u) * 6.28318530718f /
+                             (float)segments;
+            const float a[3] = { center[0] + cosf(a0) * inner,
+                                 center[1] + sinf(a0) * inner, center[2] };
+            const float b[3] = { center[0] + cosf(a1) * inner,
+                                 center[1] + sinf(a1) * inner, center[2] };
+            const float c[3] = { center[0] + cosf(a1) * outer,
+                                 center[1] + sinf(a1) * outer, center[2] };
+            const float d[3] = { center[0] + cosf(a0) * outer,
+                                 center[1] + sinf(a0) * outer, center[2] };
+            add_quad(a, b, c, d, colors[ring][0],
+                     colors[ring][1], colors[ring][2]);
+        }
+    }
+}
+
 static void build_distant_mountains(void)
 {
     const unsigned segments = 28;
@@ -403,6 +439,60 @@ static void add_pine_tree(const TrackPose* pose, float height, float width)
                          0.12f * tint);
             }
         }
+    }
+}
+
+static void add_tree_billboard(const TrackPose* pose,
+                                float height, float width)
+{
+    /* Crossed camera-facing-style foliage cards for distant tree LOD. */
+    const float half = width * 0.5f;
+    float left[3], right[3], top[3], base[3];
+    point_on_pose(pose, 0.0f, -0.15f, 0.0f, base);
+    point_on_pose(pose, 0.0f, height, 0.0f, top);
+    point_on_pose(pose, -half, height * 0.22f, 0.0f, left);
+    point_on_pose(pose, half, height * 0.22f, 0.0f, right);
+    add_quad(base, left, top, right, 0.025f, 0.18f, 0.095f);
+    point_on_pose(pose, 0.0f, -0.15f, 0.0f, base);
+    point_on_pose(pose, 0.0f, height, 0.0f, top);
+    point_on_pose(pose, 0.0f, height * 0.22f, -half, left);
+    point_on_pose(pose, 0.0f, height * 0.22f, half, right);
+    add_quad(base, left, top, right, 0.035f, 0.23f, 0.12f);
+    /* Small trunk silhouette. */
+    point_on_pose(pose, -width * 0.055f, -0.15f, 0.0f, left);
+    point_on_pose(pose, width * 0.055f, -0.15f, 0.0f, right);
+    float trunk_top_left[3], trunk_top_right[3];
+    point_on_pose(pose, -width * 0.035f, height * 0.42f, 0.0f,
+                  trunk_top_left);
+    point_on_pose(pose, width * 0.035f, height * 0.42f, 0.0f,
+                  trunk_top_right);
+    add_quad(left, right, trunk_top_right, trunk_top_left,
+             0.30f, 0.17f, 0.085f);
+}
+
+static void add_crowd_group(const TrackPose* pose, float lateral)
+{
+    /* Small crossed silhouette sprites provide distant spectators without
+       adding animated skeletal meshes or expensive transparent materials. */
+    for (unsigned person = 0; person < 5; person++)
+    {
+        const float offset = ((float)person - 2.0f) * 0.42f;
+        const float x = lateral + offset;
+        float a[3], b[3], c[3], d[3];
+        point_on_pose(pose, x - 0.11f, -0.12f, 0.0f, a);
+        point_on_pose(pose, x + 0.11f, -0.12f, 0.0f, b);
+        point_on_pose(pose, x + 0.10f, 0.64f, 0.0f, c);
+        point_on_pose(pose, x - 0.10f, 0.64f, 0.0f, d);
+        const float tint = 0.28f + (float)(person % 3u) * 0.10f;
+        add_quad(a, b, c, d, tint, tint * 0.78f, tint * 0.62f);
+        /* Head. */
+        float head[3], head_left[3], head_right[3], head_top[3];
+        point_on_pose(pose, x, 0.83f, 0.0f, head);
+        point_on_pose(pose, x - 0.11f, 0.83f, 0.0f, head_left);
+        point_on_pose(pose, x + 0.11f, 0.83f, 0.0f, head_right);
+        point_on_pose(pose, x, 1.05f, 0.0f, head_top);
+        add_triangle(head_left, head_right, head_top,
+                     0.72f, 0.55f, 0.39f);
     }
 }
 
@@ -731,7 +821,16 @@ static void build_landmarks_and_vegetation(void)
         if ((i % 2u) == 0u &&
             track_sample(distance + track_length / 48.0f,
                          inward_side * (road_half + 6.4f), &inner_pose))
-            add_pine_tree(&inner_pose, 2.6f, 1.20f);
+        {
+            if ((i % 4u) == 0u)
+                add_tree_billboard(&inner_pose, 2.7f, 1.25f);
+            else
+                add_pine_tree(&inner_pose, 2.6f, 1.20f);
+        }
+
+        if ((i % 6u) == 2u)
+            add_crowd_group(&pose,
+                -inward_side * (road_half + 2.0f));
 
         if ((i % 2u) == 1u &&
             track_sample(distance + track_length / 72.0f,
@@ -773,6 +872,7 @@ bool environment_init(void)
         return false;
 
     build_sky_dome();
+    build_sun();
     build_ocean();
     build_distant_mountains();
     build_island_interior();
