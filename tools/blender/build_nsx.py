@@ -141,7 +141,7 @@ def loft_body(paint):
         mod.object = cutter
         apply_modifier(body, mod)
         bpy.data.objects.remove(cutter, do_unlink=True)
-    add_bevel(body, .012, 3)
+    add_bevel(body, .012, 2)
     return body
 
 def add_curve_mesh(name, points, mat, bevel, cyclic=False):
@@ -184,13 +184,13 @@ def add_box(name, location, dimensions, mat, bevel=.015):
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     obj.data.materials.append(mat)
     if bevel:
-        add_bevel(obj, bevel, 3)
+        add_bevel(obj, bevel, 1)
     return obj
 
 def add_wheel(label, x, zlong, radius, tire_width, center_height, tire, alloy, dark):
     # Separate wheel objects and origins are preserved in the .blend for later rotation.
     center = (x, zlong, center_height)
-    bpy.ops.mesh.primitive_torus_add(major_segments=24, minor_segments=8,
+    bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=6,
         location=center, major_radius=radius-tire_width*.5, minor_radius=tire_width*.5,
         rotation=(0, math.pi/2, 0))
     tyre = bpy.context.object
@@ -198,7 +198,7 @@ def add_wheel(label, x, zlong, radius, tire_width, center_height, tire, alloy, d
     tyre.data.materials.append(tire)
     for p in tyre.data.polygons: p.use_smooth = True
 
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=radius*.68,
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=radius*.68,
         depth=.065, location=center, rotation=(0, math.pi/2, 0))
     rim = bpy.context.object
     rim.name = "WHEEL_" + label + "_RIM"
@@ -301,8 +301,8 @@ def build_scene():
             (1.265,.293,.335),(-1.265,.316,.355)
         ):
             arch=[]
-            for i in range(25):
-                a=math.pi*i/24
+            for i in range(17):
+                a=math.pi*i/16
                 arch.append((side*.895,zlong+math.cos(a)*radius,
                              center_height+math.sin(a)*radius))
             add_curve_mesh("NSX_WHEEL_ARCH_LIP",arch,paint,.018)
