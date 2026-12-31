@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Latest implementation commit: `acb776b55b379b7c6deefc7051e61456471c8b00`
-- Current stage: Stage 2 — camera and road foundation
+- Latest implementation commit: `67dcd5f458f9dbcf54a7b0b4e2d499d9ec6dfab0`
+- Current stage: Stage 3 — initial player driving loop
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
 ## Implemented
@@ -27,19 +27,27 @@
 - Separate left- and right-eye render targets; right-eye rendering is skipped when the 3D slider is at zero.
 - Renderer-owned attribute and buffer state is rebound for each 3D eye; Citro2D is prepared again before drawing the bottom HUD.
 - Reverse-Z depth mapping and depth testing.
-- Low-poly scenery, player-car silhouette, and bottom-screen test HUD.
-- Reusable camera module with chase, low-chase, and high-chase profiles.
-- Camera builds a view matrix with `Mtx_LookAt`, a stereo projection with `Mtx_PerspStereoTilt`, and a combined view-projection matrix for each eye.
+- Reusable chase, low-chase, and high-chase camera profiles.
+- Stereo-aware camera view-projection is built from the current track pose.
 
 ### Stage 2 — initial track geometry
 
 - `TrackDefinition` separates track identity, control points, road width, shoulder width, and spline sampling density from mesh generation.
 - A closed Catmull-Rom spline samples a loop of control points, including elevation.
 - Mesh generation produces the road surface, shoulders, edge markings, and dashed center line.
-- The renderer consumes the generated track mesh through a small track interface.
 - Track distance queries wrap around the closed loop and return world position, forward direction, right direction, and lateral-offset position.
-- The chase camera builds its view from the sampled track pose, with three tunable follow profiles.
 - Initial content is a coastal test loop. It is geometry-validation content, not a finished race track.
+
+### Stage 3 — initial player driving loop
+
+- Circle Pad steering with a dead zone and D-pad steering fallback.
+- A accelerates; B brakes.
+- Vehicle simulation uses a fixed 60 Hz update step driven by libctru's `osGetTime()`.
+- Arcade acceleration, braking, coasting, steering response, speed cap, and off-road speed penalty.
+- Vehicle distance follows the closed track and lap count advances on each completed circuit.
+- Player-car geometry is transformed from track-local coordinates to the current sampled track pose.
+- Chase camera follows the player position and track heading.
+- Bottom HUD displays live speed in km/h and current lap.
 
 ## Runtime verification
 
@@ -48,26 +56,23 @@ The owner tested commit `e0c1dea4011b3e224ccd11ff693bcf3b0dc6e441` in Azahar and
 - The bottom screen displayed the HUD text.
 - The emulator test had no controller or physical 3D slider available.
 
-This confirms that both rendering systems produce visible output. It does not verify physical stereoscopic depth, slider response, controller input, frame rate on hardware, or the new generated closed-loop mesh.
+The new track, camera-follow, vehicle movement, input, and lap systems have compiled but have not yet been confirmed in gameplay. Physical stereoscopic depth, slider response, controller input, and hardware frame rate also remain unverified.
 
 ## Build history
 
-- Scene/HUD revision: https://github.com/kvaldes84/3DS/actions/runs/53001963190 — successful.
-- Final wheel visibility adjustment: https://github.com/kvaldes84/3DS/actions/runs/53002039539 — successful.
-- Camera integration: https://github.com/kvaldes84/3DS/actions/runs/53002434345 — successful.
-- Camera profile validation: https://github.com/kvaldes84/3DS/actions/runs/53002512429 — successful.
 - Initial generated track and distance-query build: https://github.com/kvaldes84/3DS/actions/runs/53003865321 — successful.
 - Track-follow camera build: https://github.com/kvaldes84/3DS/actions/runs/53004118820 — successful.
+- Player driving, input, dynamic car, and HUD build: https://github.com/kvaldes84/3DS/actions/runs/53004854427 — successful.
+- Compiler output contains no source warnings. The only remaining warning is emitted by the devkitARM linker about the toolchain's `crtn.o` GNU-stack note.
 
 Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
 ## Next steps
 
-1. Build and review the generated track mesh in Azahar.
-2. Add track sampling queries for world position, heading, lateral offset, and distance along the loop.
-3. Add a player vehicle state and fixed-step arcade movement along the road coordinate system.
-4. Connect Circle Pad steering and button acceleration/braking to vehicle controls.
-5. Add road-edge collision boundaries and lap-distance progression.
-6. Expand track definitions and roadside scenery placement.
+1. Test the current driving milestone on Azahar or the New Nintendo 3DS XL: acceleration, braking, steering, moving car, camera follow, and lap rollover.
+2. Tune handling and camera behavior from actual gameplay results.
+3. Add road-edge collision response and lap timing.
+4. Add reusable roadside scenery placement and expand track definitions.
+5. Build race states, countdown, results, and opponent simulation.
 
-CI verifies compilation, linking, shader assembly, output validation, and package creation. It does not prove correct runtime rendering or hardware stereoscopy.
+CI verifies compilation, linking, shader assembly, output validation, and package creation. It does not prove correct runtime driving behavior or hardware stereoscopy.
