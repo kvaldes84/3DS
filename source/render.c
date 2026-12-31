@@ -22,12 +22,17 @@ typedef struct
 {
     float position[3];
     float color[4];
+    float texcoord[2];
 } RenderVertex;
 
 static RenderVertex scene_vertices[MAX_SCENE_VERTICES];
 static size_t scene_vertex_count = 0;
 static size_t player_car_vertex_start = 0;
 static size_t player_car_vertex_count = 0;
+static RenderVertex* track_vertex_buffer = NULL;
+static size_t track_vertex_count = 0;
+static C3D_Tex asphalt_texture;
+static bool asphalt_texture_ready = false;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
@@ -54,6 +59,8 @@ static void add_vertex(float x, float y, float z,
     vertex->color[1] = green;
     vertex->color[2] = blue;
     vertex->color[3] = 1.0f;
+    vertex->texcoord[0] = 0.0f;
+    vertex->texcoord[1] = 0.0f;
 }
 
 static void add_triangle(float ax, float ay, float az,
@@ -137,24 +144,7 @@ static void build_scene(void)
 {
     scene_vertex_count = 0;
 
-    /* Append the data-driven closed-loop track mesh. */
-    const TrackVertex* track_mesh = track_get_vertices();
-    const size_t track_count = track_get_vertex_count();
-    if (track_mesh != NULL && track_count <=
-        (MAX_SCENE_VERTICES - scene_vertex_count))
-    {
-        for (size_t i = 0; i < track_count; i++)
-        {
-            add_vertex(
-                track_mesh[i].position[0],
-                track_mesh[i].position[1],
-                track_mesh[i].position[2],
-                track_mesh[i].color[0],
-                track_mesh[i].color[1],
-                track_mesh[i].color[2]
-            );
-        }
-    }
+    /* The track has its own UV-enabled buffer and asphalt material. */
 
     /* Append the reusable coastal environment generated from track samples. */
     const EnvironmentVertex* environment_mesh = environment_get_vertices();
@@ -422,6 +412,27 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
     C3D_FrameDrawOn(target);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location, &view_projection);
+    C3D_TexEnv* environment = C3D_GetTexEnv(0);
+
+    /* Textured road and shoulders are drawn first. Depth testing keeps the
+       surrounding scene correctly layered over the road where geometry meets. */
+    C3D_TexBind(0, &asphalt_texture);
+    C3D_TexEnvSrc(environment, C3D_Both,
+                  GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers, track_vertex_buffer,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count);
+
+    /* Environment and car retain their authored vertex colors. */
+    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers, vertex_buffer,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)scene_vertex_count);
 }
 
@@ -461,12 +472,61 @@ bool render_init(void)
     AttrInfo_Init(&render_attributes);
     AttrInfo_AddLoader(&render_attributes, 0, GPU_FLOAT, 3);
     AttrInfo_AddLoader(&render_attributes, 1, GPU_FLOAT, 4);
+    AttrInfo_AddLoader(&render_attributes, 2, GPU_FLOAT, 2);
 
     camera_init();
     if (!track_init())
         return false;
     if (!environment_init())
         return false;
+
+    const TrackVertex* track_mesh = track_get_vertices();
+    track_vertex_count = track_get_vertex_count();
+    if (track_mesh == NULL || track_vertex_count == 0)
+        return false;
+
+    track_vertex_buffer = (RenderVertex*)linearAlloc(
+        track_vertex_count * sizeof(RenderVertex));
+    if (track_vertex_buffer == NULL)
+        return false;
+
+    for (size_t i = 0; i < track_vertex_count; i++)
+    {
+        memcpy(&track_vertex_buffer[i], &track_mesh[i], sizeof(RenderVertex));
+    }
+
+    if (!C3D_TexInit(&asphalt_texture, 64, 64, GPU_RGB565))
+        return false;
+    asphalt_texture_ready = true;
+
+    /* PICA200 stores texture texels in 8x8 Morton-ordered tiles. Generate
+       a subtle, seamless asphalt grain directly in that hardware layout. */
+    u16* texture_pixels = (u16*)asphalt_texture.data;
+    for (unsigned y = 0; y < 64; y++)
+    {
+        for (unsigned x = 0; x < 64; x++)
+        {
+            unsigned noise = (x * 73856093u) ^ (y * 19349663u) ^
+                             ((x * y + 17u) * 83492791u);
+            noise ^= noise >> 13;
+            noise *= 1274126177u;
+            noise ^= noise >> 16;
+            const int grain = (int)(noise % 25u) - 12;
+            const unsigned gray = (unsigned)(224 + grain);
+            const u16 rgb565 = (u16)(((gray >> 3) << 11) |
+                                     ((gray >> 2) << 5) |
+                                     (gray >> 3));
+            const unsigned morton =
+                (x & 1u) | ((y & 1u) << 1) |
+                ((x & 2u) << 1) | ((y & 2u) << 2) |
+                ((x & 4u) << 2) | ((y & 4u) << 3);
+            const unsigned block = (y >> 3) * 8u + (x >> 3);
+            texture_pixels[block * 64u + morton] = rgb565;
+        }
+    }
+    C3D_TexFlush(&asphalt_texture);
+    C3D_TexSetFilter(&asphalt_texture, GPU_LINEAR, GPU_LINEAR);
+    C3D_TexSetWrap(&asphalt_texture, GPU_REPEAT, GPU_REPEAT);
 
     build_scene();
     if (scene_vertex_count == 0)
@@ -479,7 +539,7 @@ bool render_init(void)
     memcpy(vertex_buffer, scene_vertices, scene_vertex_count * sizeof(RenderVertex));
 
     BufInfo_Init(&render_buffers);
-    BufInfo_Add(&render_buffers, vertex_buffer, sizeof(RenderVertex), 2, 0x10);
+    BufInfo_Add(&render_buffers, vertex_buffer, sizeof(RenderVertex), 3, 0x210);
 
     C3D_SetAttrInfo(&render_attributes);
     C3D_SetBufInfo(&render_buffers);
@@ -509,6 +569,19 @@ void render_exit(void)
 {
     environment_exit();
     track_exit();
+
+    if (track_vertex_buffer != NULL)
+    {
+        linearFree(track_vertex_buffer);
+        track_vertex_buffer = NULL;
+        track_vertex_count = 0;
+    }
+
+    if (asphalt_texture_ready)
+    {
+        C3D_TexDelete(&asphalt_texture);
+        asphalt_texture_ready = false;
+    }
 
     if (vertex_buffer != NULL)
     {
