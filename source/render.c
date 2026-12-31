@@ -233,11 +233,6 @@ typedef struct
     float deck_width;
 } NsxProfile;
 
-static float nsx_profile_value(float a, float b, float t)
-{
-    return a + (b - a) * t;
-}
-
 static float nsx_catmull(float p0, float p1, float p2, float p3, float t)
 {
     const float t2 = t * t;
