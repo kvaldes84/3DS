@@ -33,9 +33,7 @@ static const TrackControlPoint coastal_loop_points[] =
     { -17.0f, -0.37f,  18.0f },
     { -26.0f, -0.42f,  10.0f },
     { -29.0f, -0.47f,  -1.0f },
-    { -26.0f, -0.52f, -12.0f },
-    { -18.0f, -0.57f, -19.0f },
-    {  -7.0f, -0.60f, -20.0f }
+    { -27.0f, -0.52f, -14.0f }
 };
 
 static const TrackDefinition coastal_loop =
@@ -46,7 +44,7 @@ static const TrackDefinition coastal_loop =
     sizeof(coastal_loop_points) / sizeof(coastal_loop_points[0]),
     6.0f,
     0.85f,
-    10
+    12
 };
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
