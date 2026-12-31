@@ -1,9 +1,13 @@
 #include <citro2d.h>
+#include <stdio.h>
+
+#include "vehicle.h"
 
 #include "hud.h"
 
 static C3D_RenderTarget* bottom_target = NULL;
 static C2D_TextBuf text_buffer = NULL;
+static C2D_TextBuf status_buffer = NULL;
 static C2D_Text title_text;
 static C2D_Text detail_text;
 static bool citro2d_ready = false;
@@ -21,17 +25,18 @@ bool hud_init(void)
         return false;
 
     text_buffer = C2D_TextBufNew(256);
-    if (text_buffer == NULL)
+    status_buffer = C2D_TextBufNew(128);
+    if (text_buffer == NULL || status_buffer == NULL)
         return false;
 
     if (C2D_TextParse(&title_text, text_buffer, "ARCADE RACER") == NULL)
         return false;
 
     if (C2D_TextParse(&detail_text, text_buffer,
-        "3D GRAPHICS TEST SCENE\n\n"
-        "The top screen shows the road, scenery,\n"
-        "and player car from the chase camera.\n\n"
-        "The physical 3D slider adjusts depth.\n"
+        "A: accelerate    B: brake\n"
+        "Circle Pad / D-pad: steer\n\n"
+        "Follow the circuit and complete laps.\n"
+        "The chase camera follows your car.\n\n"
         "Press START to exit.") == NULL)
         return false;
 
@@ -48,6 +53,7 @@ void hud_draw(float slider)
     const u32 detail_color = C2D_Color32(210, 220, 230, 255);
     const u32 accent = C2D_Color32(245, 177, 64, 255);
     const u32 empty_bar = C2D_Color32(55, 70, 88, 255);
+    const u32 status_color = C2D_Color32(250, 250, 245, 255);
 
     /* Restore Citro2D's own shader and vertex state after the 3D eye passes. */
     C2D_Prepare();
@@ -64,6 +70,19 @@ void hud_draw(float slider)
     C2D_DrawText(&detail_text, C2D_WithColor,
         22.0f, 62.0f, 0.2f, 0.42f, 0.42f, detail_color);
 
+    const VehicleState* vehicle = vehicle_get_state();
+    char status[64];
+    const unsigned speed_kmh = (unsigned)(vehicle->speed * 3.6f + 0.5f);
+    snprintf(status, sizeof(status), "SPEED %03u km/h    LAP %u",
+             speed_kmh, (unsigned)vehicle->lap);
+
+    C2D_TextBufClear(status_buffer);
+    if (C2D_TextParse(&status_text, status_buffer, status) != NULL)
+    {
+        C2D_DrawText(&status_text, C2D_WithColor,
+            22.0f, 158.0f, 0.2f, 0.48f, 0.48f, status_color);
+    }
+
     C2D_DrawRectangle(22.0f, 190.0f, 0.2f, 276.0f, 10.0f,
         empty_bar, empty_bar, empty_bar, empty_bar);
 
@@ -77,6 +96,12 @@ void hud_draw(float slider)
 
 void hud_exit(void)
 {
+    if (status_buffer != NULL)
+    {
+        C2D_TextBufDelete(status_buffer);
+        status_buffer = NULL;
+    }
+
     if (text_buffer != NULL)
     {
         C2D_TextBufDelete(text_buffer);
