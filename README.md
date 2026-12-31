@@ -8,7 +8,7 @@ The project has a working Homebrew Launcher application, a playable closed-loop 
 
 ## Build
 
-Build with the devkitPro devkitARM environment and 3DS development packages. Blender is also required when regenerating the vehicle mesh locally; GitHub Actions generates it automatically:
+Build with the devkitPro devkitARM environment and 3DS development packages. Blender and its Python NumPy dependency are required when regenerating the vehicle mesh locally; GitHub Actions installs both and generates it automatically:
 
 ```sh
 make
