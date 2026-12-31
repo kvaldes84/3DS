@@ -280,7 +280,7 @@ bool render_init(void)
         shader_program.vertexShader,
         "viewProjection"
     );
-    if (projection_location < 0)
+    if (view_projection_location < 0)
         return false;
 
     AttrInfo_Init(&render_attributes);
