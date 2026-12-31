@@ -35,6 +35,26 @@ static void add_triangle(const float a[3], const float b[3],
     if (environment_vertex_count + 3 > ENVIRONMENT_MAX_VERTICES)
         return;
 
+    /* One stylized sun direction, baked into faces at load time. */
+    const float abx = b[0] - a[0];
+    const float aby = b[1] - a[1];
+    const float abz = b[2] - a[2];
+    const float acx = c[0] - a[0];
+    const float acy = c[1] - a[1];
+    const float acz = c[2] - a[2];
+    const float nx = aby * acz - abz * acy;
+    const float ny = abz * acx - abx * acz;
+    const float nz = abx * acy - aby * acx;
+    const float normal_length = sqrtf(nx * nx + ny * ny + nz * nz);
+    float diffuse = 0.0f;
+    if (normal_length > 0.0001f)
+        diffuse = fabsf((nx * -0.36f + ny * 0.86f + nz * 0.36f) /
+                        normal_length);
+    const float intensity = 0.62f + 0.38f * diffuse;
+    red = fminf(1.0f, red * intensity * 1.035f);
+    green = fminf(1.0f, green * intensity);
+    blue = fminf(1.0f, blue * intensity * 0.94f);
+
     add_vertex(a, red, green, blue);
     add_vertex(b, red, green, blue);
     add_vertex(c, red, green, blue);
