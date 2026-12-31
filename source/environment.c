@@ -22,9 +22,14 @@ static void add_vertex(const float position[3],
     vertex->position[0] = position[0];
     vertex->position[1] = position[1];
     vertex->position[2] = position[2];
-    vertex->color[0] = red;
-    vertex->color[1] = green;
-    vertex->color[2] = blue;
+    /* Static contact-occlusion bake: lower surfaces and ground contacts
+       receive less ambient fill; elevated foliage keeps the warm key light. */
+    const float ao_height = fminf(1.0f, fmaxf(0.0f,
+        (position[1] + 0.15f) * 0.22f));
+    const float ambient_occlusion = 0.82f + ao_height * 0.18f;
+    vertex->color[0] = red * ambient_occlusion;
+    vertex->color[1] = green * ambient_occlusion;
+    vertex->color[2] = blue * ambient_occlusion;
     vertex->color[3] = 1.0f;
 }
 
