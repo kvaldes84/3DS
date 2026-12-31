@@ -98,6 +98,8 @@ static shaderProgram_s shader_program;
 static C3D_RenderTarget* target_left = NULL;
 static C3D_RenderTarget* target_right = NULL;
 static RenderVertex* vertex_buffer = NULL;
+static C3D_AttrInfo render_attributes;
+static C3D_BufInfo render_buffers;
 static int projection_location = -1;
 static bool citro3d_ready = false;
 static bool shader_ready = false;
@@ -105,6 +107,14 @@ static bool shader_ready = false;
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
 {
     C3D_Mtx projection;
+
+    /* Citro2D changes the active shader and vertex input state. Restore the
+       renderer's own state before submitting 3D geometry. */
+    C3D_BindProgram(&shader_program);
+    C3D_SetAttrInfo(&render_attributes);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DepthMap(true, -1.0f, 0.0f);
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
     Mtx_PerspStereoTilt(
         &projection,
@@ -158,10 +168,9 @@ bool render_init(void)
     if (projection_location < 0)
         return false;
 
-    C3D_AttrInfo* attributes = C3D_GetAttrInfo();
-    AttrInfo_Init(attributes);
-    AttrInfo_AddLoader(attributes, 0, GPU_FLOAT, 3);
-    AttrInfo_AddLoader(attributes, 1, GPU_FLOAT, 4);
+    AttrInfo_Init(&render_attributes);
+    AttrInfo_AddLoader(&render_attributes, 0, GPU_FLOAT, 3);
+    AttrInfo_AddLoader(&render_attributes, 1, GPU_FLOAT, 4);
 
     vertex_buffer = (RenderVertex*)linearAlloc(sizeof(scene_vertices));
     if (vertex_buffer == NULL)
@@ -169,9 +178,11 @@ bool render_init(void)
 
     memcpy(vertex_buffer, scene_vertices, sizeof(scene_vertices));
 
-    C3D_BufInfo* buffers = C3D_GetBufInfo();
-    BufInfo_Init(buffers);
-    BufInfo_Add(buffers, vertex_buffer, sizeof(RenderVertex), 2, 0x10);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers, vertex_buffer, sizeof(RenderVertex), 2, 0x10);
+
+    C3D_SetAttrInfo(&render_attributes);
+    C3D_SetBufInfo(&render_buffers);
 
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
     C3D_TexEnvInit(environment);
