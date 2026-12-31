@@ -129,7 +129,7 @@ def loft_body(paint):
     body = make_mesh("NSX_BODY_PAINT", verts, faces, paint)
     # Real wheel openings are boolean cuts, not painted arch decorations.
     for axle_z, center_height, arch_radius in (
-        (1.265, .293, .370), (-1.265, .316, .390)
+        (1.265, .293, .335), (-1.265, .316, .355)
     ):
         bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=arch_radius, depth=2.5,
             location=(0, axle_z, center_height), rotation=(0, math.pi/2, 0))
@@ -298,7 +298,7 @@ def build_scene():
         add_wheel("REAR_L" if side<0 else "REAR_R",
                   side*.765,-1.265,.316,.225,.316,tire,alloy,matte)
         for zlong, center_height, radius in (
-            (1.265,.293,.370),(-1.265,.316,.390)
+            (1.265,.293,.335),(-1.265,.316,.355)
         ):
             arch=[]
             for i in range(25):
