@@ -11,7 +11,7 @@
 #include "vshader_shbin.h"
 
 #define CLEAR_COLOR 0x68B0D8FF
-#define MAX_SCENE_VERTICES 24576
+#define MAX_SCENE_VERTICES 49152
 
 #define DISPLAY_TRANSFER_FLAGS \
     (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -31,6 +31,12 @@ static size_t player_car_vertex_start = 0;
 static size_t player_car_vertex_count = 0;
 static size_t player_car_paint_vertex_start = 0;
 static size_t player_car_paint_vertex_count = 0;
+static size_t player_car_glass_vertex_start = 0;
+static size_t player_car_glass_vertex_count = 0;
+static size_t player_shadow_vertex_start = 0;
+static size_t player_shadow_vertex_count = 0;
+static bool use_matcap_uv = false;
+static float current_face_normal[3] = { 0.0f, 1.0f, 0.0f };
 static RenderVertex* track_vertex_buffer = NULL;
 static size_t track_vertex_count = 0;
 static C3D_Tex asphalt_texture;
@@ -64,8 +70,22 @@ static void add_vertex(float x, float y, float z,
     vertex->color[1] = green;
     vertex->color[2] = blue;
     vertex->color[3] = 1.0f;
-    vertex->texcoord[0] = x * 0.75f + 0.5f;
-    vertex->texcoord[1] = z * 0.35f;
+    if (use_matcap_uv)
+    {
+        const float denominator = 2.0f * sqrtf(
+            current_face_normal[0] * current_face_normal[0] +
+            current_face_normal[1] * current_face_normal[1] +
+            (current_face_normal[2] + 1.0f) *
+            (current_face_normal[2] + 1.0f));
+        const float inverse = denominator > 0.0001f ? 1.0f / denominator : 0.5f;
+        vertex->texcoord[0] = current_face_normal[0] * inverse + 0.5f;
+        vertex->texcoord[1] = current_face_normal[1] * inverse + 0.5f;
+    }
+    else
+    {
+        vertex->texcoord[0] = x * 0.75f + 0.5f;
+        vertex->texcoord[1] = z * 0.35f;
+    }
 }
 
 static void add_triangle(float ax, float ay, float az,
@@ -93,6 +113,12 @@ static void add_triangle(float ax, float ay, float az,
     if (normal_length > 0.0001f)
         diffuse = fabsf((nx * -0.36f + ny * 0.86f + nz * 0.36f) /
                         (normal_length * light_length));
+    if (normal_length > 0.0001f)
+    {
+        current_face_normal[0] = nx / normal_length;
+        current_face_normal[1] = ny / normal_length;
+        current_face_normal[2] = nz / normal_length;
+    }
     const float intensity = 0.62f + 0.38f * diffuse;
     const float lit_red = fminf(1.0f, red * intensity * 1.035f);
     const float lit_green = fminf(1.0f, green * intensity);
@@ -211,8 +237,33 @@ static void build_player_car(void)
     const size_t section_count = sizeof(sections) / sizeof(sections[0]);
     float previous[RING_POINTS][3];
 
+    /* Three nested ground-hugging ellipses create a cheap baked-style blob
+       shadow under the car, avoiding a full shadow-map pass. */
+    player_shadow_vertex_start = scene_vertex_count;
+    for (unsigned ring = 0; ring < 3; ring++)
+    {
+        const float outer_x = 0.93f - (float)ring * 0.12f;
+        const float outer_z = 1.95f - (float)ring * 0.22f;
+        const float inner_x = outer_x - 0.13f;
+        const float inner_z = outer_z - 0.18f;
+        for (unsigned segment = 0; segment < 16; segment++)
+        {
+            const float a0 = (float)segment * 6.28318530718f / 16.0f;
+            const float a1 = (float)(segment + 1u) * 6.28318530718f / 16.0f;
+            add_quad(cosf(a0) * outer_x, 0.018f, sinf(a0) * outer_z,
+                     cosf(a1) * outer_x, 0.018f, sinf(a1) * outer_z,
+                     cosf(a1) * inner_x, 0.018f, sinf(a1) * inner_z,
+                     cosf(a0) * inner_x, 0.018f, sinf(a0) * inner_z,
+                     0.035f + ring * 0.008f,
+                     0.045f + ring * 0.008f,
+                     0.065f + ring * 0.010f);
+        }
+    }
+    player_shadow_vertex_count = scene_vertex_count - player_shadow_vertex_start;
+
     player_car_vertex_start = scene_vertex_count;
     player_car_paint_vertex_start = scene_vertex_count;
+    use_matcap_uv = true;
 
     for (size_t section = 0; section < section_count; section++)
     {
@@ -258,6 +309,7 @@ static void build_player_car(void)
 
     player_car_paint_vertex_count =
         scene_vertex_count - player_car_paint_vertex_start;
+    use_matcap_uv = false;
 
     /* Front and rear black lower valances, with a thin front splitter. */
     add_quad(-0.78f, 0.17f, 2.23f, 0.78f, 0.17f, 2.23f,
@@ -271,6 +323,8 @@ static void build_player_car(void)
              0.055f, 0.065f, 0.08f);
 
     /* NSX fastback greenhouse: steep windscreen, low roof and rear glass. */
+    player_car_glass_vertex_start = scene_vertex_count;
+    use_matcap_uv = true;
     add_quad(-0.70f, 0.56f, 0.63f, 0.70f, 0.56f, 0.63f,
               0.55f, 1.00f, 0.10f, -0.55f, 1.00f, 0.10f,
              0.055f, 0.17f, 0.24f);
@@ -286,6 +340,9 @@ static void build_player_car(void)
     add_quad(0.82f, 0.57f, 0.54f, 0.88f, 0.58f, -0.82f,
               0.55f, 0.98f, -0.60f, 0.55f, 0.96f, 0.12f,
              0.045f, 0.15f, 0.24f);
+    player_car_glass_vertex_count =
+        scene_vertex_count - player_car_glass_vertex_start;
+    use_matcap_uv = false;
 
     /* Narrow blue A/B pillars and body-colored mirrors. */
     add_quad(-0.86f, 0.58f, 0.48f, -0.78f, 0.62f, 0.44f,
@@ -431,6 +488,20 @@ static void update_player_car_transform(void)
     if (!vehicle_get_track_pose(&pose))
         return;
 
+    for (size_t i = 0; i < player_shadow_vertex_count; i++)
+    {
+        const size_t index = player_shadow_vertex_start + i;
+        const RenderVertex* local = &scene_vertices[index];
+        RenderVertex* world = &vertex_buffer[index];
+        world->position[0] = pose.position[0] +
+            pose.right[0] * local->position[0] +
+            pose.forward[0] * local->position[2];
+        world->position[1] = pose.position[1] + local->position[1];
+        world->position[2] = pose.position[2] +
+            pose.right[2] * local->position[0] +
+            pose.forward[2] * local->position[2];
+    }
+
     for (size_t i = 0; i < player_car_vertex_count; i++)
     {
         const size_t index = player_car_vertex_start + i;
@@ -500,7 +571,11 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     BufInfo_Add(&render_buffers, vertex_buffer,
                 sizeof(RenderVertex), 3, 0x210);
     C3D_SetBufInfo(&render_buffers);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_car_vertex_start);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_shadow_vertex_start);
+
+    /* Soft-edged nested ellipses are rendered immediately below the car. */
+    C3D_DrawArrays(GPU_TRIANGLES, (int)player_shadow_vertex_start,
+                   (int)player_shadow_vertex_count);
 
     /* Body panels receive a restrained metallic-paint sheen texture. */
     C3D_TexBind(0, &paint_texture);
@@ -514,18 +589,27 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_car_paint_vertex_count);
 
-    /* Glass, tires, lights, trim and aero details remain separate colors. */
+    /* Blue-tinted glass uses the same sphere-map reflection with a darker
+       vertex tint; tires, lights and trim remain matte. */
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers,
+                vertex_buffer + player_car_glass_vertex_start,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_car_glass_vertex_count);
+
+    /* Tires, lights, trim and aero details remain matte vertex colors. */
     C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers,
-                vertex_buffer + player_car_paint_vertex_start +
-                    player_car_paint_vertex_count,
+                vertex_buffer + player_car_glass_vertex_start +
+                    player_car_glass_vertex_count,
                 sizeof(RenderVertex), 3, 0x210);
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0,
-        (int)(scene_vertex_count - player_car_paint_vertex_start -
-              player_car_paint_vertex_count));
+        (int)(scene_vertex_count - player_car_glass_vertex_start -
+              player_car_glass_vertex_count));
 }
 
 bool render_init(void)
@@ -636,18 +720,27 @@ bool render_init(void)
     {
         for (unsigned x = 0; x < 64; x++)
         {
-            const float u = (float)x * 0.09817477042f;
-            const float v = (float)y * 0.09817477042f;
-            const float sheen =
-                0.62f * sinf(v * 2.0f + sinf(u * 2.0f)) +
-                0.25f * cosf(v * 5.0f - u * 3.0f) +
-                0.13f * sinf(u * 11.0f + v * 7.0f);
-            const unsigned red = (unsigned)(220 + sheen * 27.0f);
-            const unsigned green = (unsigned)(218 + sheen * 25.0f);
-            const unsigned blue = (unsigned)(214 + sheen * 23.0f);
-            const u16 pixel = (u16)(((red >> 3) << 11) |
-                                    ((green >> 2) << 5) |
-                                    (blue >> 3));
+            const float u = ((float)x - 31.5f) / 31.5f;
+            const float v = ((float)y - 31.5f) / 31.5f;
+            const float radius = sqrtf(u * u + v * v);
+            const float highlight = expf(-((u + 0.34f) * (u + 0.34f) * 17.0f +
+                                           (v - 0.38f) * (v - 0.38f) * 27.0f));
+            const float horizon = 1.0f - fminf(1.0f, fmaxf(0.0f, (v + 0.08f) * 1.8f));
+            const float edge = 1.0f - fminf(0.52f, radius * 0.30f);
+            float red = (0.16f + horizon * 0.34f + highlight * 0.62f) * edge;
+            float green = (0.27f + horizon * 0.42f + highlight * 0.58f) * edge;
+            float blue = (0.43f + horizon * 0.44f + highlight * 0.48f) * edge;
+            if (radius > 1.0f)
+            {
+                red *= 0.62f;
+                green *= 0.62f;
+                blue *= 0.62f;
+            }
+            const unsigned r = (unsigned)(fminf(1.0f, red) * 255.0f);
+            const unsigned g = (unsigned)(fminf(1.0f, green) * 255.0f);
+            const unsigned b = (unsigned)(fminf(1.0f, blue) * 255.0f);
+            const u16 pixel = (u16)(((r >> 3) << 11) |
+                                    ((g >> 2) << 5) | (b >> 3));
             const unsigned morton =
                 (x & 1u) | ((y & 1u) << 1) |
                 ((x & 2u) << 1) | ((y & 2u) << 2) |
