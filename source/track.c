@@ -16,21 +16,26 @@ typedef struct
 } TrackSample;
 
 /* A broad, non-crossing coastal circuit with long sweepers and gentle elevation. */
+/* Asymmetric coastal grand-prix layout: long start straight, two broad
+   sweepers, a flowing upper section and a slower lower complex. */
 static const TrackControlPoint coastal_loop_points[] =
 {
-    {   0.0f, -0.64f, -32.0f },
-    {  14.0f, -0.61f, -29.0f },
-    {  25.0f, -0.58f, -20.0f },
-    {  30.0f, -0.55f,  -6.0f },
-    {  30.0f, -0.52f,  10.0f },
-    {  22.0f, -0.49f,  24.0f },
-    {   8.0f, -0.47f,  31.0f },
-    {  -8.0f, -0.47f,  31.0f },
-    { -22.0f, -0.49f,  24.0f },
-    { -30.0f, -0.52f,  10.0f },
-    { -30.0f, -0.55f,  -6.0f },
-    { -25.0f, -0.58f, -20.0f },
-    { -14.0f, -0.61f, -29.0f }
+    { -25.0f, -0.62f, -22.0f },
+    { -11.0f, -0.60f, -25.0f },
+    {   5.0f, -0.57f, -25.0f },
+    {  19.0f, -0.53f, -21.0f },
+    {  27.0f, -0.49f, -13.0f },
+    {  30.0f, -0.45f,  -2.0f },
+    {  29.0f, -0.42f,  10.0f },
+    {  22.0f, -0.39f,  19.0f },
+    {  10.0f, -0.36f,  23.0f },
+    {  -4.0f, -0.34f,  22.0f },
+    { -17.0f, -0.37f,  18.0f },
+    { -26.0f, -0.42f,  10.0f },
+    { -29.0f, -0.47f,  -1.0f },
+    { -26.0f, -0.52f, -12.0f },
+    { -18.0f, -0.57f, -19.0f },
+    {  -7.0f, -0.60f, -20.0f }
 };
 
 static const TrackDefinition coastal_loop =
@@ -41,7 +46,7 @@ static const TrackDefinition coastal_loop =
     sizeof(coastal_loop_points) / sizeof(coastal_loop_points[0]),
     6.0f,
     0.85f,
-    12
+    10
 };
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
@@ -50,6 +55,7 @@ static float sample_distances[TRACK_MAX_SAMPLES];
 static float track_length;
 static size_t track_vertex_count;
 static bool track_ready;
+static float track_interior_side;
 
 static float catmull_rom(float p0, float p1, float p2, float p3, float t)
 {
@@ -122,6 +128,25 @@ static TrackSample offset_sample(const TrackSample* center,
         center->z + left_z * distance
     };
     return result;
+}
+
+static bool determine_interior_side(const TrackDefinition* definition)
+{
+    float twice_area = 0.0f;
+    for (size_t i = 0; i < definition->control_point_count; i++)
+    {
+        const TrackControlPoint* a = &definition->control_points[i];
+        const TrackControlPoint* b =
+            &definition->control_points[(i + 1) % definition->control_point_count];
+        twice_area += a->x * b->z - b->x * a->z;
+    }
+
+    if (fabsf(twice_area) < 0.001f)
+        return false;
+
+    /* TrackPose.right is the left-hand normal in the X/Z plane. */
+    track_interior_side = twice_area > 0.0f ? 1.0f : -1.0f;
+    return true;
 }
 
 static bool build_samples(const TrackDefinition* definition)
@@ -315,7 +340,8 @@ bool track_init(void)
     track_ready = false;
     track_vertex_count = 0;
 
-    if (!build_samples(&coastal_loop))
+    if (!determine_interior_side(&coastal_loop) ||
+        !build_samples(&coastal_loop))
         return false;
 
     build_distance_table(&coastal_loop);
@@ -362,6 +388,11 @@ float track_get_length(void)
 float track_get_road_width(void)
 {
     return coastal_loop.road_width;
+}
+
+float track_get_interior_side(void)
+{
+    return track_ready ? track_interior_side : 0.0f;
 }
 
 bool track_sample(float distance, float lateral_offset, TrackPose* pose)
