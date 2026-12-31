@@ -40,6 +40,8 @@ static const TrackDefinition coastal_loop =
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
 static TrackSample track_samples[TRACK_MAX_SAMPLES];
+static float sample_distances[TRACK_MAX_SAMPLES];
+static float track_length;
 static size_t track_vertex_count;
 static bool track_ready;
 
@@ -137,6 +139,34 @@ static bool build_samples(const TrackDefinition* definition)
     }
 
     return true;
+}
+
+static void build_distance_table(const TrackDefinition* definition)
+{
+    const size_t sample_count =
+        definition->control_point_count * definition->samples_per_span;
+
+    sample_distances[0] = 0.0f;
+    for (size_t i = 1; i < sample_count; i++)
+    {
+        const TrackSample* previous = &track_samples[i - 1];
+        const TrackSample* current = &track_samples[i];
+        const float dx = current->x - previous->x;
+        const float dy = current->y - previous->y;
+        const float dz = current->z - previous->z;
+
+        sample_distances[i] = sample_distances[i - 1] +
+            sqrtf(dx * dx + dy * dy + dz * dz);
+    }
+
+    const TrackSample* last = &track_samples[sample_count - 1];
+    const TrackSample* first = &track_samples[0];
+    const float dx = first->x - last->x;
+    const float dy = first->y - last->y;
+    const float dz = first->z - last->z;
+
+    track_length = sample_distances[sample_count - 1] +
+        sqrtf(dx * dx + dy * dy + dz * dz);
 }
 
 static bool build_mesh(const TrackDefinition* definition)
@@ -267,6 +297,8 @@ bool track_init(void)
     if (!build_samples(&coastal_loop))
         return false;
 
+    build_distance_table(&coastal_loop);
+
     if (!build_mesh(&coastal_loop))
         return false;
 
@@ -278,6 +310,7 @@ void track_exit(void)
 {
     track_ready = false;
     track_vertex_count = 0;
+    track_length = 0.0f;
 }
 
 const TrackVertex* track_get_vertices(void)
@@ -298,4 +331,81 @@ const char* track_get_id(void)
 const char* track_get_name(void)
 {
     return coastal_loop.name;
+}
+
+float track_get_length(void)
+{
+    return track_ready ? track_length : 0.0f;
+}
+
+float track_get_road_width(void)
+{
+    return coastal_loop.road_width;
+}
+
+bool track_sample(float distance, float lateral_offset, TrackPose* pose)
+{
+    if (!track_ready || pose == NULL || track_length <= 0.0f)
+        return false;
+
+    float wrapped_distance = fmodf(distance, track_length);
+    if (wrapped_distance < 0.0f)
+        wrapped_distance += track_length;
+
+    const size_t sample_count =
+        coastal_loop.control_point_count * coastal_loop.samples_per_span;
+
+    size_t low = 0;
+    size_t high = sample_count - 1;
+    while (low + 1 < high)
+    {
+        const size_t middle = low + (high - low) / 2;
+        if (sample_distances[middle] <= wrapped_distance)
+            low = middle;
+        else
+            high = middle;
+    }
+
+    const size_t next = (low + 1) % sample_count;
+    const float segment_start = sample_distances[low];
+    const float segment_end = (next == 0) ? track_length : sample_distances[next];
+    const float segment_length = segment_end - segment_start;
+    if (segment_length <= 0.0001f)
+        return false;
+
+    const float t = (wrapped_distance - segment_start) / segment_length;
+    const TrackSample* a = &track_samples[low];
+    const TrackSample* b = &track_samples[next];
+
+    const float center_x = a->x + (b->x - a->x) * t;
+    const float center_y = a->y + (b->y - a->y) * t;
+    const float center_z = a->z + (b->z - a->z) * t;
+
+    float forward_x = b->x - a->x;
+    float forward_z = b->z - a->z;
+    const float forward_length = sqrtf(forward_x * forward_x +
+                                       forward_z * forward_z);
+    if (forward_length < 0.0001f)
+        return false;
+
+    forward_x /= forward_length;
+    forward_z /= forward_length;
+
+    const float right_x = -forward_z;
+    const float right_z = forward_x;
+
+    pose->position[0] = center_x + right_x * lateral_offset;
+    pose->position[1] = center_y;
+    pose->position[2] = center_z + right_z * lateral_offset;
+
+    pose->forward[0] = forward_x;
+    pose->forward[1] = 0.0f;
+    pose->forward[2] = forward_z;
+
+    pose->right[0] = right_x;
+    pose->right[1] = 0.0f;
+    pose->right[2] = right_z;
+
+    pose->distance = wrapped_distance;
+    return true;
 }
