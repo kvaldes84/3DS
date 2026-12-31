@@ -6,7 +6,7 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Current visual benchmark branch: `visual/coastal-benchmark`; latest implementation includes the revised circuit, corrected vehicle-local model, kerbs, distant mountain silhouettes, and chase-camera smoothing
+- Current visual benchmark branch: `visual/coastal-modeling-polish`; includes the revised circuit, refined GT coupe, modeled roadside barriers, detailed coastal landmarks, upgraded HUD, kerbs, distant mountain silhouettes, and chase-camera smoothing
 - Current stage: Stage 4 — coastal visual benchmark
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
@@ -55,23 +55,22 @@ The owner tested the Stage 3 driving milestone in Azahar and confirmed that acce
 
 Earlier graphics testing also confirmed that the top-screen 3D scene and bottom-screen Citro2D HUD render together. The emulator test did not provide a physical 3D slider or controller.
 
-The owner tested the revised coastal benchmark in Azahar: the road and environment improved substantially, but the course still felt too circular and the player vehicle was not visible. The missing vehicle was traced to incorrect vertical coordinates after the track origin changed. The car mesh is now authored in vehicle-local coordinates above the road surface and has been rebuilt as a more detailed sports-car model with body sides, hood, cabin glass, wheels, hubs, headlights and rear lamps. The circuit has been redesigned as an asymmetric rounded grand-prix layout with long straights and broad sweepers. Its control polygon was checked for convexity and the generated spline for self-intersections; no intersections were found in the sampled route. Track edge kerbs, more roadside vegetation and distant mountain silhouettes have been added. The chase camera now smooths position and heading once per frame, before stereo rendering, to reduce visible sample-to-sample movement. These changes compile in CI; the combined milestone still needs owner runtime validation. Physical stereoscopic depth, slider response, New Nintendo 3DS XL frame rate, and real-device input remain unverified.
+The owner tested the earlier coastal benchmark in Azahar and reported that the course still felt too circular and the player vehicle was not visible. The vehicle issue was traced to incorrect vertical coordinates after the track origin changed. The current branch corrects the vehicle-local placement and upgrades the coupe with faceted body panels, sloped glazing, side skirts, mirrors, detailed ten-sided tires, machined wheel faces, rear lighting, diffuser, number plate, and rear wing. The asymmetric grand-prix circuit retains long straights and broad sweepers; its control polygon was checked for convexity and the sampled spline for self-intersections. Track edge kerbs, coastal mountain silhouettes, denser vegetation, two modeled roadside safety-barrier runs, lighthouse lantern glazing, hut doors/windows, and a revised racing telemetry HUD have been added. The chase camera smooths position and heading once per frame before stereo rendering. The current combined visual-polish milestone is awaiting its CI build and owner runtime validation. Physical stereoscopic depth, slider response, New Nintendo 3DS XL frame rate, and real-device input remain unverified.
 
 ## Build history
 
 - Initial generated track and distance-query build: https://github.com/kvaldes84/3DS/actions/runs/53003865321 — successful.
 - Track-follow camera build: https://github.com/kvaldes84/3DS/actions/runs/53004118820 — successful.
 - Player driving, input, dynamic car, and HUD build: https://github.com/kvaldes84/3DS/actions/runs/53004854427 — successful.\n- Documentation update build: https://github.com/kvaldes84/3DS/actions/runs/53005031422 — successful.
-- Compiler output contains no source warnings. The only remaining warning is emitted by the devkitARM linker about the toolchain's `crtn.o` GNU-stack note.
+- Previous compiler output contained no source warnings. The only remaining warning was emitted by the devkitARM linker about the toolchain's `crtn.o` GNU-stack note. The current modeling-polish branch is awaiting CI validation.
 
 Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
 ## Next steps
 
-1. Finish the coastal visual benchmark with the new car model, asymmetric course, road kerbs, richer roadside composition and smoothed chase camera.
-2. Verify the combined milestone in Azahar: visible player car, unobstructed road, stable camera, and smooth driving.
-3. Begin the reusable material and texture pipeline for more detailed 3D vehicles and environments, using 80's Overdrive as a visual-density and color-design reference rather than copying its sprite-based rendering architecture.
-4. Check scene stability and frame pacing with stereoscopic rendering enabled and disabled.
+1. Validate the modeling-polish milestone in Azahar: visible GT coupe, readable wheel/lighting detail, clear road, visible barriers and coastal landmarks, and improved HUD layout.
+2. Begin the reusable material and texture pipeline for more detailed 3D vehicles and environments, using 80's Overdrive as a visual-density and color-design reference rather than copying its sprite-based rendering architecture.
+3. Check scene stability and frame pacing with stereoscopic rendering enabled and disabled.
 4. Continue the driving foundation with road-edge collision response and lap timing.
 5. Build race states, countdown, results, and opponent simulation.
 
