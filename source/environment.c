@@ -4,8 +4,8 @@
 
 #include "track.h"
 
-#define ENVIRONMENT_MAX_VERTICES 8192
-#define ENVIRONMENT_WATER_DIVISIONS 14
+#define ENVIRONMENT_MAX_VERTICES 12288
+#define ENVIRONMENT_WATER_DIVISIONS 18
 
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
 static size_t environment_vertex_count;
@@ -101,16 +101,48 @@ static void build_ocean(void)
             const float x1 = x0 + step;
             const float z0 = minimum + (float)z * step;
             const float z1 = z0 + step;
-            const float a[3] = { x0, -1.48f, z0 };
-            const float b[3] = { x1, -1.48f, z0 };
-            const float c[3] = { x1, -1.48f, z1 };
-            const float d[3] = { x0, -1.48f, z1 };
+            /* Layered, static wave forms keep the ocean lively without
+               per-frame vertex updates or fragment-shader cost. */
+            const float wave_a =
+                sinf(x0 * 0.19f + z0 * 0.11f) * 0.035f +
+                cosf(z0 * 0.16f - x0 * 0.08f) * 0.022f;
+            const float wave_b =
+                sinf(x1 * 0.19f + z0 * 0.11f) * 0.035f +
+                cosf(z0 * 0.16f - x1 * 0.08f) * 0.022f;
+            const float wave_c =
+                sinf(x1 * 0.19f + z1 * 0.11f) * 0.035f +
+                cosf(z1 * 0.16f - x1 * 0.08f) * 0.022f;
+            const float wave_d =
+                sinf(x0 * 0.19f + z1 * 0.11f) * 0.035f +
+                cosf(z1 * 0.16f - x0 * 0.08f) * 0.022f;
+            const float a[3] = { x0, -1.48f + wave_a, z0 };
+            const float b[3] = { x1, -1.48f + wave_b, z0 };
+            const float c[3] = { x1, -1.48f + wave_c, z1 };
+            const float d[3] = { x0, -1.48f + wave_d, z1 };
 
+            const float crest = (wave_a + wave_b + wave_c + wave_d) * 2.0f;
             const bool alternate = ((x + z) & 1u) != 0;
-            const float red = alternate ? 0.055f : 0.045f;
-            const float green = alternate ? 0.43f : 0.37f;
-            const float blue = alternate ? 0.66f : 0.59f;
+            const float red = (alternate ? 0.045f : 0.035f) +
+                              fmaxf(0.0f, crest) * 0.08f;
+            const float green = (alternate ? 0.39f : 0.32f) +
+                                fmaxf(0.0f, crest) * 0.42f;
+            const float blue = (alternate ? 0.68f : 0.59f) +
+                               fmaxf(0.0f, crest) * 0.52f;
             add_quad(a, b, c, d, red, green, blue);
+
+            if (((x * 3u + z * 5u) % 17u) == 0u && crest > 0.025f)
+            {
+                const float glint_a[3] =
+                    { x0 + step * 0.28f, -1.425f + wave_a, z0 + step * 0.42f };
+                const float glint_b[3] =
+                    { x0 + step * 0.72f, -1.425f + wave_b, z0 + step * 0.42f };
+                const float glint_c[3] =
+                    { x0 + step * 0.72f, -1.425f + wave_c, z0 + step * 0.58f };
+                const float glint_d[3] =
+                    { x0 + step * 0.28f, -1.425f + wave_d, z0 + step * 0.58f };
+                add_quad(glint_a, glint_b, glint_c, glint_d,
+                         0.45f, 0.78f, 0.84f);
+            }
         }
     }
 }
