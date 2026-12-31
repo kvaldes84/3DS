@@ -337,6 +337,24 @@ static void add_lighthouse(const TrackPose* pose)
         float band_top_b[3] = { corners[next][0], pose->position[1] + 3.82f, corners[next][2] };
         add_quad(band_a, band_b, band_top_b, band_top_a,
                  0.92f, 0.24f, 0.17f);
+
+        /* Dark glazed lantern windows make the lighthouse read at distance. */
+        float glass_a[3] = { corners[side][0], pose->position[1] + 3.91f,
+                             corners[side][2] };
+        float glass_b[3] = { corners[next][0], pose->position[1] + 3.91f,
+                             corners[next][2] };
+        float glass_top_a[3] = { corners[side][0], pose->position[1] + 4.24f,
+                                 corners[side][2] };
+        float glass_top_b[3] = { corners[next][0], pose->position[1] + 4.24f,
+                                 corners[next][2] };
+        add_quad(glass_a, glass_b, glass_top_b, glass_top_a,
+                 0.055f, 0.13f, 0.18f);
+        float lamp_a[3] = { corners[side][0], pose->position[1] + 4.08f,
+                            corners[side][2] };
+        float lamp_b[3] = { corners[next][0], pose->position[1] + 4.08f,
+                            corners[next][2] };
+        add_quad(lamp_a, lamp_b, glass_top_b, glass_top_a,
+                 0.88f, 0.69f, 0.35f);
     }
 
     float roof_peak[3];
@@ -392,6 +410,29 @@ static void add_coastal_hut(const TrackPose* pose)
              0.70f, 0.25f, 0.17f);
     add_quad(upper[3], upper[0], roof_peak_a, roof_peak_b,
              0.52f, 0.17f, 0.14f);
+
+    /* A visible front door and paired windows break up the hut facade. */
+    float door_a[3], door_b[3], door_c[3], door_d[3];
+    point_on_pose(pose, -0.24f, -0.12f, half_depth + 0.018f, door_a);
+    point_on_pose(pose,  0.24f, -0.12f, half_depth + 0.018f, door_b);
+    point_on_pose(pose,  0.24f,  0.92f, half_depth + 0.018f, door_c);
+    point_on_pose(pose, -0.24f,  0.92f, half_depth + 0.018f, door_d);
+    add_quad(door_a, door_b, door_c, door_d,
+             0.25f, 0.16f, 0.10f);
+
+    float window_a[3], window_b[3], window_c[3], window_d[3];
+    point_on_pose(pose, -0.78f, 0.28f, half_depth + 0.022f, window_a);
+    point_on_pose(pose, -0.38f, 0.28f, half_depth + 0.022f, window_b);
+    point_on_pose(pose, -0.38f, 0.78f, half_depth + 0.022f, window_c);
+    point_on_pose(pose, -0.78f, 0.78f, half_depth + 0.022f, window_d);
+    add_quad(window_a, window_b, window_c, window_d,
+             0.08f, 0.20f, 0.25f);
+    point_on_pose(pose, 0.38f, 0.28f, half_depth + 0.022f, window_a);
+    point_on_pose(pose, 0.78f, 0.28f, half_depth + 0.022f, window_b);
+    point_on_pose(pose, 0.78f, 0.78f, half_depth + 0.022f, window_c);
+    point_on_pose(pose, 0.38f, 0.78f, half_depth + 0.022f, window_d);
+    add_quad(window_a, window_b, window_c, window_d,
+             0.08f, 0.20f, 0.25f);
 }
 
 
