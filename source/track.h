@@ -44,6 +44,7 @@ const char* track_get_id(void);
 const char* track_get_name(void);
 float track_get_length(void);
 float track_get_road_width(void);
+float track_get_interior_side(void);
 bool track_sample(float distance, float lateral_offset, TrackPose* pose);
 
 #endif
