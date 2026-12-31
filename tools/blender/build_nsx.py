@@ -357,6 +357,7 @@ def build_scene():
 def write_header(path):
     depsgraph = bpy.context.evaluated_depsgraph_get()
     groups = {MATERIAL_PAINT: [], MATERIAL_GLASS: [], MATERIAL_MATTE: []}
+    object_vertex_counts = {}
     for obj in bpy.context.scene.objects:
         if obj.type != "MESH":
             continue
@@ -390,6 +391,7 @@ def write_header(path):
                 vertices.append(((world.x, world.z, -world.y),
                                  (normal.x, normal.z, -normal.y)))
             groups[category].append((vertices, color))
+            object_vertex_counts[obj.name] = object_vertex_counts.get(obj.name, 0) + 3
         evaluated.to_mesh_clear()
 
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -411,6 +413,8 @@ def write_header(path):
               ((MATERIAL_PAINT,"paint"),(MATERIAL_GLASS,"glass"),(MATERIAL_MATTE,"matte"))}
     total = sum(counts.values())
     print("Generated NSX mesh: %d vertices (%s)" % (total, counts))
+    print("Largest mesh objects: %s" % sorted(
+        object_vertex_counts.items(), key=lambda item: item[1], reverse=True)[:16])
     if total == 0 or total % 3:
         raise RuntimeError("NSX export produced an invalid triangle vertex count")
     if total > 18000:
