@@ -580,12 +580,12 @@ static void effect_add_quad(const float a[3], const float b[3],
 }
 
 static void effect_point(const float origin[3], const float right[3],
-                         float x, float y, float forward_offset,
-                         float output[3])
+                         const float forward[3], float x, float y,
+                         float forward_offset, float output[3])
 {
-    output[0] = origin[0] + right[0] * x + forward_offset;
+    output[0] = origin[0] + right[0] * x + forward[0] * forward_offset;
     output[1] = origin[1] + y;
-    output[2] = origin[2] + right[2] * x;
+    output[2] = origin[2] + right[2] * x + forward[2] * forward_offset;
 }
 
 static void update_speed_effects(const TrackPose* pose,
@@ -623,12 +623,12 @@ static void update_speed_effects(const TrackPose* pose,
                 const float edge_x = sign * half_width * 0.94f;
                 const float inner_x = edge_x - sign * length;
                 float a[3], b[3], c[3], d[3];
-                effect_point(camera, pose->right, edge_x, y, 0.0f, a);
-                effect_point(camera, pose->right, inner_x, y + width, 0.0f, b);
-                effect_point(camera, pose->right, inner_x, y + width * 2.0f,
-                             0.0f, c);
-                effect_point(camera, pose->right, edge_x, y + width,
-                             0.0f, d);
+                effect_point(camera, pose->right, pose->forward, edge_x, y, distance, a);
+                effect_point(camera, pose->right, pose->forward, inner_x, y + width, distance, b);
+                effect_point(camera, pose->right, pose->forward, inner_x,
+                             y + width * 2.0f, distance, c);
+                effect_point(camera, pose->right, pose->forward, edge_x,
+                             y + width, distance, d);
                 effect_add_quad(a, b, c, d,
                                 0.60f, 0.83f, 1.0f,
                                 0.10f + speed_ratio * 0.18f);
@@ -660,10 +660,10 @@ static void update_speed_effects(const TrackPose* pose,
         };
         const float size = offroad ? 0.30f : 0.22f;
         float a[3], b[3], c[3], d[3];
-        effect_point(center, pose->right, -size, -size * 0.55f, 0.0f, a);
-        effect_point(center, pose->right, size, -size * 0.55f, 0.0f, b);
-        effect_point(center, pose->right, size, size * 0.55f, 0.0f, c);
-        effect_point(center, pose->right, -size, size * 0.55f, 0.0f, d);
+        effect_point(center, pose->right, pose->forward, -size, -size * 0.55f, 0.0f, a);
+        effect_point(center, pose->right, pose->forward, size, -size * 0.55f, 0.0f, b);
+        effect_point(center, pose->right, pose->forward, size, size * 0.55f, 0.0f, c);
+        effect_point(center, pose->right, pose->forward, -size, size * 0.55f, 0.0f, d);
         if (offroad)
             effect_add_quad(a, b, c, d, 0.74f, 0.61f, 0.39f, 0.38f);
         else if (drifting)
@@ -672,14 +672,10 @@ static void update_speed_effects(const TrackPose* pose,
         if (scraping)
         {
             const float spark_size = 0.10f;
-            effect_point(center, pose->right, -spark_size, -0.05f, 0.10f,
-                         a);
-            effect_point(center, pose->right, spark_size, -0.05f, 0.10f,
-                         b);
-            effect_point(center, pose->right, spark_size * 0.55f, 0.10f,
-                         0.10f, c);
-            effect_point(center, pose->right, -spark_size * 0.55f, 0.10f,
-                         0.10f, d);
+            effect_point(center, pose->right, pose->forward, -spark_size, -0.05f, 0.10f, a);
+            effect_point(center, pose->right, pose->forward, spark_size, -0.05f, 0.10f, b);
+            effect_point(center, pose->right, pose->forward, spark_size * 0.55f, 0.10f, 0.10f, c);
+            effect_point(center, pose->right, pose->forward, -spark_size * 0.55f, 0.10f, 0.10f, d);
             effect_add_quad(a, b, c, d, 1.0f, 0.63f, 0.20f, 0.92f);
         }
     }
