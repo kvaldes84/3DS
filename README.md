@@ -4,11 +4,11 @@ A 3D arcade racing game for the New Nintendo 3DS family, built in C with devkitP
 
 ## Current development state
 
-The project has a working Homebrew Launcher application foundation and is beginning its graphics foundation. The current graphics test renders a simple 3D road-and-car scene on the top screen, uses the physical 3D slider for stereoscopic depth, and displays a separate status panel on the bottom screen. It is a rendering test, not yet a playable race.
+The project has a working Homebrew Launcher application, a playable closed-loop driving test, a stereoscopic Citro3D renderer, and a retro coastal environment. Vehicle assets are authored in Blender and converted automatically into Citro3D-ready vertex data during CI.
 
 ## Build
 
-Build with the devkitPro devkitARM environment and 3DS development packages:
+Build with the devkitPro devkitARM environment and 3DS development packages. Blender is also required when regenerating the vehicle mesh locally; GitHub Actions generates it automatically:
 
 ```sh
 make
@@ -36,6 +36,10 @@ Keep the `.3dsx` and matching `.smdh` together. Runtime assets will be packaged 
 ## Development
 
 - C11, devkitARM, libctru, citro3d, and citro2d.
+- Vehicle source: `tools/blender/build_nsx.py` (Blender Python API).
+- Blender exports an editable `.blend` project and glTF 2.0 `.glb`; the same build step bakes smooth-normal mesh data into `source/nsx_asset.h` for the existing Citro3D vertex pipeline.
+- The CI asset job uploads the editable Blender project and GLB separately as `nsx-blender-assets`.
+- The generated C header is a build product. `make clean` removes it; the next local build regenerates it with Blender.
 - The main loop uses `aptMainLoop()`.
 - GitHub Actions builds inside `devkitpro/devkitarm:latest`.
 - Build artifacts are uploaded by CI and are not committed.
