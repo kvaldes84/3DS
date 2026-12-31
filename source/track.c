@@ -3,28 +3,34 @@
 #include <math.h>
 #include <stdint.h>
 
-#define TRACK_MAX_SAMPLES 160
-#define TRACK_MAX_VERTICES 4096
+#define TRACK_MAX_SAMPLES 208
+#define TRACK_MAX_VERTICES 6144
 
 typedef struct
 {
     float x;
     float y;
     float z;
+    float tangent_x;
+    float tangent_z;
 } TrackSample;
 
+/* A broad, non-crossing coastal circuit with long sweepers and gentle elevation. */
 static const TrackControlPoint coastal_loop_points[] =
 {
-    {   0.0f, -1.04f,  -4.0f },
-    {   0.0f, -1.04f, -20.0f },
-    {  12.0f, -0.42f, -34.0f },
-    {  28.0f,  0.02f, -28.0f },
-    {  34.0f,  0.34f,  -8.0f },
-    {  26.0f,  0.12f,  12.0f },
-    {   8.0f, -0.42f,  18.0f },
-    { -10.0f, -0.30f,  12.0f },
-    { -16.0f,  0.08f,  -5.0f },
-    {   0.0f, -1.04f,   5.0f }
+    {   0.0f, -0.64f, -32.0f },
+    {  14.0f, -0.61f, -29.0f },
+    {  25.0f, -0.58f, -20.0f },
+    {  30.0f, -0.55f,  -6.0f },
+    {  30.0f, -0.52f,  10.0f },
+    {  22.0f, -0.49f,  24.0f },
+    {   8.0f, -0.47f,  31.0f },
+    {  -8.0f, -0.47f,  31.0f },
+    { -22.0f, -0.49f,  24.0f },
+    { -30.0f, -0.52f,  10.0f },
+    { -30.0f, -0.55f,  -6.0f },
+    { -25.0f, -0.58f, -20.0f },
+    { -14.0f, -0.61f, -29.0f }
 };
 
 static const TrackDefinition coastal_loop =
@@ -35,7 +41,7 @@ static const TrackDefinition coastal_loop =
     sizeof(coastal_loop_points) / sizeof(coastal_loop_points[0]),
     6.0f,
     0.85f,
-    8
+    12
 };
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
@@ -55,6 +61,17 @@ static float catmull_rom(float p0, float p1, float p2, float p3, float t)
         (-p0 + p2) * t +
         (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t2 +
         (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t3
+    );
+}
+
+static float catmull_rom_derivative(float p0, float p1, float p2,
+                                    float p3, float t)
+{
+    const float t2 = t * t;
+    return 0.5f * (
+        (-p0 + p2) +
+        2.0f * (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t +
+        3.0f * (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t2
     );
 }
 
@@ -136,6 +153,10 @@ static bool build_samples(const TrackDefinition* definition)
         track_samples[i].x = catmull_rom(p0->x, p1->x, p2->x, p3->x, t);
         track_samples[i].y = catmull_rom(p0->y, p1->y, p2->y, p3->y, t);
         track_samples[i].z = catmull_rom(p0->z, p1->z, p2->z, p3->z, t);
+        track_samples[i].tangent_x =
+            catmull_rom_derivative(p0->x, p1->x, p2->x, p3->x, t);
+        track_samples[i].tangent_z =
+            catmull_rom_derivative(p0->z, p1->z, p2->z, p3->z, t);
     }
 
     return true;
@@ -381,8 +402,12 @@ bool track_sample(float distance, float lateral_offset, TrackPose* pose)
     const float center_y = a->y + (b->y - a->y) * t;
     const float center_z = a->z + (b->z - a->z) * t;
 
-    float forward_x = b->x - a->x;
-    float forward_z = b->z - a->z;
+    /* Interpolate the analytic spline tangents instead of using each short
+       sample chord; this keeps the chase camera orientation continuous. */
+    float forward_x = a->tangent_x +
+        (b->tangent_x - a->tangent_x) * t;
+    float forward_z = a->tangent_z +
+        (b->tangent_z - a->tangent_z) * t;
     const float forward_length = sqrtf(forward_x * forward_x +
                                        forward_z * forward_z);
     if (forward_length < 0.0001f)
