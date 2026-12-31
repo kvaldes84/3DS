@@ -1,0 +1,28 @@
+{
+  "asset_id": "vehicle.nsx.source",
+  "display_name": "NSX source vehicle model",
+  "source_files": {
+    "blend": null,
+    "glb": null,
+    "fbx": null,
+    "obj": null,
+    "mtl": null,
+    "textures_directory": "textures/"
+  },
+  "source": {
+    "download_page": null,
+    "creator": null,
+    "download_date": null
+  },
+  "license": {
+    "name": null,
+    "url": null,
+    "commercial_use_allowed": null,
+    "modifications_allowed": null,
+    "redistribution_allowed": null,
+    "attribution_required": null,
+    "attribution_text": null
+  },
+  "modifications": [],
+  "notes": "Fill in the exact source filenames and license terms before integrating this model into the game."
+}
