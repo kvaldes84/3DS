@@ -78,10 +78,10 @@ void hud_draw(float slider)
         20.0f, 62.0f, 0.3f, 0.37f, 0.37f, detail_color);
 
     const VehicleState* vehicle = vehicle_get_state();
-    const unsigned speed_kmh = (unsigned)(vehicle->speed * 3.6f + 0.5f);
+    const unsigned speed_mph = (unsigned)(vehicle->speed * 2.236936f + 0.5f);
     char status[64];
-    snprintf(status, sizeof(status), "%03u km/h       LAP %02u",
-             speed_kmh, (unsigned)vehicle->lap);
+    snprintf(status, sizeof(status), "%03u mph       LAP %02u",
+             speed_mph, (unsigned)vehicle->lap);
 
     C2D_TextBufClear(status_buffer);
     if (C2D_TextParse(&status_text, status_buffer, status) != NULL)
