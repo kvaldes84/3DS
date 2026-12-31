@@ -223,6 +223,16 @@ static void add_wheel(float center_x, float center_z,
                  0.78f, 0.82f, 0.88f);
 }
 
+typedef struct
+{
+    float z;
+    float half_width;
+    float shoulder_y;
+    float shoulder_width;
+    float deck_y;
+    float deck_width;
+} NsxProfile;
+
 static float nsx_profile_value(float a, float b, float t)
 {
     return a + (b - a) * t;
