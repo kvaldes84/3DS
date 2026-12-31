@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""Generate the editable 1991 NSX Blender source, glTF export, and Citro3D C mesh.
+
+Run:
+  blender --background --factory-startup --python tools/blender/build_nsx.py -- \
+    --output-dir build/assets --header source/nsx_asset.h
+
+Vehicle coordinates in game space: X=left/right, Y=up, Z=forward.
+Blender uses Z-up and Y-forward; conversion is performed when writing the C mesh.
+"""
+import argparse
+import math
+import os
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+MATERIAL_PAINT = 0
+MATERIAL_GLASS = 1
+MATERIAL_MATTE = 2
+
+def args_after_separator():
+    values = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", default="build/assets")
+    parser.add_argument("--header", default="source/nsx_asset.h")
+    return parser.parse_args(values)
+
+def clear_scene():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.materials):
+        for block in list(datablocks):
+            if block.users == 0:
+                datablocks.remove(block)
+
+def material(name, color, metallic=0.0, roughness=0.5):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1.0)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    return mat
+
+def game_to_blender(p):
+    x, y, z = p
+    return (x, z, y)
+
+def make_mesh(name, vertices, faces, mat, smooth=True):
+    mesh = bpy.data.meshes.new(name + "Mesh")
+    mesh.from_pydata(vertices, [], faces)
+    mesh.materials.append(mat)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    for poly in mesh.polygons:
+        poly.use_smooth = smooth
+    return obj
+
+def apply_modifier(obj, modifier):
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
+
+def add_bevel(obj, width=0.02, segments=3):
+    mod = obj.modifiers.new("Manufactured edge radii", "BEVEL")
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = "ANGLE"
+    apply_modifier(obj, mod)
+    normal = obj.modifiers.new("Weighted panel normals", "WEIGHTED_NORMAL")
+    normal.keep_sharp = True
+    normal.weight = 35
+    apply_modifier(obj, normal)
+
+def loft_body(paint):
+    # Longitudinal body stations are dimensioned to the 4.405 m NA1 body.
+    # Each station defines the lower sill, sidewall, fender shoulder and hood/deck crown.
+    stations = [
+        ( 2.2025, .70, .20, .29, .38, .39),
+        ( 2.02,   .78, .20, .31, .46, .43),
+        ( 1.72,   .84, .20, .34, .52, .46),
+        ( 1.36,   .89, .20, .35, .56, .47),
+        ( 0.98,   .89, .20, .35, .55, .49),
+        ( 0.55,   .86, .20, .34, .53, .50),
+        ( 0.10,   .86, .20, .34, .54, .51),
+        (-0.38,   .88, .20, .35, .56, .52),
+        (-0.82,   .90, .20, .36, .58, .53),
+        (-1.25,   .905,.20, .36, .58, .53),
+        (-1.66,   .87, .20, .34, .54, .49),
+        (-1.98,   .80, .20, .31, .47, .44),
+        (-2.2025, .69, .20, .27, .39, .38),
+    ]
+    # Closed cross-section loop: center floor -> sill -> shoulder -> crown -> opposite side.
+    ring = [
+        (0.00, 0.00), (.58, 0.00), (.86, .13), (1.00, .38),
+        (.96, .72), (.78, .91), (.48, 1.00), (0.00, 1.02),
+        (-.48, 1.00), (-.78, .91), (-.96, .72), (-1.00, .38),
+        (-.86, .13), (-.58, 0.00),
+    ]
+    verts = []
+    for zlong, width, floor, sill, shoulder, crown in stations:
+        for xfactor, hfactor in ring:
+            if hfactor == 0.0:
+                height = floor
+            elif hfactor < .2:
+                height = floor + (sill - floor) * (hfactor / .2)
+            elif hfactor < .72:
+                height = sill + (shoulder - sill) * ((hfactor - .2) / .52)
+            else:
+                height = shoulder + (crown - shoulder) * ((hfactor - .72) / .30)
+            verts.append((xfactor * width, zlong, height))
+    faces = []
+    n = len(ring)
+    for s in range(len(stations) - 1):
+        for j in range(n):
+            a = s*n+j
+            b = s*n+(j+1)%n
+            c = (s+1)*n+(j+1)%n
+            d = (s+1)*n+j
+            faces.append((a,b,c,d))
+    faces.append(tuple(range(n-1,-1,-1)))
+    faces.append(tuple((len(stations)-1)*n+j for j in range(n)))
+    body = make_mesh("NSX_BODY_PAINT", verts, faces, paint)
+    # Real wheel openings are boolean cuts, not painted arch decorations.
+    for axle_z in (1.265, -1.265):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=.405, depth=2.5,
+            location=(0, axle_z, .335), rotation=(0, math.pi/2, 0))
+        cutter = bpy.context.object
+        cutter.name = "temporary wheel arch cutter"
+        mod = body.modifiers.new("Wheel arch opening", "BOOLEAN")
+        mod.operation = "DIFFERENCE"
+        mod.solver = "EXACT"
+        mod.object = cutter
+        apply_modifier(body, mod)
+        bpy.data.objects.remove(cutter, do_unlink=True)
+    add_bevel(body, .012, 3)
+    return body
+
+def add_curve_mesh(name, points, mat, bevel, cyclic=False):
+    curve = bpy.data.curves.new(name + "Curve", "CURVE")
+    curve.dimensions = "3D"
+    curve.resolution_u = 16
+    curve.bevel_depth = bevel
+    curve.bevel_resolution = 3
+    spline = curve.splines.new("POLY")
+    spline.points.add(len(points)-1)
+    for point, co in zip(spline.points, points):
+        point.co = (*co, 1.0)
+    spline.use_cyclic_u = cyclic
+    obj = bpy.data.objects.new(name, curve)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    obj.select_set(False)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    return obj
+
+def add_panel(name, points, mat):
+    verts = [game_to_blender(p) for p in points]
+    return make_mesh(name, verts, [tuple(range(len(verts)))], mat, smooth=False)
+
+def add_box(name, location, dimensions, mat, bevel=.015):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = dimensions
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj.data.materials.append(mat)
+    if bevel:
+        add_bevel(obj, bevel, 3)
+    return obj
+
+def add_wheel(label, x, zlong, radius, tire, alloy, dark):
+    # Separate wheel objects and origins are preserved in the .blend for later rotation.
+    center = (x, zlong, .335)
+    bpy.ops.mesh.primitive_torus_add(major_segments=32, minor_segments=12,
+        location=center, major_radius=radius*.72, minor_radius=radius*.28,
+        rotation=(0, math.pi/2, 0))
+    tyre = bpy.context.object
+    tyre.name = "WHEEL_" + label + "_TIRE"
+    tyre.data.materials.append(tire)
+    for p in tyre.data.polygons: p.use_smooth = True
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=radius*.68,
+        depth=.065, location=center, rotation=(0, math.pi/2, 0))
+    rim = bpy.context.object
+    rim.name = "WHEEL_" + label + "_RIM"
+    rim.data.materials.append(alloy)
+    add_bevel(rim, .008, 2)
+
+    # Five broad spokes, built as separate geometry around the wheel axis.
+    for i in range(5):
+        angle = i * math.tau / 5.0
+        r0, r1 = radius*.13, radius*.60
+        p0 = (x + (0.043 if x > 0 else -0.043),
+              zlong + math.sin(angle)*r0,
+              .335 + math.cos(angle)*r0)
+        p1 = (x + (0.043 if x > 0 else -0.043),
+              zlong + math.sin(angle)*r1,
+              .335 + math.cos(angle)*r1)
+        # Narrow tapered spoke extruded across the wheel face.
+        width = radius*.075
+        tangent = (math.cos(angle)*width, -math.sin(angle)*width)
+        pts = [
+            (p0[0], p0[1]+tangent[0], p0[2]+tangent[1]),
+            (p1[0], p1[1]+tangent[0], p1[2]+tangent[1]),
+            (p1[0], p1[1]-tangent[0], p1[2]-tangent[1]),
+            (p0[0], p0[1]-tangent[0], p0[2]-tangent[1]),
+        ]
+        add_panel("WHEEL_" + label + "_SPOKE_" + str(i), pts, alloy)
+    add_box("WHEEL_" + label + "_HUB", (x + (0.048 if x > 0 else -0.048), zlong, .335),
+            (.025, radius*.20, radius*.20), alloy, .012)
+
+def build_scene():
+    clear_scene()
+    paint = material("PAINT_BLUE", (.018, .075, .48), .72, .24)
+    glass = material("GLASS_TINT", (.012, .035, .075), .42, .16)
+    matte = material("MATTE_TRIM", (.025, .032, .045), .08, .48)
+    tire = material("TIRE_RUBBER", (.018, .020, .024), .0, .82)
+    alloy = material("ALLOY_SILVER", (.48, .54, .62), .82, .24)
+    red = material("TAIL_LAMP_RED", (.62, .018, .025), .15, .28)
+    amber = material("INDICATOR_AMBER", (.95, .28, .025), .1, .3)
+    black = material("GRILLE_BLACK", (.008, .012, .018), .0, .7)
+
+    loft_body(paint)
+
+    # Cabin is forward-set with a low roof and long rear deck.
+    cabin_verts = []
+    cabin_stations = [
+        (.93, .62, .60, .58), (.60, .62, 1.12, .56),
+        (-.42, .59, 1.12, .55), (-.94, .63, .59, .59)
+    ]
+    for zlong, basew, roofz, roofw in cabin_stations:
+        cabin_verts.extend([
+            (-basew, zlong, .57), (-basew*.98, zlong, roofz*.86),
+            (-roofw, zlong, roofz), (roofw, zlong, roofz),
+            (basew*.98, zlong, roofz*.86), (basew, zlong, .57)
+        ])
+    faces=[]
+    for s in range(len(cabin_stations)-1):
+        for j in range(5):
+            faces.append((s*6+j,s*6+j+1,(s+1)*6+j+1,(s+1)*6+j))
+    faces.extend([(0,5,4,3,2,1),(18,19,20,21,22,23)])
+    cabin=make_mesh("NSX_GREENHOUSE_PAINT",cabin_verts,faces,paint)
+    add_bevel(cabin,.012,2)
+
+    # Glazing is split into individual windshield, rear hatch and side windows.
+    add_panel("NSX_WINDSHIELD",[
+        (-.565,.91,.625),(.565,.91,.625),(.525,.59,1.055),(-.525,.59,1.055)],glass)
+    add_panel("NSX_REAR_HATCH_GLASS",[
+        (-.53,-.43,1.055),(.53,-.43,1.055),(.575,-.91,.64),(-.575,-.91,.64)],glass)
+    for side in (-1,1):
+        add_panel("NSX_SIDE_GLASS",[
+            (side*.635,.76,.66),(side*.585,.51,1.035),
+            (side*.57,-.34,1.035),(side*.625,-.77,.68)],glass)
+        # A/B/C pillars and side-window frames.
+        add_curve_mesh("NSX_A_PILLAR",[
+            (side*.65,.94,.58),(side*.58,.59,1.10)],paint,.035)
+        add_curve_mesh("NSX_B_PILLAR",[
+            (side*.61,.15,.68),(side*.58,.10,1.12)],paint,.026)
+        add_curve_mesh("NSX_C_PILLAR",[
+            (side*.63,-.78,.61),(side*.57,-.43,1.10)],paint,.038)
+        # NSX side intake, sculpted as a recessed dark opening with a painted rim.
+        add_panel("NSX_SIDE_INTAKE",[
+            (side*.884,-.78,.36),(side*.884,-.28,.36),
+            (side*.86,-.20,.48),(side*.86,-.70,.49)],black)
+        add_curve_mesh("NSX_INTAKE_RIM",[
+            (side*.89,-.80,.35),(side*.89,-.25,.35),
+            (side*.87,-.16,.49),(side*.87,-.74,.50)],paint,.018)
+        # Mirrors sit on the forward window corners.
+        add_box("NSX_MIRROR_STEM",(side*.77,.76,.70),(.075,.16,.055),matte,.018)
+        add_box("NSX_MIRROR_HOUSING",(side*.84,.78,.74),(.19,.22,.13),paint,.045)
+
+    # Front/rear wheel openings and independent wheel assemblies.
+    for side in (-1,1):
+        add_wheel("FRONT_L" if side<0 else "FRONT_R",side*.89,1.265,.315,tire,alloy,matte)
+        add_wheel("REAR_L" if side<0 else "REAR_R",side*.90,-1.265,.325,tire,alloy,matte)
+        for zlong, radius in ((1.265,.405),(-1.265,.415)):
+            arch=[]
+            for i in range(33):
+                a=math.pi*i/32
+                arch.append((side*.895,zlong+math.cos(a)*radius,.335+math.sin(a)*radius))
+            add_curve_mesh("NSX_WHEEL_ARCH_LIP",arch,paint,.018)
+
+    # Rear fascia: full-width lamp signature, dark grille and deep bumper.
+    add_box("NSX_REAR_LAMP_BAR",(0,-2.12,.43),(1.18,.045,.105),red,.018)
+    for side in (-1,1):
+        add_box("NSX_REAR_CORNER_LAMP",(side*.61,-2.09,.42),(.13,.06,.13),red,.025)
+        add_box("NSX_REAR_INDICATOR",(side*.68,-2.08,.40),(.07,.055,.08),amber,.012)
+    add_box("NSX_REAR_GRILLE",(0,-2.145,.285),(1.16,.055,.115),black,.018)
+    add_box("NSX_REAR_BUMPER",(0,-2.16,.20),(1.34,.13,.10),paint,.025)
+    add_box("NSX_LICENSE_RECESS",(0,-2.19,.34),(.34,.035,.105),matte,.01)
+    for side in (-1,1):
+        add_box("NSX_EXHAUST",(side*.48,-2.18,.18),(.12,.10,.07),alloy,.02)
+        add_box("NSX_DECK_VENT",(side*.38,-1.52,.555),(.24,.34,.018),matte,.025)
+        for i in range(5):
+            add_box("NSX_VENT_SLAT",(side*.38,-1.52+i*.0,.568+i*.0),(.20,.018,.012),alloy,.004)
+
+    # Front fascia and closed pop-up headlamp covers.
+    add_box("NSX_FRONT_GRILLE",(0,2.12,.285),(.86,.055,.09),black,.018)
+    add_box("NSX_FRONT_LIP",(0,2.16,.205),(1.35,.12,.055),matte,.018)
+    for side in (-1,1):
+        add_box("NSX_POPUP_HEADLAMP",(side*.57,1.83,.455),(.39,.30,.035),paint,.035)
+        add_box("NSX_FRONT_INDICATOR",(side*.72,2.00,.35),(.12,.06,.055),amber,.012)
+
+    # Small authentic finishing pieces.
+    add_box("NSX_REAR_BADGE",(0,-2.205,.48),(.12,.018,.035),alloy,.008)
+    add_box("NSX_ROOF_ANTENNA",(0,-.58,1.145),(.025,.10,.025),matte,.01)
+
+    # Ensure every curve was converted to mesh and every mesh has triangulatable normals.
+    for obj in list(bpy.context.scene.objects):
+        if obj.type == "CURVE":
+            bpy.context.view_layer.objects.active = obj
+            obj.select_set(True)
+            bpy.ops.object.convert(target="MESH")
+            obj.select_set(False)
+        if obj.type == "MESH":
+            obj.data.update()
+            for poly in obj.data.polygons:
+                poly.use_smooth = True
+
+    # Set the vehicle's origin at its ground-plane center and leave wheel objects separate.
+    bpy.context.scene.unit_settings.system = "METRIC"
+    bpy.context.scene.render.engine = "BLENDER_EEVEE_NEXT"
+    bpy.context.scene.world.color = (.055,.055,.055)
+    bpy.ops.object.select_all(action="DESELECT")
+
+def write_header(path):
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    groups = {MATERIAL_PAINT: [], MATERIAL_GLASS: [], MATERIAL_MATTE: []}
+    for obj in bpy.context.scene.objects:
+        if obj.type != "MESH":
+            continue
+        name = obj.name.upper()
+        if "GLASS" in name or "WINDSHIELD" in name or "HATCH_GLASS" in name or "SIDE_GLASS" in name:
+            category = MATERIAL_GLASS
+        elif "PAINT" in name or "PILLAR" in name or "MIRROR_HOUSING" in name or "WHEEL_ARCH" in name or "BUMPER" in name or "HEADLAMP" in name:
+            category = MATERIAL_PAINT
+        else:
+            category = MATERIAL_MATTE
+        evaluated = obj.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        mesh.calc_loop_triangles()
+        material = mesh.materials[0] if mesh.materials else None
+        if material:
+            color = material.diffuse_color[:3]
+        else:
+            color = (.5,.5,.5)
+        matrix = evaluated.matrix_world
+        for tri in mesh.loop_triangles:
+            vertices = []
+            for loop_index in tri.loops:
+                loop = mesh.loops[loop_index]
+                local = mesh.vertices[loop.vertex_index].co
+                world = matrix @ local
+                normal = matrix.to_3x3() @ loop.normal
+                normal.normalize()
+                # Blender (X,Y-forward,Z-up) -> game (X,Y-up,Z-forward).
+                vertices.append(((world.x, world.z, -world.y),
+                                 (normal.x, normal.z, -normal.y)))
+            groups[category].append((vertices, color))
+        evaluated.to_mesh_clear()
+
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as out:
+        out.write("/* Generated from tools/blender/build_nsx.py. Do not edit by hand. */\n")
+        out.write("#ifndef ARCADRACER_NSX_ASSET_H\n#define ARCADRACER_NSX_ASSET_H\n")
+        out.write("typedef struct { float position[3]; float normal[3]; float color[3]; } NsxAssetVertex;\n")
+        for category, label in ((MATERIAL_PAINT,"paint"),(MATERIAL_GLASS,"glass"),(MATERIAL_MATTE,"matte")):
+            triangles = groups[category]
+            out.write("static const NsxAssetVertex nsx_%s_vertices[] = {\n" % label)
+            for vertices, color in triangles:
+                for position, normal in vertices:
+                    values = (*position, *normal, *color)
+                    out.write("{" + ",".join("%.6ff" % v for v in values) + "},\n")
+            out.write("};\n")
+            out.write("#define NSX_%s_VERTEX_COUNT %du\n" % (label.upper(), len(triangles)*3))
+        out.write("#endif\n")
+    counts = {name: len(groups[key])*3 for key,name in
+              ((MATERIAL_PAINT,"paint"),(MATERIAL_GLASS,"glass"),(MATERIAL_MATTE,"matte"))}
+    total = sum(counts.values())
+    if total == 0 or total % 3:
+        raise RuntimeError("NSX export produced an invalid triangle vertex count")
+    if total > 18000:
+        raise RuntimeError("NSX export exceeds the 18,000-vertex vehicle budget: %d" % total)
+    print("Generated NSX mesh: %d vertices (%s)" % (total, counts))
+
+def main():
+    args = args_after_separator()
+    output_dir = os.path.abspath(args.output_dir)
+    os.makedirs(output_dir, exist_ok=True)
+    build_scene()
+    blend_path = os.path.join(output_dir, "NSX_1991.blend")
+    glb_path = os.path.join(output_dir, "NSX_1991.glb")
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB",
+        export_apply=True, export_yup=True, export_materials="EXPORT",
+        export_normals=True, export_texcoords=True)
+    write_header(os.path.abspath(args.header))
+    print("Blender source: " + blend_path)
+    print("glTF export: " + glb_path)
+
+if __name__ == "__main__":
+    main()
