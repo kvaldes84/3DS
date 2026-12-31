@@ -325,12 +325,16 @@ static bool build_mesh(const TrackDefinition* definition)
         const TrackSample edge_right_inner_b =
             offset_sample(next_center, next_left_x, next_left_z, -half_width + 0.34f, 0.040f);
 
+        const float paint_wear =
+            0.78f + 0.17f * (0.5f + 0.5f * sinf((float)i * 1.73f));
         add_quad(&edge_left_a, &edge_left_inner_a,
                  &edge_left_inner_b, &edge_left_b,
-                 0.93f, 0.90f, 0.78f);
+                 0.93f * paint_wear, 0.90f * paint_wear,
+                 0.78f * paint_wear);
         add_quad(&edge_right_inner_a, &edge_right_a,
                  &edge_right_b, &edge_right_inner_b,
-                 0.93f, 0.90f, 0.78f);
+                 0.93f * paint_wear, 0.90f * paint_wear,
+                 0.78f * paint_wear);
 
         /* Dashed center line, spaced by generated sample intervals. */
         if ((i % 10) < 3)
@@ -382,6 +386,40 @@ static bool build_mesh(const TrackDefinition* definition)
 
         if (track_vertex_count >= TRACK_MAX_VERTICES - 48)
             return false;
+    }
+
+    /* A few deterministic braking zones add paired rubber streaks to the
+       asphalt. They are static track detail, not per-frame effects. */
+    for (unsigned mark = 0; mark < 6; mark++)
+    {
+        const size_t start = (sample_count * (size_t)(mark + 1u)) / 8u;
+        const size_t finish = (start + 7u) % sample_count;
+        const TrackSample* from = &track_samples[start];
+        const TrackSample* to = &track_samples[finish];
+        float dx = to->x - from->x;
+        float dz = to->z - from->z;
+        const float length = sqrtf(dx * dx + dz * dz);
+        if (length < 0.001f)
+            continue;
+        dx /= length;
+        dz /= length;
+        const float left_x = -dz;
+        const float left_z = dx;
+        for (unsigned stripe = 0; stripe < 2; stripe++)
+        {
+            const float lateral = stripe == 0 ? -0.72f : 0.72f;
+            const float half_width = stripe == 0 ? 0.075f : 0.055f;
+            const TrackSample a = offset_sample(from, left_x, left_z,
+                                                 lateral - half_width, 0.052f);
+            const TrackSample b = offset_sample(from, left_x, left_z,
+                                                 lateral + half_width, 0.052f);
+            const TrackSample c = offset_sample(to, left_x, left_z,
+                                                 lateral + half_width, 0.052f);
+            const TrackSample d = offset_sample(to, left_x, left_z,
+                                                 lateral - half_width, 0.052f);
+            const float wear = 0.055f + (float)((mark + stripe) % 3u) * 0.012f;
+            add_quad(&a, &b, &c, &d, wear, wear * 1.05f, wear * 1.12f);
+        }
     }
 
     return track_vertex_count > 0;
