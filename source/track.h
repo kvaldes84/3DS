@@ -15,6 +15,7 @@ typedef struct
 {
     float position[3];
     float color[4];
+    float texcoord[2];
 } TrackVertex;
 
 typedef struct
