@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #define TRACK_MAX_SAMPLES 208
-#define TRACK_MAX_VERTICES 6144
+#define TRACK_MAX_VERTICES 8192
 
 typedef struct
 {
@@ -325,6 +325,37 @@ static bool build_mesh(const TrackDefinition* definition)
                      &dash_right_b, &dash_left_b,
                      0.96f, 0.86f, 0.60f);
         }
+
+        /* Alternating red/cream kerbs add a clear racing edge cue. */
+        const float kerb_inner = half_width + 0.10f;
+        const float kerb_outer = half_width + definition->shoulder_width - 0.05f;
+        const bool red_kerb = ((i / 3u) & 1u) == 0u;
+        const float kerb_red = red_kerb ? 0.88f : 0.92f;
+        const float kerb_green = red_kerb ? 0.12f : 0.88f;
+        const float kerb_blue = red_kerb ? 0.09f : 0.80f;
+        const TrackSample kerb_left_inner_a =
+            offset_sample(center, left_x, left_z, kerb_inner, 0.055f);
+        const TrackSample kerb_left_outer_a =
+            offset_sample(center, left_x, left_z, kerb_outer, 0.055f);
+        const TrackSample kerb_left_inner_b =
+            offset_sample(next_center, next_left_x, next_left_z, kerb_inner, 0.055f);
+        const TrackSample kerb_left_outer_b =
+            offset_sample(next_center, next_left_x, next_left_z, kerb_outer, 0.055f);
+        const TrackSample kerb_right_inner_a =
+            offset_sample(center, left_x, left_z, -kerb_inner, 0.055f);
+        const TrackSample kerb_right_outer_a =
+            offset_sample(center, left_x, left_z, -kerb_outer, 0.055f);
+        const TrackSample kerb_right_inner_b =
+            offset_sample(next_center, next_left_x, next_left_z, -kerb_inner, 0.055f);
+        const TrackSample kerb_right_outer_b =
+            offset_sample(next_center, next_left_x, next_left_z, -kerb_outer, 0.055f);
+
+        add_quad(&kerb_left_inner_a, &kerb_left_outer_a,
+                 &kerb_left_outer_b, &kerb_left_inner_b,
+                 kerb_red, kerb_green, kerb_blue);
+        add_quad(&kerb_right_outer_a, &kerb_right_inner_a,
+                 &kerb_right_inner_b, &kerb_right_outer_b,
+                 kerb_red, kerb_green, kerb_blue);
 
         if (track_vertex_count >= TRACK_MAX_VERTICES - 48)
             return false;
