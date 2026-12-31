@@ -69,7 +69,7 @@ Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 ## Next steps
 
 1. Validate the stationary vehicle visibility, improved GT proportions/camera framing, and mph HUD in Azahar.
-2. Begin the reusable material and texture pipeline for more detailed 3D vehicles and environments, using 80's Overdrive as a visual-density and color-design reference rather than copying its sprite-based rendering architecture.
+2. Extend the material pipeline to road markings, shoulders, vehicle paint/glass, and environmental surfaces; then move to richer vehicle and scenery models, using 80's Overdrive as a visual-density and color-design reference rather than copying its sprite-based rendering architecture.
 3. Check scene stability and frame pacing with stereoscopic rendering enabled and disabled.
 4. Continue the driving foundation with road-edge collision response and lap timing.
 5. Build race states, countdown, results, and opponent simulation.
