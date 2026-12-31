@@ -238,55 +238,69 @@ static float nsx_profile_value(float a, float b, float t)
     return a + (b - a) * t;
 }
 
-static void nsx_add_wheel_arch(float side, float center_z, float radius)
+static float nsx_catmull(float p0, float p1, float p2, float p3, float t)
 {
-    const float center_y = radius;
-    const float x_outer = side * 0.914f;
-    const float x_inner = side * 0.888f;
-    for (unsigned segment = 0; segment < 16; segment++)
+    const float t2 = t * t;
+    const float t3 = t2 * t;
+    return 0.5f * ((2.0f * p1) +
+        (-p0 + p2) * t +
+        (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t2 +
+        (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t3);
+}
+
+static void nsx_add_wheel_arch(float side, float center_z, float tire_radius)
+{
+    const float center_y = tire_radius;
+    const float outer_radius = tire_radius + 0.040f;
+    const float inner_radius = tire_radius + 0.014f;
+    const float x_outer = side * 0.910f;
+    const float x_inner = side * 0.884f;
+
+    /* The lip follows the upper half of the actual wheel opening. */
+    for (unsigned segment = 0; segment < 24; segment++)
     {
-        const float a0 = (float)segment * 3.14159265359f / 16.0f;
+        const float a0 = (float)segment * 3.14159265359f / 24.0f;
         const float a1 = (float)(segment + 1u) *
-                         3.14159265359f / 16.0f;
-        const float y0o = center_y + sinf(a0) * (radius + 0.035f);
-        const float z0o = center_z + cosf(a0) * (radius + 0.035f);
-        const float y1o = center_y + sinf(a1) * (radius + 0.035f);
-        const float z1o = center_z + cosf(a1) * (radius + 0.035f);
-        const float y0i = center_y + sinf(a0) * (radius - 0.012f);
-        const float z0i = center_z + cosf(a0) * (radius - 0.012f);
-        const float y1i = center_y + sinf(a1) * (radius - 0.012f);
-        const float z1i = center_z + cosf(a1) * (radius - 0.012f);
+                         3.14159265359f / 24.0f;
+        const float y0o = center_y + sinf(a0) * outer_radius;
+        const float z0o = center_z + cosf(a0) * outer_radius;
+        const float y1o = center_y + sinf(a1) * outer_radius;
+        const float z1o = center_z + cosf(a1) * outer_radius;
+        const float y0i = center_y + sinf(a0) * inner_radius;
+        const float z0i = center_z + cosf(a0) * inner_radius;
+        const float y1i = center_y + sinf(a1) * inner_radius;
+        const float z1i = center_z + cosf(a1) * inner_radius;
+
         add_quad(side * x_outer, y0o, z0o,
                  side * x_outer, y1o, z1o,
                  side * x_inner, y1i, z1i,
                  side * x_inner, y0i, z0i,
-                 0.018f, 0.11f, 0.42f);
+                 0.012f, 0.075f, 0.30f);
     }
 }
 
 static void build_player_car(void)
 {
-    /* Clean-sheet first-generation NSX body. The main shell is a lofted
-       lower monocoque with an independently modeled canopy, front fascia,
-       rear fascia, arches and wheels. Front is +Z; rear is -Z. Dimensions
-       are 4.405 x 1.810 x 1.170 metres, wheelbase 2.530 metres. */
+    /* New clean-sheet NA1 body. Front is +Z, rear is -Z. The loft follows
+       the 1991 NSX's low nose, forward greenhouse, broad fender shoulders,
+       recessed side intake and long rear deck. Dimensions are in metres. */
     static const NsxProfile profile[] =
     {
-        {  2.2025f, 0.54f, 0.31f, 0.46f, 0.355f, 0.39f },
-        {  2.02f,   0.68f, 0.36f, 0.61f, 0.415f, 0.51f },
-        {  1.72f,   0.77f, 0.405f,0.71f, 0.485f, 0.61f },
-        {  1.36f,   0.82f, 0.435f,0.76f, 0.535f, 0.67f },
-        {  0.98f,   0.84f, 0.445f,0.78f, 0.565f, 0.69f },
-        {  0.58f,   0.85f, 0.45f, 0.79f, 0.585f, 0.70f },
-        {  0.12f,   0.87f, 0.455f,0.81f, 0.595f, 0.72f },
-        { -0.38f,   0.895f,0.455f,0.84f, 0.595f, 0.74f },
-        { -0.82f,   0.905f,0.45f, 0.85f, 0.585f, 0.75f },
-        { -1.25f,   0.90f, 0.43f, 0.84f, 0.56f, 0.74f },
-        { -1.66f,   0.87f, 0.405f,0.81f, 0.525f, 0.70f },
-        { -1.98f,   0.77f, 0.37f, 0.71f, 0.475f, 0.61f },
-        { -2.2025f, 0.61f, 0.32f, 0.55f, 0.415f, 0.47f }
+        {  2.2025f, 0.49f, 0.30f, 0.43f, 0.315f, 0.35f },
+        {  2.02f,   0.65f, 0.35f, 0.57f, 0.355f, 0.48f },
+        {  1.72f,   0.82f, 0.43f, 0.73f, 0.425f, 0.62f },
+        {  1.36f,   0.89f, 0.50f, 0.81f, 0.485f, 0.68f },
+        {  0.98f,   0.88f, 0.48f, 0.80f, 0.515f, 0.69f },
+        {  0.55f,   0.86f, 0.46f, 0.79f, 0.535f, 0.70f },
+        {  0.10f,   0.86f, 0.46f, 0.80f, 0.545f, 0.71f },
+        { -0.38f,   0.88f, 0.47f, 0.82f, 0.555f, 0.73f },
+        { -0.82f,   0.90f, 0.49f, 0.84f, 0.565f, 0.75f },
+        { -1.25f,   0.905f,0.51f, 0.85f, 0.565f, 0.75f },
+        { -1.66f,   0.87f, 0.47f, 0.81f, 0.525f, 0.71f },
+        { -1.98f,   0.76f, 0.39f, 0.70f, 0.455f, 0.60f },
+        { -2.2025f, 0.58f, 0.32f, 0.53f, 0.385f, 0.45f }
     };
-    enum { PROFILE_RING = 12 };
+    enum { BODY_RING = 13, LONG_STEPS = 8 };
     const size_t profile_count = sizeof(profile) / sizeof(profile[0]);
 
     player_shadow_vertex_start = scene_vertex_count;
@@ -296,17 +310,17 @@ static void build_player_car(void)
         const float rz = 1.98f - (float)ring * 0.23f;
         const float ix = rx - 0.14f;
         const float iz = rz - 0.18f;
-        for (unsigned segment = 0; segment < 20; segment++)
+        for (unsigned segment = 0; segment < 24; segment++)
         {
-            const float a0 = (float)segment * 6.28318530718f / 20.0f;
-            const float a1 = (float)(segment + 1u) * 6.28318530718f / 20.0f;
+            const float a0 = (float)segment * 6.28318530718f / 24.0f;
+            const float a1 = (float)(segment + 1u) * 6.28318530718f / 24.0f;
             add_quad(cosf(a0) * rx, 0.012f, sinf(a0) * rz,
                      cosf(a1) * rx, 0.012f, sinf(a1) * rz,
                      cosf(a1) * ix, 0.012f, sinf(a1) * iz,
                      cosf(a0) * ix, 0.012f, sinf(a0) * iz,
-                     0.025f + ring * 0.006f,
-                     0.035f + ring * 0.006f,
-                     0.052f + ring * 0.008f);
+                     0.022f + ring * 0.006f,
+                     0.030f + ring * 0.006f,
+                     0.046f + ring * 0.008f);
         }
     }
     player_shadow_vertex_count = scene_vertex_count - player_shadow_vertex_start;
@@ -315,185 +329,296 @@ static void build_player_car(void)
     player_car_paint_vertex_start = scene_vertex_count;
     use_matcap_uv = true;
 
-    /* Smooth body tub: twelve-point cross sections follow the actual low,
-       wide wedge profile and broaden over the rear mid-engine haunches. */
-    float previous[PROFILE_RING][3];
+    /* Curved longitudinal loft. Unlike the rejected mesh, the underside is
+       deliberately open: the side-panel lower edge rises around each tire,
+       creating real wheel-arch openings rather than painting an arch over a
+       solid slab. Catmull-Rom interpolation removes the straight station
+       transitions that made the old body look boxy. */
+    float previous[BODY_RING][3];
     bool have_previous = false;
     for (size_t section = 0; section + 1u < profile_count; section++)
     {
-        for (unsigned step = 0; step <= 3; step++)
+        const NsxProfile* p0 = &profile[section == 0 ? 0 : section - 1u];
+        const NsxProfile* p1 = &profile[section];
+        const NsxProfile* p2 = &profile[section + 1u];
+        const NsxProfile* p3 = &profile[
+            section + 2u < profile_count ? section + 2u : profile_count - 1u];
+
+        for (unsigned step = 0; step <= LONG_STEPS; step++)
         {
             if (section > 0 && step == 0)
                 continue;
-            const float t = (float)step / 3.0f;
-            const NsxProfile* p = &profile[section];
-            const NsxProfile* q = &profile[section + 1u];
-            const float z = nsx_profile_value(p->z, q->z, t);
-            const float width = nsx_profile_value(p->half_width, q->half_width, t);
-            const float shoulder_y = nsx_profile_value(p->shoulder_y, q->shoulder_y, t);
-            const float shoulder_w = nsx_profile_value(p->shoulder_width, q->shoulder_width, t);
-            const float deck_y = nsx_profile_value(p->deck_y, q->deck_y, t);
-            const float deck_w = nsx_profile_value(p->deck_width, q->deck_width, t);
-            const float lower = width * 0.91f;
-            float ring[PROFILE_RING][3] =
+
+            const float t = (float)step / (float)LONG_STEPS;
+            const float z = nsx_catmull(p0->z, p1->z, p2->z, p3->z, t);
+            float width = nsx_catmull(p0->half_width, p1->half_width,
+                                      p2->half_width, p3->half_width, t);
+            float shoulder_y = nsx_catmull(p0->shoulder_y, p1->shoulder_y,
+                                           p2->shoulder_y, p3->shoulder_y, t);
+            float shoulder_width = nsx_catmull(
+                p0->shoulder_width, p1->shoulder_width,
+                p2->shoulder_width, p3->shoulder_width, t);
+            float deck_y = nsx_catmull(p0->deck_y, p1->deck_y,
+                                       p2->deck_y, p3->deck_y, t);
+            float deck_width = nsx_catmull(p0->deck_width, p1->deck_width,
+                                           p2->deck_width, p3->deck_width, t);
+
+            width = fminf(0.905f, fmaxf(0.46f, width));
+            shoulder_width = fminf(width - 0.025f,
+                                   fmaxf(0.38f, shoulder_width));
+            deck_width = fminf(shoulder_width - 0.025f,
+                               fmaxf(0.32f, deck_width));
+            deck_y = fminf(0.62f, fmaxf(0.28f, deck_y));
+
+            /* Front and rear arch cuts match the actual tire radii and axle
+               positions. The arch fades into the side sill beyond the tire. */
+            float lower_y = 0.17f;
+            const float wheel_z[2] = { 1.265f, -1.265f };
+            const float wheel_radius[2] = { 0.294f, 0.317f };
+            for (unsigned wheel = 0; wheel < 2; wheel++)
             {
-                { -lower, 0.145f, z },
-                { -width, 0.215f, z },
-                { -width, shoulder_y, z },
-                { -shoulder_w, deck_y - 0.055f, z },
-                { -deck_w, deck_y, z },
-                { -deck_w * 0.42f, deck_y + 0.025f, z },
-                { 0.0f, deck_y + 0.035f, z },
-                { deck_w * 0.42f, deck_y + 0.025f, z },
-                { deck_w, deck_y, z },
-                { shoulder_w, deck_y - 0.055f, z },
-                { width, shoulder_y, z },
-                { width, 0.215f, z }
+                const float d = fabsf(z - wheel_z[wheel]);
+                const float arch_radius = wheel_radius[wheel] + 0.040f;
+                float candidate = 0.17f;
+                if (d <= arch_radius)
+                {
+                    candidate = wheel_radius[wheel] +
+                        sqrtf(fmaxf(0.0f, arch_radius * arch_radius - d * d)) +
+                        0.012f;
+                }
+                else if (d < arch_radius + 0.18f)
+                {
+                    const float fade_t = (d - arch_radius) / 0.18f;
+                    const float smooth = fade_t * fade_t *
+                                         (3.0f - 2.0f * fade_t);
+                    const float fade = 1.0f - smooth;
+                    candidate = 0.17f +
+                        (wheel_radius[wheel] + 0.012f - 0.17f) * fade;
+                }
+                lower_y = fmaxf(lower_y, candidate);
+            }
+            shoulder_y = fmaxf(shoulder_y, lower_y + 0.085f);
+
+            float ring[BODY_RING][3] =
+            {
+                { -width, lower_y, z },
+                { -width, lower_y + (shoulder_y - lower_y) * 0.42f, z },
+                { -width * 0.985f, shoulder_y, z },
+                { -shoulder_width, shoulder_y + 0.020f, z },
+                { -deck_width, deck_y, z },
+                { -deck_width * 0.46f, deck_y + 0.018f, z },
+                { 0.0f, deck_y + 0.026f, z },
+                { deck_width * 0.46f, deck_y + 0.018f, z },
+                { deck_width, deck_y, z },
+                { shoulder_width, shoulder_y + 0.020f, z },
+                { width * 0.985f, shoulder_y, z },
+                { width, lower_y + (shoulder_y - lower_y) * 0.42f, z },
+                { width, lower_y, z }
             };
+
             if (have_previous)
             {
-                for (unsigned edge = 0; edge < PROFILE_RING - 1u; edge++)
+                for (unsigned edge = 0; edge + 1u < BODY_RING; edge++)
                 {
-                    const float tone = (edge == 2u || edge == 9u) ? 0.82f :
-                                       (edge == 4u || edge == 7u) ? 1.10f : 1.0f;
+                    float tone = 1.0f;
+                    if (edge == 0u || edge == 11u)
+                        tone = 0.78f;
+                    else if (edge == 2u || edge == 9u)
+                        tone = 1.13f;
+                    else if (edge == 3u || edge == 8u)
+                        tone = 1.08f;
                     add_quad_points(previous[edge], ring[edge],
                                     ring[edge + 1u], previous[edge + 1u],
-                                    0.018f * tone, 0.17f * tone,
-                                    0.64f * tone);
+                                    0.018f * tone, 0.155f * tone,
+                                    0.66f * tone);
                 }
-                add_quad_points(previous[PROFILE_RING - 1u],
-                                ring[PROFILE_RING - 1u], ring[0], previous[0],
-                                0.018f, 0.15f, 0.58f);
             }
             memcpy(previous, ring, sizeof(previous));
             have_previous = true;
         }
     }
+
+    /* The NSX greenhouse is set forward on the long-tail body. The roof is
+       a narrow crowned panel; the windshield and rear hatch are separate
+       reflective glass surfaces rather than a box-shaped cabin. */
+    add_quad(-0.635f, 0.565f, 0.94f,
+              0.635f, 0.565f, 0.94f,
+              0.515f, 1.105f, 0.22f,
+             -0.515f, 1.105f, 0.22f,
+             0.018f, 0.16f, 0.68f);
+
+    /* Roof crown and subtle curvature, split along the centre ridge. */
+    add_quad(-0.515f, 1.105f, 0.22f,
+              0.0f, 1.165f, 0.22f,
+              0.0f, 1.165f, -0.42f,
+             -0.515f, 1.105f, -0.42f,
+             0.022f, 0.18f, 0.72f);
+    add_quad(0.0f, 1.165f, 0.22f,
+              0.515f, 1.105f, 0.22f,
+              0.515f, 1.105f, -0.42f,
+              0.0f, 1.165f, -0.42f,
+             0.022f, 0.18f, 0.72f);
+
+    /* Painted A-pillars and rear buttresses frame the glasshouse. */
+    add_quad(-0.635f, 0.565f, 0.94f,
+             -0.515f, 1.105f, 0.22f,
+             -0.475f, 1.095f, 0.22f,
+             -0.565f, 0.585f, 0.91f,
+             0.018f, 0.15f, 0.62f);
+    add_quad(0.635f, 0.565f, 0.94f,
+             0.565f, 0.585f, 0.91f,
+             0.475f, 1.095f, 0.22f,
+             0.515f, 1.105f, 0.22f,
+             0.018f, 0.15f, 0.62f);
+    add_quad(-0.515f, 1.105f, -0.42f,
+             -0.475f, 1.095f, -0.42f,
+             -0.655f, 0.60f, -1.08f,
+             -0.70f, 0.575f, -1.12f,
+             0.018f, 0.15f, 0.62f);
+    add_quad(0.515f, 1.105f, -0.42f,
+             0.70f, 0.575f, -1.12f,
+             0.655f, 0.60f, -1.08f,
+             0.475f, 1.095f, -0.42f,
+             0.018f, 0.15f, 0.62f);
+
     player_car_paint_vertex_count =
         scene_vertex_count - player_car_paint_vertex_start;
-    use_matcap_uv = false;
 
-    /* Front fascia: low chin, wide central intake, brake ducts and flush
-       pop-up headlamp lids on the sloping hood. */
-    add_quad(-0.77f, 0.19f, 2.08f, 0.77f, 0.19f, 2.08f,
-              0.82f, 0.31f, 2.15f, -0.82f, 0.31f, 2.15f,
-             0.025f, 0.032f, 0.045f);
-    add_quad(-0.48f, 0.30f, 2.155f, 0.48f, 0.30f, 2.155f,
-              0.39f, 0.405f, 2.155f, -0.39f, 0.405f, 2.155f,
-             0.008f, 0.018f, 0.028f);
-    add_quad(-0.70f, 0.475f, 1.55f, -0.29f, 0.49f, 1.58f,
-             -0.29f, 0.505f, 1.91f, -0.70f, 0.49f, 1.88f,
-             0.018f, 0.115f, 0.43f);
-    add_quad(0.29f, 0.49f, 1.58f, 0.70f, 0.475f, 1.55f,
-              0.70f, 0.49f, 1.88f, 0.29f, 0.505f, 1.91f,
-             0.018f, 0.115f, 0.43f);
-    add_quad(-0.74f, 0.46f, 1.70f, -0.70f, 0.46f, 1.70f,
-             -0.70f, 0.50f, 1.91f, -0.74f, 0.50f, 1.91f,
-             0.006f, 0.020f, 0.060f);
-    add_quad(0.70f, 0.46f, 1.70f, 0.74f, 0.46f, 1.70f,
-              0.74f, 0.50f, 1.91f, 0.70f, 0.50f, 1.91f,
-             0.006f, 0.020f, 0.060f);
-    /* Amber corner lamps and clear front marker lenses. */
-    add_quad(-0.82f, 0.39f, 2.12f, -0.75f, 0.39f, 2.12f,
-             -0.75f, 0.44f, 2.12f, -0.82f, 0.44f, 2.12f,
-             0.95f, 0.36f, 0.055f);
-    add_quad(0.75f, 0.39f, 2.12f, 0.82f, 0.39f, 2.12f,
-              0.82f, 0.44f, 2.12f, 0.75f, 0.44f, 2.12f,
-             0.95f, 0.36f, 0.055f);
-
-    /* The steeply swept windshield and sloping rear hatch glass are
-       reflective glass; the roof between them remains blue painted metal. */
+    /* Reflective glazing: steep front screen, long rear hatch and the
+       distinctive forward-cabin side windows. */
     player_car_glass_vertex_start = scene_vertex_count;
     use_matcap_uv = true;
-    add_quad(-0.67f, 0.585f, 0.67f, 0.67f, 0.585f, 0.67f,
-              0.545f, 1.105f, 0.075f, -0.545f, 1.105f, 0.075f,
-             0.22f, 0.40f, 0.56f);
-    add_quad(-0.545f, 1.165f, -0.57f, 0.545f, 1.165f, -0.57f,
-              0.68f, 0.59f, -1.20f, -0.68f, 0.59f, -1.20f,
-             0.025f, 0.10f, 0.17f);
+    add_quad(-0.60f, 0.60f, 0.91f,
+              0.60f, 0.60f, 0.91f,
+              0.49f, 1.105f, 0.245f,
+             -0.49f, 1.105f, 0.245f,
+             0.12f, 0.24f, 0.34f);
+    add_quad(-0.49f, 1.105f, -0.42f,
+              0.49f, 1.105f, -0.42f,
+              0.655f, 0.605f, -1.10f,
+             -0.655f, 0.605f, -1.10f,
+             0.055f, 0.13f, 0.22f);
 
-    /* Side glazing and rear-quarter glass share the reflective glass pass. */
-    add_quad(-0.69f, 0.61f, 0.60f, -0.55f, 1.08f, 0.10f,
-             -0.55f, 1.12f, -0.50f, -0.72f, 0.64f, -0.64f,
-             0.16f, 0.31f, 0.44f);
-    add_quad(0.69f, 0.61f, 0.60f, 0.72f, 0.64f, -0.64f,
-              0.55f, 1.12f, -0.50f, 0.55f, 1.08f, 0.10f,
-             0.025f, 0.12f, 0.19f);
-    add_quad(-0.72f, 0.64f, -0.64f, -0.55f, 1.12f, -0.50f,
-             -0.64f, 0.84f, -1.06f, -0.82f, 0.61f, -1.06f,
-             0.13f, 0.27f, 0.39f);
-    add_quad(0.72f, 0.64f, -0.64f, 0.82f, 0.61f, -1.06f,
-              0.64f, 0.84f, -1.06f, 0.55f, 1.12f, -0.50f,
-             0.018f, 0.085f, 0.14f);
+    add_quad(-0.625f, 0.615f, 0.86f,
+             -0.515f, 1.095f, 0.27f,
+             -0.515f, 1.095f, -0.37f,
+             -0.665f, 0.625f, -0.73f,
+             0.12f, 0.23f, 0.34f);
+    add_quad(0.625f, 0.615f, 0.86f,
+             0.665f, 0.625f, -0.73f,
+             0.515f, 1.095f, -0.37f,
+             0.515f, 1.095f, 0.27f,
+             0.12f, 0.23f, 0.34f);
+
+    /* Rear quarter glass narrows into the rear buttresses. */
+    add_quad(-0.665f, 0.625f, -0.73f,
+             -0.515f, 1.095f, -0.37f,
+             -0.49f, 1.105f, -0.42f,
+             -0.655f, 0.605f, -1.10f,
+             0.08f, 0.17f, 0.26f);
+    add_quad(0.665f, 0.625f, -0.73f,
+             0.655f, 0.605f, -1.10f,
+             0.49f, 1.105f, -0.42f,
+             0.515f, 1.095f, -0.37f,
+             0.08f, 0.17f, 0.26f);
     player_car_glass_vertex_count =
         scene_vertex_count - player_car_glass_vertex_start;
     use_matcap_uv = false;
-    /* Painted blue roof panel is intentionally outside the glass pass. */
-    add_quad(-0.545f, 1.105f, 0.075f, 0.545f, 1.105f, 0.075f,
-              0.545f, 1.165f, -0.57f, -0.545f, 1.165f, -0.57f,
-             0.018f, 0.13f, 0.55f);
 
-    /* Remaining body-colored structure and distinctive NSX side details. */
-    add_quad(-0.69f, 0.585f, 0.67f, -0.58f, 1.10f, 0.075f,
-             -0.545f, 1.165f, -0.57f, -0.69f, 0.60f, -0.63f,
-             0.018f, 0.14f, 0.53f);
-    add_quad(0.69f, 0.585f, 0.67f, 0.69f, 0.60f, -0.63f,
-              0.545f, 1.165f, -0.57f, 0.58f, 1.10f, 0.075f,
-             0.018f, 0.14f, 0.53f);
-    /* Distinctive side intake recesses behind the doors. */
-    add_quad(-0.908f, 0.31f, -0.48f, -0.908f, 0.54f, -0.48f,
-             -0.908f, 0.54f, -1.03f, -0.908f, 0.31f, -1.03f,
-             0.012f, 0.020f, 0.032f);
-    add_quad(0.908f, 0.31f, -1.03f, 0.908f, 0.54f, -1.03f,
-              0.908f, 0.54f, -0.48f, 0.908f, 0.31f, -0.48f,
-             0.012f, 0.020f, 0.032f);
-    add_quad(-0.915f, 0.35f, -0.53f, -0.915f, 0.38f, -0.53f,
-             -0.915f, 0.47f, -0.96f, -0.915f, 0.45f, -0.96f,
-             0.075f, 0.095f, 0.13f);
-    add_quad(0.915f, 0.35f, -0.53f, 0.915f, 0.45f, -0.96f,
-              0.915f, 0.47f, -0.96f, 0.915f, 0.38f, -0.53f,
-             0.075f, 0.095f, 0.13f);
+    /* Matte trim, fascias and period-correct details. */
+    /* Closed pop-up headlamp lids are flush with the sloping hood. */
+    add_quad(-0.70f, 0.455f, 1.56f, -0.34f, 0.485f, 1.58f,
+             -0.34f, 0.495f, 1.91f, -0.70f, 0.465f, 1.88f,
+             0.018f, 0.12f, 0.48f);
+    add_quad(0.34f, 0.485f, 1.58f, 0.70f, 0.455f, 1.56f,
+              0.70f, 0.465f, 1.88f, 0.34f, 0.495f, 1.91f,
+             0.018f, 0.12f, 0.48f);
+    add_quad(-0.73f, 0.425f, 1.91f, -0.33f, 0.455f, 1.93f,
+             -0.33f, 0.462f, 1.96f, -0.73f, 0.432f, 1.94f,
+             0.012f, 0.018f, 0.035f);
+    add_quad(0.33f, 0.455f, 1.93f, 0.73f, 0.425f, 1.91f,
+              0.73f, 0.432f, 1.94f, 0.33f, 0.462f, 1.96f,
+             0.012f, 0.018f, 0.035f);
 
-    /* Door seam and flush handles. */
-    add_quad(-0.907f, 0.29f, 0.25f, -0.907f, 0.51f, 0.25f,
-             -0.907f, 0.50f, -0.36f, -0.907f, 0.29f, -0.36f,
-             0.006f, 0.025f, 0.11f);
-    add_quad(0.907f, 0.29f, -0.36f, 0.907f, 0.50f, -0.36f,
-              0.907f, 0.51f, 0.25f, 0.907f, 0.29f, 0.25f,
-             0.006f, 0.025f, 0.11f);
-    add_quad(-0.914f, 0.53f, -0.12f, -0.914f, 0.56f, -0.12f,
-             -0.914f, 0.56f, -0.30f, -0.914f, 0.53f, -0.30f,
-             0.28f, 0.34f, 0.46f);
-    add_quad(0.914f, 0.53f, -0.30f, 0.914f, 0.56f, -0.30f,
-              0.914f, 0.56f, -0.12f, 0.914f, 0.53f, -0.12f,
-             0.28f, 0.34f, 0.46f);
-
-    /* Rear fascia: wide wraparound tail lamps, center plate, diffuser,
-       exhaust outlets and the characteristic shallow deck lip. */
-    add_quad(-0.65f, 0.36f, -2.195f, 0.65f, 0.36f, -2.195f,
-              0.65f, 0.50f, -2.195f, -0.65f, 0.50f, -2.195f,
-             0.035f, 0.018f, 0.026f);
-    add_quad(-0.64f, 0.38f, -2.207f, -0.27f, 0.38f, -2.207f,
-             -0.27f, 0.48f, -2.207f, -0.64f, 0.48f, -2.207f,
-             0.86f, 0.025f, 0.035f);
-    add_quad(0.27f, 0.38f, -2.207f, 0.64f, 0.38f, -2.207f,
-              0.64f, 0.48f, -2.207f, 0.27f, 0.48f, -2.207f,
-             0.86f, 0.025f, 0.035f);
-    add_quad(-0.13f, 0.23f, -2.205f, 0.13f, 0.23f, -2.205f,
-              0.13f, 0.32f, -2.205f, -0.13f, 0.32f, -2.205f,
-             0.72f, 0.78f, 0.72f);
-    add_quad(-0.72f, 0.16f, -2.12f, 0.72f, 0.16f, -2.12f,
-              0.72f, 0.28f, -2.16f, -0.72f, 0.28f, -2.16f,
+    /* Front bumper, central intake, brake ducts and corner markers. */
+    add_quad(-0.78f, 0.19f, 2.08f, 0.78f, 0.19f, 2.08f,
+              0.80f, 0.31f, 2.16f, -0.80f, 0.31f, 2.16f,
              0.025f, 0.030f, 0.040f);
-    add_quad(-0.57f, 0.12f, -2.18f, -0.42f, 0.12f, -2.18f,
-             -0.42f, 0.23f, -2.18f, -0.57f, 0.23f, -2.18f,
-             0.17f, 0.18f, 0.20f);
-    add_quad(0.42f, 0.12f, -2.18f, 0.57f, 0.12f, -2.18f,
-              0.57f, 0.23f, -2.18f, 0.42f, 0.23f, -2.18f,
-             0.17f, 0.18f, 0.20f);
+    add_quad(-0.47f, 0.295f, 2.165f, 0.47f, 0.295f, 2.165f,
+              0.39f, 0.405f, 2.165f, -0.39f, 0.405f, 2.165f,
+             0.006f, 0.014f, 0.022f);
+    add_quad(-0.80f, 0.37f, 2.13f, -0.73f, 0.37f, 2.13f,
+             -0.73f, 0.43f, 2.13f, -0.80f, 0.43f, 2.13f,
+             0.96f, 0.40f, 0.045f);
+    add_quad(0.73f, 0.37f, 2.13f, 0.80f, 0.37f, 2.13f,
+              0.80f, 0.43f, 2.13f, 0.73f, 0.43f, 2.13f,
+             0.96f, 0.40f, 0.045f);
 
-    /* Five-spoke forged alloy wheels use the factory staggered 15/16-inch
-       tire diameters and correct 2.530m axle spacing. */
+    /* Side intake recess behind each door, immediately ahead of the rear
+       wheel. This is a defining first-generation NSX feature. */
+    add_quad(-0.904f, 0.34f, -0.58f, -0.904f, 0.54f, -0.58f,
+             -0.904f, 0.54f, -1.02f, -0.904f, 0.34f, -1.02f,
+             0.008f, 0.014f, 0.026f);
+    add_quad(0.904f, 0.34f, -1.02f, 0.904f, 0.54f, -1.02f,
+              0.904f, 0.54f, -0.58f, 0.904f, 0.34f, -0.58f,
+             0.008f, 0.014f, 0.026f);
+    add_quad(-0.91f, 0.37f, -0.62f, -0.91f, 0.39f, -0.62f,
+             -0.91f, 0.49f, -0.96f, -0.91f, 0.47f, -0.96f,
+             0.10f, 0.12f, 0.17f);
+    add_quad(0.91f, 0.37f, -0.62f, 0.91f, 0.47f, -0.96f,
+              0.91f, 0.49f, -0.96f, 0.91f, 0.39f, -0.62f,
+             0.10f, 0.12f, 0.17f);
+
+    /* Door shut lines, handles and mirrors. */
+    add_quad(-0.906f, 0.29f, 0.24f, -0.906f, 0.49f, 0.24f,
+             -0.906f, 0.49f, -0.38f, -0.906f, 0.29f, -0.38f,
+             0.006f, 0.025f, 0.12f);
+    add_quad(0.906f, 0.29f, -0.38f, 0.906f, 0.49f, -0.38f,
+              0.906f, 0.49f, 0.24f, 0.906f, 0.29f, 0.24f,
+             0.006f, 0.025f, 0.12f);
+    add_quad(-0.914f, 0.51f, -0.13f, -0.914f, 0.54f, -0.13f,
+             -0.914f, 0.54f, -0.29f, -0.914f, 0.51f, -0.29f,
+             0.32f, 0.38f, 0.52f);
+    add_quad(0.914f, 0.51f, -0.29f, 0.914f, 0.54f, -0.29f,
+              0.914f, 0.54f, -0.13f, 0.914f, 0.51f, -0.13f,
+             0.32f, 0.38f, 0.52f);
+
+    /* Compact side mirrors mounted at the front corners of the windows. */
+    add_quad(-0.69f, 0.70f, 0.63f, -0.82f, 0.72f, 0.59f,
+             -0.80f, 0.78f, 0.50f, -0.65f, 0.76f, 0.55f,
+             0.018f, 0.025f, 0.040f);
+    add_quad(0.69f, 0.70f, 0.63f, 0.65f, 0.76f, 0.55f,
+              0.80f, 0.78f, 0.50f, 0.82f, 0.72f, 0.59f,
+             0.018f, 0.025f, 0.040f);
+
+    /* Rear deck cooling vents, wide tail lamps and integrated rear valance. */
+    for (unsigned vent = 0; vent < 7; vent++)
+    {
+        const float x = -0.42f + (float)vent * 0.14f;
+        add_quad(x, 0.555f, -1.56f,
+                 x + 0.055f, 0.555f, -1.56f,
+                 x + 0.055f, 0.555f, -1.83f,
+                 x, 0.555f, -1.83f,
+                 0.035f, 0.045f, 0.060f);
+    }
+    add_quad(-0.69f, 0.365f, -2.195f, 0.69f, 0.365f, -2.195f,
+              0.69f, 0.505f, -2.195f, -0.69f, 0.505f, -2.195f,
+             0.025f, 0.016f, 0.026f);
+    add_quad(-0.67f, 0.39f, -2.208f, -0.28f, 0.39f, -2.208f,
+             -0.28f, 0.49f, -2.208f, -0.67f, 0.49f, -2.208f,
+             0.90f, 0.025f, 0.040f);
+    add_quad(0.28f, 0.39f, -2.208f, 0.67f, 0.39f, -2.208f,
+              0.67f, 0.49f, -2.208f, 0.28f, 0.49f, -2.208f,
+             0.90f, 0.025f, 0.040f);
+    add_quad(-0.15f, 0.235f, -2.21f, 0.15f, 0.235f, -2.21f,
+              0.15f, 0.325f, -2.21f, -0.15f, 0.325f, -2.21f,
+             0.74f, 0.78f, 0.72f);
+    add_quad(-0.73f, 0.15f, -2.12f, 0.73f, 0.15f, -2.12f,
+              0.73f, 0.27f, -2.17f, -0.73f, 0.27f, -2.17f,
+             0.018f, 0.024f, 0.034f);
+
+    /* Five-spoke alloys, factory staggered tires and true exposed wheel
+       openings. Front: 205/50ZR15; rear: 225/50ZR16. */
     add_wheel(-0.755f, 1.265f, 0.294f, 0.294f, 0.205f);
     add_wheel( 0.755f, 1.265f, 0.294f, 0.294f, 0.205f);
     add_wheel(-0.765f, -1.265f, 0.317f, 0.317f, 0.225f);
@@ -505,7 +630,6 @@ static void build_player_car(void)
 
     player_car_vertex_count = scene_vertex_count - player_car_vertex_start;
 }
-
 static void build_scene(void)
 {
     scene_vertex_count = 0;
