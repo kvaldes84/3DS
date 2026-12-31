@@ -433,47 +433,46 @@ static void build_player_car(void)
         }
     }
 
-    /* The NSX greenhouse is set forward on the long-tail body. The roof is
-       a narrow crowned panel; the windshield and rear hatch are separate
-       reflective glass surfaces rather than a box-shaped cabin. */
-    add_quad(-0.635f, 0.565f, 0.94f,
-              0.635f, 0.565f, 0.94f,
-              0.515f, 1.105f, 0.22f,
-             -0.515f, 1.105f, 0.22f,
+    /* The greenhouse is deliberately forward-set, following the original
+       long-tail/cabin-forward NSX design. The roof remains narrow and low. */
+    add_quad(-0.635f, 0.565f, 1.12f,
+              0.635f, 0.565f, 1.12f,
+              0.515f, 1.105f, 0.45f,
+             -0.515f, 1.105f, 0.45f,
              0.018f, 0.16f, 0.68f);
 
     /* Roof crown and subtle curvature, split along the centre ridge. */
-    add_quad(-0.515f, 1.105f, 0.22f,
-              0.0f, 1.165f, 0.22f,
-              0.0f, 1.165f, -0.42f,
-             -0.515f, 1.105f, -0.42f,
+    add_quad(-0.515f, 1.105f, 0.45f,
+              0.0f, 1.165f, 0.45f,
+              0.0f, 1.165f, -0.18f,
+             -0.515f, 1.105f, -0.18f,
              0.022f, 0.18f, 0.72f);
-    add_quad(0.0f, 1.165f, 0.22f,
-              0.515f, 1.105f, 0.22f,
-              0.515f, 1.105f, -0.42f,
-              0.0f, 1.165f, -0.42f,
+    add_quad(0.0f, 1.165f, 0.45f,
+              0.515f, 1.105f, 0.45f,
+              0.515f, 1.105f, -0.18f,
+              0.0f, 1.165f, -0.18f,
              0.022f, 0.18f, 0.72f);
 
     /* Painted A-pillars and rear buttresses frame the glasshouse. */
-    add_quad(-0.635f, 0.565f, 0.94f,
-             -0.515f, 1.105f, 0.22f,
-             -0.475f, 1.095f, 0.22f,
-             -0.565f, 0.585f, 0.91f,
+    add_quad(-0.635f, 0.565f, 1.12f,
+             -0.515f, 1.105f, 0.45f,
+             -0.475f, 1.095f, 0.45f,
+             -0.565f, 0.585f, 1.08f,
              0.018f, 0.15f, 0.62f);
-    add_quad(0.635f, 0.565f, 0.94f,
-             0.565f, 0.585f, 0.91f,
-             0.475f, 1.095f, 0.22f,
-             0.515f, 1.105f, 0.22f,
+    add_quad(0.635f, 0.565f, 1.12f,
+             0.565f, 0.585f, 1.08f,
+             0.475f, 1.095f, 0.45f,
+             0.515f, 1.105f, 0.45f,
              0.018f, 0.15f, 0.62f);
-    add_quad(-0.515f, 1.105f, -0.42f,
-             -0.475f, 1.095f, -0.42f,
-             -0.655f, 0.60f, -1.08f,
-             -0.70f, 0.575f, -1.12f,
+    add_quad(-0.515f, 1.105f, -0.18f,
+             -0.475f, 1.095f, -0.18f,
+             -0.655f, 0.60f, -0.91f,
+             -0.70f, 0.575f, -0.95f,
              0.018f, 0.15f, 0.62f);
-    add_quad(0.515f, 1.105f, -0.42f,
-             0.70f, 0.575f, -1.12f,
-             0.655f, 0.60f, -1.08f,
-             0.475f, 1.095f, -0.42f,
+    add_quad(0.515f, 1.105f, -0.18f,
+             0.70f, 0.575f, -0.95f,
+             0.655f, 0.60f, -0.91f,
+             0.475f, 1.095f, -0.18f,
              0.018f, 0.15f, 0.62f);
 
     player_car_paint_vertex_count =
@@ -483,38 +482,38 @@ static void build_player_car(void)
        distinctive forward-cabin side windows. */
     player_car_glass_vertex_start = scene_vertex_count;
     use_matcap_uv = true;
-    add_quad(-0.60f, 0.60f, 0.91f,
-              0.60f, 0.60f, 0.91f,
-              0.49f, 1.105f, 0.245f,
-             -0.49f, 1.105f, 0.245f,
+    add_quad(-0.60f, 0.60f, 1.09f,
+              0.60f, 0.60f, 1.09f,
+              0.49f, 1.105f, 0.475f,
+             -0.49f, 1.105f, 0.475f,
              0.12f, 0.24f, 0.34f);
-    add_quad(-0.49f, 1.105f, -0.42f,
-              0.49f, 1.105f, -0.42f,
-              0.655f, 0.605f, -1.10f,
-             -0.655f, 0.605f, -1.10f,
+    add_quad(-0.49f, 1.105f, -0.18f,
+              0.49f, 1.105f, -0.18f,
+              0.655f, 0.605f, -0.93f,
+             -0.655f, 0.605f, -0.93f,
              0.055f, 0.13f, 0.22f);
 
-    add_quad(-0.625f, 0.615f, 0.86f,
-             -0.515f, 1.095f, 0.27f,
-             -0.515f, 1.095f, -0.37f,
-             -0.665f, 0.625f, -0.73f,
+    add_quad(-0.625f, 0.615f, 1.04f,
+             -0.515f, 1.095f, 0.49f,
+             -0.515f, 1.095f, -0.13f,
+             -0.665f, 0.625f, -0.52f,
              0.12f, 0.23f, 0.34f);
-    add_quad(0.625f, 0.615f, 0.86f,
-             0.665f, 0.625f, -0.73f,
-             0.515f, 1.095f, -0.37f,
-             0.515f, 1.095f, 0.27f,
+    add_quad(0.625f, 0.615f, 1.04f,
+             0.665f, 0.625f, -0.52f,
+             0.515f, 1.095f, -0.13f,
+             0.515f, 1.095f, 0.49f,
              0.12f, 0.23f, 0.34f);
 
     /* Rear quarter glass narrows into the rear buttresses. */
-    add_quad(-0.665f, 0.625f, -0.73f,
-             -0.515f, 1.095f, -0.37f,
-             -0.49f, 1.105f, -0.42f,
-             -0.655f, 0.605f, -1.10f,
+    add_quad(-0.665f, 0.625f, -0.52f,
+             -0.515f, 1.095f, -0.13f,
+             -0.49f, 1.105f, -0.18f,
+             -0.655f, 0.605f, -0.93f,
              0.08f, 0.17f, 0.26f);
-    add_quad(0.665f, 0.625f, -0.73f,
-             0.655f, 0.605f, -1.10f,
-             0.49f, 1.105f, -0.42f,
-             0.515f, 1.095f, -0.37f,
+    add_quad(0.665f, 0.625f, -0.52f,
+             0.655f, 0.605f, -0.93f,
+             0.49f, 1.105f, -0.18f,
+             0.515f, 1.095f, -0.13f,
              0.08f, 0.17f, 0.26f);
     player_car_glass_vertex_count =
         scene_vertex_count - player_car_glass_vertex_start;
