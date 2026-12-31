@@ -100,7 +100,7 @@ static void build_ocean(void)
     const float road_half = track_get_road_width() * 0.5f;
     const unsigned segments = 112;
     const float inner_offset = road_half + 7.75f;
-    const float outer_offset = 112.0f;
+    const float outer_offset = 74.0f;
 
     for (unsigned i = 0; i < segments; i++)
     {
@@ -158,7 +158,7 @@ static void build_distant_mountains(void)
        it physically anchors the mountain range instead of placing peaks on
        an ocean plane. The range sits beyond the 112-unit water horizon. */
     const unsigned segments = 64;
-    const float coast_radius = 111.0f;
+    const float coast_radius = 103.0f;
     const float land_radius = 154.0f;
     for (unsigned i = 0; i < segments; i++)
     {
