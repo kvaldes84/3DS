@@ -5,6 +5,7 @@
 #include "render.h"
 #include "camera.h"
 #include "track.h"
+#include "vehicle.h"
 #include "vshader_shbin.h"
 
 #define CLEAR_COLOR 0x68B0D8FF
@@ -23,6 +24,8 @@ typedef struct
 
 static RenderVertex scene_vertices[MAX_SCENE_VERTICES];
 static size_t scene_vertex_count = 0;
+static size_t player_car_vertex_start = 0;
+static size_t player_car_vertex_count = 0;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
@@ -154,7 +157,8 @@ static void build_scene(void)
     add_tree(-9.10f, -27.0f, 2.50f, 0.82f);
     add_tree( 9.45f, -29.0f, 2.70f, 0.85f);
 
-    /* Player car silhouette at the track start, viewed from behind. */
+    /* Player car silhouette is stored in track-local coordinates. */
+    player_car_vertex_start = scene_vertex_count;
     add_quad(-0.70f, -0.96f, -3.70f,
              -0.52f, -0.96f, -3.70f,
              -0.52f, -0.56f, -3.70f,
@@ -209,6 +213,55 @@ static void build_scene(void)
               0.50f, -0.43f, -4.10f,
              -0.50f, -0.43f, -4.10f,
              0.55f, 0.055f, 0.045f);
+
+    player_car_vertex_count = scene_vertex_count - player_car_vertex_start;
+
+    TrackPose start_pose;
+    if (track_sample(0.0f, 0.0f, &start_pose))
+    {
+        for (size_t i = 0; i < player_car_vertex_count; i++)
+        {
+            RenderVertex* vertex =
+                &scene_vertices[player_car_vertex_start + i];
+            const float dx = vertex->position[0] - start_pose.position[0];
+            const float dy = vertex->position[1] - start_pose.position[1];
+            const float dz = vertex->position[2] - start_pose.position[2];
+
+            const float local_right =
+                dx * start_pose.right[0] + dz * start_pose.right[2];
+            const float local_forward =
+                dx * start_pose.forward[0] + dz * start_pose.forward[2];
+
+            vertex->position[0] = local_right;
+            vertex->position[1] = dy;
+            vertex->position[2] = local_forward;
+        }
+    }
+}
+
+static void update_player_car_transform(void)
+{
+    if (vertex_buffer == NULL || player_car_vertex_count == 0)
+        return;
+
+    TrackPose pose;
+    if (!vehicle_get_track_pose(&pose))
+        return;
+
+    for (size_t i = 0; i < player_car_vertex_count; i++)
+    {
+        const size_t index = player_car_vertex_start + i;
+        const RenderVertex* local = &scene_vertices[index];
+        RenderVertex* world = &vertex_buffer[index];
+
+        world->position[0] = pose.position[0] +
+            pose.right[0] * local->position[0] +
+            pose.forward[0] * local->position[2];
+        world->position[1] = pose.position[1] + local->position[1];
+        world->position[2] = pose.position[2] +
+            pose.right[2] * local->position[0] +
+            pose.forward[2] * local->position[2];
+    }
 }
 
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
@@ -223,7 +276,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
     TrackPose player_pose;
-    if (!track_sample(0.0f, 0.0f, &player_pose))
+    if (!vehicle_get_track_pose(&player_pose))
         return;
 
     camera_build_follow_view_projection(
@@ -309,6 +362,7 @@ bool render_init(void)
 void render_draw(float slider)
 {
     const float iod = slider / 3.0f;
+    update_player_car_transform();
 
     render_draw_eye(target_left, -iod);
 
