@@ -333,7 +333,7 @@ def build_scene():
 
     # Set the vehicle's origin at its ground-plane center and leave wheel objects separate.
     bpy.context.scene.unit_settings.system = "METRIC"
-    bpy.context.scene.render.engine = "BLENDER_EEVEE_NEXT"
+    bpy.context.scene.render.engine = "BLENDER_EEVEE"
     bpy.context.scene.world.color = (.055,.055,.055)
     bpy.ops.object.select_all(action="DESELECT")
 
