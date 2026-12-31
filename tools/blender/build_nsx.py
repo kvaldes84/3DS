@@ -190,7 +190,7 @@ def add_box(name, location, dimensions, mat, bevel=.015):
 def add_wheel(label, x, zlong, radius, tire_width, center_height, tire, alloy, dark):
     # Separate wheel objects and origins are preserved in the .blend for later rotation.
     center = (x, zlong, center_height)
-    bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=6,
+    bpy.ops.mesh.primitive_torus_add(major_segments=18, minor_segments=6,
         location=center, major_radius=radius-tire_width*.5, minor_radius=tire_width*.5,
         rotation=(0, math.pi/2, 0))
     tyre = bpy.context.object
@@ -198,7 +198,7 @@ def add_wheel(label, x, zlong, radius, tire_width, center_height, tire, alloy, d
     tyre.data.materials.append(tire)
     for p in tyre.data.polygons: p.use_smooth = True
 
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=radius*.68,
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=radius*.68,
         depth=.065, location=center, rotation=(0, math.pi/2, 0))
     rim = bpy.context.object
     rim.name = "WHEEL_" + label + "_RIM"
