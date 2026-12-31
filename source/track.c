@@ -89,9 +89,11 @@ static void add_vertex(float x, float y, float z,
     vertex->position[0] = x;
     vertex->position[1] = y;
     vertex->position[2] = z;
-    vertex->color[0] = red;
-    vertex->color[1] = green;
-    vertex->color[2] = blue;
+    /* Bake subtle contact shading into the road/shoulder vertex colors. */
+    const float ground_ao = 0.94f;
+    vertex->color[0] = red * ground_ao;
+    vertex->color[1] = green * ground_ao;
+    vertex->color[2] = blue * ground_ao;
     vertex->color[3] = 1.0f;
     vertex->texcoord[0] = x * 0.25f;
     vertex->texcoord[1] = z * 0.25f;
