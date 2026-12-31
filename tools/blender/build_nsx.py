@@ -156,9 +156,11 @@ def add_curve_mesh(name, points, mat, bevel, cyclic=False):
     obj = bpy.data.objects.new(name, curve)
     bpy.context.collection.objects.link(obj)
     obj.data.materials.append(mat)
-    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
     bpy.ops.object.convert(target="MESH")
+    obj = bpy.context.object
     obj.select_set(False)
     for p in obj.data.polygons:
         p.use_smooth = True
