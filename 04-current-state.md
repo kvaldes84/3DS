@@ -6,7 +6,7 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: `main`
-- Current visual benchmark branch: `visual/coastal-benchmark`; includes the asymmetric coastal circuit, clean-sheet blue 1991 NSX model, reflective paint/glass matcap, procedural asphalt, warm/cool baked lighting, world-space speed effects, visible ocean and mainland-backed mountains, rounded 3D vegetation, distant tree billboards and spectator silhouettes
+- Current visual benchmark branch: `visual/coastal-benchmark`; includes the asymmetric coastal circuit, rebuilt blue 1991 NSX with a curved body loft and actual wheel-arch openings, reflective paint/glass matcap, procedural asphalt, warm/cool baked lighting, world-space speed effects, visible ocean and mainland-backed mountains, rounded 3D vegetation, distant tree billboards and spectator silhouettes
 - Current stage: Stage 4 — retro 3D visual production pipeline
 - Build output scope: `.3dsx`, matching `.smdh`, and debug `.elf`. CIA conversion and packaging are not part of this repository workflow.
 
@@ -55,14 +55,15 @@ The owner tested the Stage 3 driving milestone in Azahar and confirmed that acce
 
 Earlier graphics testing also confirmed that the top-screen 3D scene and bottom-screen Citro2D HUD render together. The emulator test did not provide a physical 3D slider or controller.
 
-The owner tested the earlier coastal benchmark in Azahar and confirmed that the road, coastal environment, HUD and driving worked. The owner rejected the NSX model as visually incorrect. A second clean-sheet revision has now replaced its solid side shell with a curved loft and actual wheel-arch openings. Build #121 passed CI; this new model revision has not yet been tested in Azahar.
+The owner tested the earlier coastal benchmark in Azahar and confirmed that the road, coastal environment, HUD and driving worked. The owner rejected the previous NSX model as visually incorrect. The replacement now uses a curved longitudinal loft, real wheel-arch openings, a forward-set cockpit and a broad wedge nose. Build #126 passed CI; this model revision has not yet been tested in Azahar.
 
-The visual direction is **retro-styled 3D, not low-poly as a hard constraint**. The previous NSX mesh was rejected and its body geometry has been replaced again. The current original model uses a Catmull-Rom longitudinal body loft, a forward-set greenhouse, separate reflective glass surfaces, a crowned roof, side intake recesses and actual wheel-arch openings formed by raising the lower side-panel boundary around each tire. This avoids the prior solid side slab that obscured the wheels. It uses factory dimensions from Acura's 1991 press kit: 4,405 mm length, 1,810 mm width, 1,170 mm height, 2,530 mm wheelbase; front tire 205/50ZR15 and rear tire 225/50ZR16. Source: [Acura 1991 NSX official press kit](https://acuranews.com/en-US/releases/release-4edb8848ab8a9f2f9a24ee004c34ca7a-1991-acura-nsx-introduction).
+The visual direction is **retro-styled 3D, not low-poly as a hard constraint**. The previous NSX mesh was rejected and its body geometry has been replaced again. The current original model uses a Catmull-Rom longitudinal body loft, a broad blunt wedge nose, forward-set greenhouse, separate reflective glass surfaces, crowned roof, sculpted front/rear fender shoulders, side intake recesses and actual wheel-arch openings formed by raising the lower side-panel boundary around each tire. The old continuous side slab that obscured the wheels is gone. It uses factory dimensions from Acura's 1991 press kit: 4,405 mm length, 1,810 mm width, 1,170 mm height, 2,530 mm wheelbase; front tire 205/50ZR15 and rear tire 225/50ZR16. Source: [Acura 1991 NSX official press kit](https://acuranews.com/en-US/releases/release-4edb8848ab8a9f2f9a24ee004c34ca7a-1991-acura-nsx-introduction).
 
 Current graphics implementation on `visual/coastal-benchmark`:
 - Curved 13-station body profile sampled with Catmull-Rom interpolation and eight subdivisions per station span.
+- Broad, blunt wedge nose and fascia; the nose width now transitions into the front fenders instead of tapering to a narrow point.
 - Open-bottom body shell with real front/rear wheel openings; fender lower edges follow the tire radii, so the wheels are no longer hidden behind a continuous side panel.
-- Tapered nose, low hood, broad rear fenders, forward greenhouse, crowned roof, separate glass, side intake recesses, closed pop-up headlamp covers, rear deck vents and wraparound tail lamps.
+- Low hood, broad front/rear fenders, forward-set greenhouse, crowned roof, separate glass, side intake recesses, closed pop-up headlamp covers, rear deck vents and wraparound tail lamps.
 - Correct 2,530 mm wheelbase, 1,510/1,530 mm track widths, and staggered front/rear tire diameters and widths.
 - Higher-contrast 64×64 sphere-map texture; the full body shell, windshield, rear glass and side glazing are assigned to the reflective pass. The roof is deliberately painted bodywork. Tires and trim remain matte.
 - Procedural asphalt, worn edge markings and paired rubber skid marks.
@@ -78,9 +79,9 @@ Still outstanding:
 - Separate texture lightmaps. Current lighting and contact AO are baked into vertex colors.
 - Distant car LOD selection. The project does not yet render opponent/traffic cars, so LOD selection will be added with that system.
 
-The owner tested the prior clean-sheet NSX attempt and still found the car model incorrect. The latest rebuild addresses a concrete structural defect: the former solid shell covered the tire sidewalls and the wheel arches were only decorative overlays. The new model has genuine openings and a smoothed body loft. **Build #121 passes CI; runtime appearance is still unverified.**
+The owner tested the prior clean-sheet NSX attempt and still found the car model incorrect. The latest rebuild addresses the structural defects found in source review: the former solid shell covered the tire sidewalls, the arches were decorative overlays, the nose was too pointed, and the greenhouse sat too far back. The new model has genuine openings, a broad nose and forward-set cockpit. **Build #126 passes CI; runtime appearance is still unverified.**
 
-CI validates compilation, shader assembly, linking, output validation and package creation. It does not establish visual correctness, frame rate or stereo behavior. Physical New Nintendo 3DS XL performance and stereoscopic depth remain unverified. Latest code commit: `43e2d17cb53a68013cb88e2309c83b8e7f7911cf`; build #121: https://github.com/kvaldes84/3DS/actions/runs/53028981813 — successful.
+CI validates compilation, shader assembly, linking, output validation and package creation. It does not establish visual correctness, frame rate or stereo behavior. Physical New Nintendo 3DS XL performance and stereoscopic depth remain unverified. Latest code commit: `bac445d1ed20a43d01753efdf982f7573c30be25`; build #126: https://github.com/kvaldes84/3DS/actions/runs/53029319526 — successful.
 
 ## Build history
 
@@ -93,7 +94,7 @@ Artifacts are uploaded as `ArcadeRacer-build` and `ArcadeRacer-SD-Package`.
 
 ## Next steps
 
-1. Validate the rebuilt NSX in Azahar: visible wheels and arch openings, body proportions, forward cockpit, front/rear silhouette, and no driving regression.
+1. Validate the rebuilt NSX in Azahar: visible wheels and arch openings, broad front and rear proportions, forward cockpit, front/rear silhouette, and no driving regression.
 2. Implement true PICA200 asphalt bump mapping using the verified normal-quaternion shader and light-environment pipeline.
 3. Add a compact texture-lightmap path where vertex-baked lighting is not sufficiently detailed; retain vertex AO for distant scenery.
 4. Add low-poly car LODs when opponent/traffic car rendering is introduced.
