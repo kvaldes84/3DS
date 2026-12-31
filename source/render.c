@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "render.h"
+#include "camera.h"
 #include "vshader_shbin.h"
 
 #define CLEAR_COLOR 0x68B0D8FF
@@ -29,7 +30,7 @@ static C3D_RenderTarget* target_right = NULL;
 static RenderVertex* vertex_buffer = NULL;
 static C3D_AttrInfo render_attributes;
 static C3D_BufInfo render_buffers;
-static int projection_location = -1;
+static int view_projection_location = -1;
 static bool citro3d_ready = false;
 static bool shader_ready = false;
 
@@ -232,7 +233,7 @@ static void build_scene(void)
 
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
 {
-    C3D_Mtx projection;
+    C3D_Mtx view_projection;
 
     /* Citro2D changes active GPU state. Restore the 3D pipeline for each eye. */
     C3D_BindProgram(&shader_program);
@@ -241,130 +242,4 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
-    Mtx_PerspStereoTilt(
-        &projection,
-        C3D_AngleFromDegrees(55.0f),
-        C3D_AspectRatioTop,
-        0.1f,
-        100.0f,
-        eye_offset,
-        3.0f,
-        false
-    );
-
-    C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
-    C3D_FrameDrawOn(target);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, projection_location, &projection);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)scene_vertex_count);
-}
-
-bool render_init(void)
-{
-    if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE))
-        return false;
-
-    citro3d_ready = true;
-    C3D_DepthMap(true, -1.0f, 0.0f);
-    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
-
-    target_left = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
-    target_right = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
-    if (target_left == NULL || target_right == NULL)
-        return false;
-
-    C3D_RenderTargetSetOutput(target_left, GFX_TOP, GFX_LEFT, DISPLAY_TRANSFER_FLAGS);
-    C3D_RenderTargetSetOutput(target_right, GFX_TOP, GFX_RIGHT, DISPLAY_TRANSFER_FLAGS);
-
-    vertex_shader = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
-    if (vertex_shader == NULL)
-        return false;
-
-    shaderProgramInit(&shader_program);
-    shader_ready = true;
-    shaderProgramSetVsh(&shader_program, &vertex_shader->DVLE[0]);
-    C3D_BindProgram(&shader_program);
-
-    projection_location = shaderInstanceGetUniformLocation(
-        shader_program.vertexShader,
-        "projection"
-    );
-    if (projection_location < 0)
-        return false;
-
-    AttrInfo_Init(&render_attributes);
-    AttrInfo_AddLoader(&render_attributes, 0, GPU_FLOAT, 3);
-    AttrInfo_AddLoader(&render_attributes, 1, GPU_FLOAT, 4);
-
-    build_scene();
-    if (scene_vertex_count == 0)
-        return false;
-
-    vertex_buffer = (RenderVertex*)linearAlloc(scene_vertex_count * sizeof(RenderVertex));
-    if (vertex_buffer == NULL)
-        return false;
-
-    memcpy(vertex_buffer, scene_vertices, scene_vertex_count * sizeof(RenderVertex));
-
-    BufInfo_Init(&render_buffers);
-    BufInfo_Add(&render_buffers, vertex_buffer, sizeof(RenderVertex), 2, 0x10);
-
-    C3D_SetAttrInfo(&render_attributes);
-    C3D_SetBufInfo(&render_buffers);
-
-    C3D_TexEnv* environment = C3D_GetTexEnv(0);
-    C3D_TexEnvInit(environment);
-    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
-    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
-
-    return true;
-}
-
-void render_draw(float slider)
-{
-    const float iod = slider / 3.0f;
-
-    render_draw_eye(target_left, -iod);
-
-    /* At zero slider, the left-eye image is also the correct 2D image. */
-    if (iod > 0.0f)
-        render_draw_eye(target_right, iod);
-}
-
-void render_exit(void)
-{
-    if (vertex_buffer != NULL)
-    {
-        linearFree(vertex_buffer);
-        vertex_buffer = NULL;
-    }
-
-    if (shader_ready)
-    {
-        shaderProgramFree(&shader_program);
-        shader_ready = false;
-    }
-
-    if (vertex_shader != NULL)
-    {
-        DVLB_Free(vertex_shader);
-        vertex_shader = NULL;
-    }
-
-    if (target_left != NULL)
-    {
-        C3D_RenderTargetDelete(target_left);
-        target_left = NULL;
-    }
-
-    if (target_right != NULL)
-    {
-        C3D_RenderTargetDelete(target_right);
-        target_right = NULL;
-    }
-
-    if (citro3d_ready)
-    {
-        C3D_Fini();
-        citro3d_ready = false;
-    }
-}
+    camera_build_view_projection(&view_projection, eye_offset, C3D_AspectRatioTop);
