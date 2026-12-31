@@ -95,6 +95,61 @@ static void build_ocean(void)
     }
 }
 
+static void build_distant_mountains(void)
+{
+    const unsigned segments = 28;
+    const float inner_radius = 43.0f;
+    const float outer_radius = 61.0f;
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float angle_a = (float)i * 6.28318530718f / (float)segments;
+        const float angle_b = (float)(i + 1u) * 6.28318530718f /
+                              (float)segments;
+        const float angle_mid = (angle_a + angle_b) * 0.5f;
+        const float peak_radius = 49.0f + (float)(i % 4u) * 2.1f;
+        const float peak_height = 3.4f + (float)((i * 7u) % 5u) * 0.82f;
+
+        const float inner_a[3] =
+        {
+            cosf(angle_a) * inner_radius, -1.30f,
+            sinf(angle_a) * inner_radius
+        };
+        const float inner_b[3] =
+        {
+            cosf(angle_b) * inner_radius, -1.30f,
+            sinf(angle_b) * inner_radius
+        };
+        const float outer_a[3] =
+        {
+            cosf(angle_a) * outer_radius, -1.36f,
+            sinf(angle_a) * outer_radius
+        };
+        const float outer_b[3] =
+        {
+            cosf(angle_b) * outer_radius, -1.36f,
+            sinf(angle_b) * outer_radius
+        };
+        const float peak[3] =
+        {
+            cosf(angle_mid) * peak_radius, peak_height,
+            sinf(angle_mid) * peak_radius
+        };
+
+        const bool sunlit = (i % 3u) == 0u;
+        add_triangle(inner_a, peak, inner_b,
+                     sunlit ? 0.32f : 0.24f,
+                     sunlit ? 0.43f : 0.34f,
+                     sunlit ? 0.48f : 0.40f);
+        add_triangle(inner_a, outer_a, peak,
+                     0.20f, 0.30f, 0.39f);
+        add_triangle(inner_b, peak, outer_b,
+                     0.37f, 0.45f, 0.51f);
+        add_triangle(outer_a, outer_b, peak,
+                     0.27f, 0.36f, 0.43f);
+    }
+}
+
 static void build_island_interior(void)
 {
     const float track_length = track_get_length();
@@ -410,6 +465,7 @@ bool environment_init(void)
         return false;
 
     build_ocean();
+    build_distant_mountains();
     build_island_interior();
     build_beaches();
     build_landmarks_and_vegetation();
