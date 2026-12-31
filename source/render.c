@@ -11,7 +11,7 @@
 #include "vshader_shbin.h"
 
 #define CLEAR_COLOR 0x68B0D8FF
-#define MAX_SCENE_VERTICES 16384
+#define MAX_SCENE_VERTICES 24576
 
 #define DISPLAY_TRANSFER_FLAGS \
     (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -382,13 +382,17 @@ static void update_player_car_transform(void)
         const RenderVertex* local = &scene_vertices[index];
         RenderVertex* world = &vertex_buffer[index];
 
+        /* The vehicle mesh is authored with a compact local Z range.
+           Stretch and recenter it longitudinally to give it believable
+           full-size GT proportions and keep it in front of the chase camera. */
+        const float body_longitudinal = local->position[2] * 1.80f + 6.20f;
         world->position[0] = pose.position[0] +
             pose.right[0] * local->position[0] +
-            pose.forward[0] * local->position[2];
+            pose.forward[0] * body_longitudinal;
         world->position[1] = pose.position[1] + local->position[1];
         world->position[2] = pose.position[2] +
             pose.right[2] * local->position[0] +
-            pose.forward[2] * local->position[2];
+            pose.forward[2] * body_longitudinal;
     }
 }
 
