@@ -6,10 +6,11 @@
 #include "camera.h"
 #include "track.h"
 #include "vehicle.h"
+#include "environment.h"
 #include "vshader_shbin.h"
 
 #define CLEAR_COLOR 0x68B0D8FF
-#define MAX_SCENE_VERTICES 4096
+#define MAX_SCENE_VERTICES 12288
 
 #define DISPLAY_TRANSFER_FLAGS \
     (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -110,26 +111,6 @@ static void build_scene(void)
 {
     scene_vertex_count = 0;
 
-    /* Background ground and distant hills. */
-    add_quad(-80.0f, -1.075f, -3.0f,
-              80.0f, -1.075f, -3.0f,
-              80.0f, -1.075f, -75.0f,
-             -80.0f, -1.075f, -75.0f,
-             0.19f, 0.43f, 0.24f);
-
-    add_triangle(-35.0f, -1.0f, -42.0f,
-                 -20.0f,  3.2f, -42.0f,
-                  -5.0f, -1.0f, -42.0f,
-                 0.30f, 0.48f, 0.43f);
-    add_triangle(-20.0f, -1.0f, -43.0f,
-                  -4.0f,  2.2f, -43.0f,
-                  12.0f, -1.0f, -43.0f,
-                 0.35f, 0.53f, 0.46f);
-    add_triangle(4.0f, -1.0f, -44.0f,
-                 21.0f, 3.6f, -44.0f,
-                 38.0f, -1.0f, -44.0f,
-                 0.28f, 0.45f, 0.40f);
-
     /* Append the data-driven closed-loop track mesh. */
     const TrackVertex* track_mesh = track_get_vertices();
     const size_t track_count = track_get_vertex_count();
@@ -149,13 +130,24 @@ static void build_scene(void)
         }
     }
 
-    /* Initial roadside props flank the start straight. */
-    add_tree(-4.15f, -8.0f, 2.55f, 1.0f);
-    add_tree( 4.35f, -8.8f, 2.75f, 1.05f);
-    add_tree(-6.20f, -15.0f, 2.75f, 0.95f);
-    add_tree( 6.50f, -16.5f, 2.55f, 0.90f);
-    add_tree(-9.10f, -27.0f, 2.50f, 0.82f);
-    add_tree( 9.45f, -29.0f, 2.70f, 0.85f);
+    /* Append the reusable coastal environment generated from track samples. */
+    const EnvironmentVertex* environment_mesh = environment_get_vertices();
+    const size_t environment_count = environment_get_vertex_count();
+    if (environment_mesh != NULL && environment_count <=
+        (MAX_SCENE_VERTICES - scene_vertex_count))
+    {
+        for (size_t i = 0; i < environment_count; i++)
+        {
+            add_vertex(
+                environment_mesh[i].position[0],
+                environment_mesh[i].position[1],
+                environment_mesh[i].position[2],
+                environment_mesh[i].color[0],
+                environment_mesh[i].color[1],
+                environment_mesh[i].color[2]
+            );
+        }
+    }
 
     /* Player car silhouette is stored in track-local coordinates. */
     player_car_vertex_start = scene_vertex_count;
@@ -333,6 +325,8 @@ bool render_init(void)
     camera_init();
     if (!track_init())
         return false;
+    if (!environment_init())
+        return false;
 
     build_scene();
     if (scene_vertex_count == 0)
@@ -373,6 +367,7 @@ void render_draw(float slider)
 
 void render_exit(void)
 {
+    environment_exit();
     track_exit();
 
     if (vertex_buffer != NULL)
