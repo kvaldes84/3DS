@@ -250,6 +250,69 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)scene_vertex_count);
 }
 
+bool render_init(void)
+{
+    if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE))
+        return false;
+
+    citro3d_ready = true;
+    C3D_DepthMap(true, -1.0f, 0.0f);
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+
+    target_left = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
+    target_right = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
+    if (target_left == NULL || target_right == NULL)
+        return false;
+
+    C3D_RenderTargetSetOutput(target_left, GFX_TOP, GFX_LEFT, DISPLAY_TRANSFER_FLAGS);
+    C3D_RenderTargetSetOutput(target_right, GFX_TOP, GFX_RIGHT, DISPLAY_TRANSFER_FLAGS);
+
+    vertex_shader = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
+    if (vertex_shader == NULL)
+        return false;
+
+    shaderProgramInit(&shader_program);
+    shader_ready = true;
+    shaderProgramSetVsh(&shader_program, &vertex_shader->DVLE[0]);
+    C3D_BindProgram(&shader_program);
+
+    view_projection_location = shaderInstanceGetUniformLocation(
+        shader_program.vertexShader,
+        "viewProjection"
+    );
+    if (projection_location < 0)
+        return false;
+
+    AttrInfo_Init(&render_attributes);
+    AttrInfo_AddLoader(&render_attributes, 0, GPU_FLOAT, 3);
+    AttrInfo_AddLoader(&render_attributes, 1, GPU_FLOAT, 4);
+
+    camera_init();
+    build_scene();
+    if (scene_vertex_count == 0)
+        return false;
+
+    vertex_buffer = (RenderVertex*)linearAlloc(scene_vertex_count * sizeof(RenderVertex));
+    if (vertex_buffer == NULL)
+        return false;
+
+    memcpy(vertex_buffer, scene_vertices, scene_vertex_count * sizeof(RenderVertex));
+
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers, vertex_buffer, sizeof(RenderVertex), 2, 0x10);
+
+    C3D_SetAttrInfo(&render_attributes);
+    C3D_SetBufInfo(&render_buffers);
+
+    C3D_TexEnv* environment = C3D_GetTexEnv(0);
+    C3D_TexEnvInit(environment);
+    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+
+    return true;
+}
+
+
 void render_draw(float slider)
 {
     const float iod = slider / 3.0f;
