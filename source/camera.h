@@ -14,6 +14,8 @@ typedef enum
 } CameraProfile;
 
 void camera_init(void);
+void camera_update(const float target_position[3],
+                   const float forward_direction[3], float delta_time);
 bool camera_set_profile(CameraProfile profile);
 CameraProfile camera_get_profile(void);
 void camera_build_follow_view_projection(C3D_Mtx* output, float eye_offset, float aspect_ratio,
