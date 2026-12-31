@@ -626,11 +626,11 @@ static void update_player_car_transform(void)
            units; no post-hoc stretch or camera-relative offset is required. */
         const float body_longitudinal = local->position[2];
         world->position[0] = pose.position[0] +
-            pose.right[0] * local->position[0] +
+            pose.right[0] * local->position[0] * 0.92f +
             pose.forward[0] * body_longitudinal;
         world->position[1] = pose.position[1] + local->position[1];
         world->position[2] = pose.position[2] +
-            pose.right[2] * local->position[0] +
+            pose.right[2] * local->position[0] * 0.92f +
             pose.forward[2] * body_longitudinal;
     }
 }
