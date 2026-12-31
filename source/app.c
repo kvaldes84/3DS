@@ -6,6 +6,8 @@
 #include "render.h"
 #include "hud.h"
 #include "vehicle.h"
+#include "camera.h"
+#include "track.h"
 
 #define VEHICLE_FIXED_STEP (1.0f / 60.0f)
 #define MAX_FRAME_DELTA 0.25f
@@ -59,6 +61,10 @@ void app_run(void)
             vehicle_update(input_get_state(), VEHICLE_FIXED_STEP);
             simulation_accumulator -= VEHICLE_FIXED_STEP;
         }
+
+        TrackPose camera_pose;
+        if (vehicle_get_track_pose(&camera_pose))
+            camera_update(camera_pose.position, camera_pose.forward, frame_delta);
 
         const float slider = osGet3DSliderState();
 
