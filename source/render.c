@@ -517,24 +517,27 @@ bool render_init(void)
         memcpy(&track_vertex_buffer[i], &track_mesh[i], sizeof(RenderVertex));
     }
 
-    if (!C3D_TexInit(&asphalt_texture, 64, 64, GPU_RGB565))
+    if (!C3D_TexInit(&asphalt_texture, 128, 128, GPU_RGB565))
         return false;
     asphalt_texture_ready = true;
 
     /* PICA200 stores texture texels in 8x8 Morton-ordered tiles. Generate
        a subtle, seamless asphalt grain directly in that hardware layout. */
     u16* texture_pixels = (u16*)asphalt_texture.data;
-    for (unsigned y = 0; y < 64; y++)
+    for (unsigned y = 0; y < 128; y++)
     {
-        for (unsigned x = 0; x < 64; x++)
+        for (unsigned x = 0; x < 128; x++)
         {
-            const float angle_x = (float)x * 0.09817477042f;
-            const float angle_y = (float)y * 0.09817477042f;
-            const float grain =
-                sinf(angle_x * 7.0f) * sinf(angle_y * 5.0f) +
-                0.35f * sinf(angle_x * 13.0f + angle_y * 11.0f) +
-                0.20f * sinf(angle_x * 3.0f - angle_y * 9.0f);
-            int gray = 232 + (int)(grain * 6.0f);
+            const float angle_x = (float)x * 0.04908738521f;
+            const float angle_y = (float)y * 0.04908738521f;
+            const float broad =
+                sinf(angle_x * 3.0f + sinf(angle_y * 2.0f)) *
+                cosf(angle_y * 4.0f - angle_x * 1.5f);
+            const float aggregate =
+                0.52f * sinf(angle_x * 17.0f) * sinf(angle_y * 19.0f) +
+                0.31f * sinf(angle_x * 29.0f + angle_y * 23.0f) +
+                0.17f * cosf(angle_x * 37.0f - angle_y * 31.0f);
+            int gray = 202 + (int)(broad * 10.0f + aggregate * 17.0f);
             if (gray < 0)
                 gray = 0;
             if (gray > 255)
@@ -546,7 +549,7 @@ bool render_init(void)
                 (x & 1u) | ((y & 1u) << 1) |
                 ((x & 2u) << 1) | ((y & 2u) << 2) |
                 ((x & 4u) << 2) | ((y & 4u) << 3);
-            const unsigned block = (y >> 3) * 8u + (x >> 3);
+            const unsigned block = (y >> 3) * 16u + (x >> 3);
             texture_pixels[block * 64u + morton] = rgb565;
         }
     }
