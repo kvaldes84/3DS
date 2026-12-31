@@ -296,13 +296,11 @@ def build_scene():
             (basew*.98, zlong, roofz*.88), (basew, zlong, .57)
         ])
     faces=[]
+    # Keep the roof and lower side rails; leave actual openings for windshield,
+    # rear hatch and side glass instead of filling the greenhouse with black panels.
     for s in range(len(cabin_stations)-1):
-        for j in range(5):
+        for j in (0, 2, 4):
             faces.append((s*6+j,s*6+j+1,(s+1)*6+j+1,(s+1)*6+j))
-    faces.extend([
-        tuple(range(5,-1,-1)),
-        tuple(range((len(cabin_stations)-1)*6, len(cabin_stations)*6))
-    ])
     cabin=make_mesh("NSX_GREENHOUSE_BLACK",cabin_verts,faces,greenhouse)
     smooth_cabin = cabin.modifiers.new("Canopy surface smoothing", "SUBSURF")
     smooth_cabin.levels = 1
@@ -321,11 +319,11 @@ def build_scene():
             (side*.57,1.035,-.34),(side*.625,.68,-.77)],glass)
         # A/B/C pillars and side-window frames.
         add_curve_mesh("NSX_A_PILLAR",[
-            (side*.65,.94,.58),(side*.58,.59,1.10)],greenhouse,.035)
+            (side*.65,.94,.58),(side*.58,.59,1.10)],greenhouse,.018)
         add_curve_mesh("NSX_B_PILLAR",[
-            (side*.61,.15,.68),(side*.58,.10,1.12)],greenhouse,.026)
+            (side*.61,.15,.68),(side*.58,.10,1.12)],greenhouse,.018)
         add_curve_mesh("NSX_C_PILLAR",[
-            (side*.63,-.78,.61),(side*.57,-.43,1.10)],greenhouse,.038)
+            (side*.63,-.78,.61),(side*.57,-.43,1.10)],greenhouse,.018)
         # NSX side intake, sculpted as a recessed dark opening with a painted rim.
         add_panel("NSX_SIDE_INTAKE",[
             (side*.884,.36,-.78),(side*.884,.36,-.28),
@@ -345,15 +343,6 @@ def build_scene():
                   side*.755,1.265,.293,.205,.293,tire,alloy,matte)
         add_wheel("REAR_L" if side<0 else "REAR_R",
                   side*.765,-1.265,.316,.225,.316,tire,alloy,matte)
-        for zlong, center_height, radius in (
-            (1.265,.293,.335),(-1.265,.316,.355)
-        ):
-            arch=[]
-            for i in range(15):
-                a=math.pi*i/14
-                arch.append((side*.895,zlong+math.cos(a)*radius,
-                             center_height+math.sin(a)*radius))
-            add_curve_mesh("NSX_WHEEL_ARCH_LIP",arch,paint,.018)
 
     # Rear fascia: full-width lamp signature, dark grille and deep bumper.
     # Integrated tail spoiler and its high-mounted stop lamp follow the factory body description.
