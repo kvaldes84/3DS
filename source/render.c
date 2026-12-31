@@ -281,9 +281,9 @@ static void build_player_car(void)
        recessed side intake and long rear deck. Dimensions are in metres. */
     static const NsxProfile profile[] =
     {
-        {  2.2025f, 0.49f, 0.30f, 0.43f, 0.315f, 0.35f },
-        {  2.02f,   0.65f, 0.35f, 0.57f, 0.355f, 0.48f },
-        {  1.72f,   0.82f, 0.43f, 0.73f, 0.425f, 0.62f },
+        {  2.2025f, 0.77f, 0.30f, 0.67f, 0.315f, 0.60f },
+        {  2.02f,   0.83f, 0.35f, 0.75f, 0.355f, 0.68f },
+        {  1.72f,   0.87f, 0.43f, 0.80f, 0.425f, 0.70f },
         {  1.36f,   0.89f, 0.50f, 0.81f, 0.485f, 0.68f },
         {  0.98f,   0.88f, 0.48f, 0.80f, 0.515f, 0.69f },
         {  0.55f,   0.86f, 0.46f, 0.79f, 0.535f, 0.70f },
@@ -535,17 +535,17 @@ static void build_player_car(void)
              0.012f, 0.018f, 0.035f);
 
     /* Front bumper, central intake, brake ducts and corner markers. */
-    add_quad(-0.56f, 0.19f, 2.08f, 0.56f, 0.19f, 2.08f,
-              0.55f, 0.31f, 2.16f, -0.55f, 0.31f, 2.16f,
+    add_quad(-0.79f, 0.19f, 2.08f, 0.79f, 0.19f, 2.08f,
+              0.75f, 0.31f, 2.16f, -0.75f, 0.31f, 2.16f,
              0.025f, 0.030f, 0.040f);
-    add_quad(-0.34f, 0.295f, 2.165f, 0.34f, 0.295f, 2.165f,
-              0.29f, 0.405f, 2.165f, -0.29f, 0.405f, 2.165f,
+    add_quad(-0.45f, 0.295f, 2.165f, 0.45f, 0.295f, 2.165f,
+              0.39f, 0.405f, 2.165f, -0.39f, 0.405f, 2.165f,
              0.006f, 0.014f, 0.022f);
-    add_quad(-0.55f, 0.37f, 2.13f, -0.48f, 0.37f, 2.13f,
-             -0.48f, 0.43f, 2.13f, -0.55f, 0.43f, 2.13f,
+    add_quad(-0.74f, 0.37f, 2.13f, -0.66f, 0.37f, 2.13f,
+             -0.66f, 0.43f, 2.13f, -0.74f, 0.43f, 2.13f,
              0.96f, 0.40f, 0.045f);
-    add_quad(0.48f, 0.37f, 2.13f, 0.55f, 0.37f, 2.13f,
-              0.55f, 0.43f, 2.13f, 0.48f, 0.43f, 2.13f,
+    add_quad(0.66f, 0.37f, 2.13f, 0.74f, 0.37f, 2.13f,
+              0.74f, 0.43f, 2.13f, 0.66f, 0.43f, 2.13f,
              0.96f, 0.40f, 0.045f);
 
     /* Side intake recess behind each door, immediately ahead of the rear
