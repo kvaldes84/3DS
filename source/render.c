@@ -119,10 +119,15 @@ static void add_triangle(float ax, float ay, float az,
         current_face_normal[1] = ny / normal_length;
         current_face_normal[2] = nz / normal_length;
     }
-    const float intensity = 0.62f + 0.38f * diffuse;
-    const float lit_red = fminf(1.0f, red * intensity * 1.035f);
-    const float lit_green = fminf(1.0f, green * intensity);
-    const float lit_blue = fminf(1.0f, blue * intensity * 0.94f);
+    /* Warm key light, cool sky fill, and a restrained blue rim on
+       grazing surfaces are baked once into the vertex colors. */
+    const float intensity = 0.66f + 0.34f * diffuse;
+    const float rim = powf(fmaxf(0.0f, 1.0f - fabsf(
+        normal_length > 0.0001f ? ny / normal_length : 1.0f)), 3.0f);
+    const float lit_red = fminf(1.0f, red * intensity * 1.055f);
+    const float lit_green = fminf(1.0f, green * intensity * 1.015f);
+    const float lit_blue = fminf(1.0f, blue * intensity * 1.025f +
+                                 rim * 0.045f);
 
     add_vertex(ax, ay, az, lit_red, lit_green, lit_blue);
     add_vertex(bx, by, bz, lit_red, lit_green, lit_blue);
@@ -529,7 +534,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_BindProgram(&shader_program);
     C3D_SetAttrInfo(&render_attributes);
     C3D_SetBufInfo(&render_buffers);
-    C3D_DepthMap(true, -1.0f, 0.0f);
+    C3D_DepthMap(false, -10.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
     C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, true);
     C3D_FogColor(0x00D8B068);
@@ -810,6 +815,7 @@ void render_draw(float slider)
 
     C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, true);
     C3D_FogLutBind(NULL);
+    C3D_DepthMap(true, -1.0f, 0.0f);
 }
 
 void render_exit(void)
