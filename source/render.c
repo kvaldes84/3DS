@@ -398,11 +398,6 @@ static void build_player_car(void)
     add_quad(-0.67f, 0.585f, 0.67f, 0.67f, 0.585f, 0.67f,
               0.545f, 1.105f, 0.075f, -0.545f, 1.105f, 0.075f,
              0.035f, 0.11f, 0.19f);
-    use_matcap_uv = false;
-    add_quad(-0.545f, 1.105f, 0.075f, 0.545f, 1.105f, 0.075f,
-              0.545f, 1.165f, -0.57f, -0.545f, 1.165f, -0.57f,
-             0.018f, 0.13f, 0.55f);
-    use_matcap_uv = true;
     add_quad(-0.545f, 1.165f, -0.57f, 0.545f, 1.165f, -0.57f,
               0.68f, 0.59f, -1.20f, -0.68f, 0.59f, -1.20f,
              0.025f, 0.10f, 0.17f);
@@ -423,6 +418,10 @@ static void build_player_car(void)
     player_car_glass_vertex_count =
         scene_vertex_count - player_car_glass_vertex_start;
     use_matcap_uv = false;
+    /* Painted blue roof panel is intentionally outside the glass pass. */
+    add_quad(-0.545f, 1.105f, 0.075f, 0.545f, 1.105f, 0.075f,
+              0.545f, 1.165f, -0.57f, -0.545f, 1.165f, -0.57f,
+             0.018f, 0.13f, 0.55f);
 
     /* Remaining body-colored structure and distinctive NSX side details. */
     add_quad(-0.69f, 0.585f, 0.67f, -0.58f, 1.10f, 0.075f,
