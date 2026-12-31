@@ -617,131 +617,121 @@ static void update_speed_effects(const TrackPose* pose,
         return;
 
     const float speed_ratio = fminf(1.0f, fmaxf(0.0f, vehicle->speed / 45.0f));
-    effect_phase += 0.09f + speed_ratio * 0.34f;
+    effect_phase += 0.08f + speed_ratio * 0.38f;
 
-    /* Camera-facing overlay plane: subtle vignette is always present and
-       the speed streaks fade in progressively with velocity. */
-    const float fov = C3D_AngleFromDegrees(54.0f + speed_ratio * 6.0f);
-    const float distance = 1.35f;
-    const float half_height = distance * tanf(fov * 0.5f);
-    const float half_width = half_height * (400.0f / 240.0f);
-    const float camera[3] =
-    {
-        pose->position[0] - pose->forward[0] * 8.4f,
-        pose->position[1] + 2.8f,
-        pose->position[2] - pose->forward[2] * 8.4f
-    };
+    const bool drifting = fabsf(vehicle->steering) > 0.52f &&
+                          vehicle->speed > 13.0f;
+    const bool offroad = fabsf(vehicle->lateral_offset) >
+                         track_get_road_width() * 0.5f - 0.22f;
+    const bool scraping = fabsf(vehicle->lateral_offset) >
+                          track_get_road_width() * 0.5f - 0.055f;
 
-    /* Four dark translucent bands form a restrained lens vignette. */
-    const float band_x = half_width * 0.13f;
-    const float band_y = half_height * 0.13f;
-    float a[3], b[3], c[3], d[3];
-    effect_point(camera, pose->right, pose->forward,
-                 -half_width, -half_height, distance, a);
-    effect_point(camera, pose->right, pose->forward,
-                 -half_width + band_x, -half_height, distance, b);
-    effect_point(camera, pose->right, pose->forward,
-                 -half_width + band_x, half_height, distance, c);
-    effect_point(camera, pose->right, pose->forward,
-                 -half_width, half_height, distance, d);
-    effect_add_quad(a, b, c, d, 0.025f, 0.035f, 0.055f, 0.16f);
-    effect_point(camera, pose->right, pose->forward,
-                 half_width - band_x, -half_height, distance, a);
-    effect_point(camera, pose->right, pose->forward,
-                 half_width, -half_height, distance, b);
-    effect_point(camera, pose->right, pose->forward,
-                 half_width, half_height, distance, c);
-    effect_point(camera, pose->right, pose->forward,
-                 half_width - band_x, half_height, distance, d);
-    effect_add_quad(a, b, c, d, 0.025f, 0.035f, 0.055f, 0.16f);
-    effect_point(camera, pose->right, pose->forward,
-                 -half_width, -half_height, distance, a);
-    effect_point(camera, pose->right, pose->forward,
-                 half_width, -half_height, distance, b);
-    effect_point(camera, pose->right, pose->forward,
-                 half_width, -half_height + band_y, distance, c);
-    effect_point(camera, pose->right, pose->forward,
-                 -half_width, -half_height + band_y, distance, d);
-    effect_add_quad(a, b, c, d, 0.025f, 0.035f, 0.055f, 0.12f);
-    effect_point(camera, pose->right, pose->forward,
-                 -half_width, half_height - band_y, distance, a);
-    effect_point(camera, pose->right, pose->forward,
-                 half_width, half_height - band_y, distance, b);
-    effect_point(camera, pose->right, pose->forward,
-                 half_width, half_height, distance, c);
-    effect_point(camera, pose->right, pose->forward,
-                 -half_width, half_height, distance, d);
-    effect_add_quad(a, b, c, d, 0.025f, 0.035f, 0.055f, 0.12f);
-
-    /* Screen-edge streaks appear above 22% throttle speed. */
-    if (speed_ratio > 0.22f)
+    /* Short, isolated peripheral streak sprites sit in the world beside the
+       road. There is deliberately no camera-plane border or full-screen quad. */
+    if (speed_ratio > 0.58f)
     {
         for (unsigned i = 0; i < 4; i++)
         {
-            const float y = -half_height * 0.72f +
-                            (float)i * half_height * 0.48f;
-            const float length = half_width * (0.10f + speed_ratio * 0.13f);
-            const float width = 0.009f + speed_ratio * 0.006f;
-            for (unsigned side = 0; side < 2; side++)
+            const float side = (i & 1u) ? 1.0f : -1.0f;
+            const float longitudinal = 1.0f + (float)(i / 2u) * 1.35f;
+            const float center[3] =
             {
-                const float sign = side == 0 ? -1.0f : 1.0f;
-                const float edge_x = sign * half_width * 0.94f;
-                const float inner_x = edge_x - sign * length;
-                effect_point(camera, pose->right, pose->forward,
-                             edge_x, y, distance, a);
-                effect_point(camera, pose->right, pose->forward,
-                             inner_x, y + width, distance, b);
-                effect_point(camera, pose->right, pose->forward,
-                             inner_x, y + width * 2.0f, distance, c);
-                effect_point(camera, pose->right, pose->forward,
-                             edge_x, y + width, distance, d);
-                effect_add_quad(a, b, c, d, 0.60f, 0.83f, 1.0f,
-                                0.10f + speed_ratio * 0.18f);
+                pose->position[0] + pose->right[0] *
+                    (vehicle->lateral_offset + side * 2.45f) +
+                    pose->forward[0] * longitudinal,
+                pose->position[1] + 0.62f + (float)(i & 1u) * 0.24f,
+                pose->position[2] + pose->right[2] *
+                    (vehicle->lateral_offset + side * 2.45f) +
+                    pose->forward[2] * longitudinal
+            };
+            const float length = 0.26f + speed_ratio * 0.34f;
+            const float width = 0.010f + speed_ratio * 0.008f;
+            float p0[3], p1[3], p2[3], p3[3];
+            effect_point(center, pose->right, pose->forward,
+                         -length, -width, 0.0f, p0);
+            effect_point(center, pose->right, pose->forward,
+                         length, -width, 0.0f, p1);
+            effect_point(center, pose->right, pose->forward,
+                         length * 0.75f, width, 0.0f, p2);
+            effect_point(center, pose->right, pose->forward,
+                         -length * 0.75f, width, 0.0f, p3);
+            effect_add_quad(p0, p1, p2, p3,
+                            0.58f, 0.79f, 1.0f,
+                            0.18f + speed_ratio * 0.12f);
+        }
+    }
+
+    /* Tire smoke and coastal dust are small animated world-space sprites,
+       attached to the rear tire contact patches rather than the camera. */
+    if (drifting || offroad)
+    {
+        for (unsigned wheel = 0; wheel < 2; wheel++)
+        {
+            const float side = wheel == 0 ? -0.77f : 0.77f;
+            for (unsigned puff = 0; puff < 3; puff++)
+            {
+                const float phase = effect_phase + (float)wheel * 1.9f +
+                                    (float)puff * 2.1f;
+                const float spread = 0.10f + (float)puff * 0.12f;
+                const float size = (offroad ? 0.20f : 0.15f) +
+                                   (float)puff * 0.075f;
+                const float center[3] =
+                {
+                    pose->position[0] + pose->right[0] *
+                        (vehicle->lateral_offset + side + sinf(phase) * spread) -
+                        pose->forward[0] * (1.55f + (float)puff * 0.23f),
+                    pose->position[1] + 0.22f + (float)puff * 0.15f,
+                    pose->position[2] + pose->right[2] *
+                        (vehicle->lateral_offset + side + sinf(phase) * spread) -
+                        pose->forward[2] * (1.55f + (float)puff * 0.23f)
+                };
+                float p0[3], p1[3], p2[3], p3[3];
+                effect_point(center, pose->right, pose->forward,
+                             -size, -size * 0.62f, 0.0f, p0);
+                effect_point(center, pose->right, pose->forward,
+                             size, -size * 0.62f, 0.0f, p1);
+                effect_point(center, pose->right, pose->forward,
+                             size * 0.82f, size * 0.62f, 0.0f, p2);
+                effect_point(center, pose->right, pose->forward,
+                             -size * 0.82f, size * 0.62f, 0.0f, p3);
+                if (offroad)
+                    effect_add_quad(p0, p1, p2, p3,
+                                    0.70f, 0.56f, 0.38f,
+                                    0.36f - (float)puff * 0.075f);
+                else
+                    effect_add_quad(p0, p1, p2, p3,
+                                    0.68f, 0.73f, 0.79f,
+                                    0.28f - (float)puff * 0.055f);
             }
         }
     }
 
-    /* Small tire smoke/dust sprites appear only under hard cornering or
-       when the car reaches the track edge; they are not permanent exhaust. */
-    const bool drifting = fabsf(vehicle->steering) > 0.62f &&
-                          vehicle->speed > 17.0f;
-    const bool offroad = fabsf(vehicle->lateral_offset) >
-                         track_get_road_width() * 0.5f - 0.28f;
-    const bool scraping = fabsf(vehicle->lateral_offset) >
-                          track_get_road_width() * 0.5f - 0.06f;
-
-    for (unsigned wheel = 0; wheel < 2; wheel++)
+    if (scraping)
     {
-        const float side = wheel == 0 ? -0.72f : 0.72f;
-        const float wobble = sinf(effect_phase + (float)wheel * 1.7f);
-        const float forward = -2.12f - speed_ratio * 0.20f;
-        const float center[3] =
+        for (unsigned spark = 0; spark < 3; spark++)
         {
-            pose->position[0] + pose->right[0] * (vehicle->lateral_offset + side) +
-                pose->forward[0] * forward,
-            pose->position[1] + 0.30f + fabsf(wobble) * 0.12f,
-            pose->position[2] + pose->right[2] * (vehicle->lateral_offset + side) +
-                pose->forward[2] * forward
-        };
-        const float size = offroad ? 0.30f : 0.22f;
-        float a[3], b[3], c[3], d[3];
-        effect_point(center, pose->right, pose->forward, -size, -size * 0.55f, 0.0f, a);
-        effect_point(center, pose->right, pose->forward, size, -size * 0.55f, 0.0f, b);
-        effect_point(center, pose->right, pose->forward, size, size * 0.55f, 0.0f, c);
-        effect_point(center, pose->right, pose->forward, -size, size * 0.55f, 0.0f, d);
-        if (offroad)
-            effect_add_quad(a, b, c, d, 0.74f, 0.61f, 0.39f, 0.38f);
-        else if (drifting)
-            effect_add_quad(a, b, c, d, 0.72f, 0.77f, 0.82f, 0.25f);
-
-        if (scraping)
-        {
-            const float spark_size = 0.10f;
-            effect_point(center, pose->right, pose->forward, -spark_size, -0.05f, 0.10f, a);
-            effect_point(center, pose->right, pose->forward, spark_size, -0.05f, 0.10f, b);
-            effect_point(center, pose->right, pose->forward, spark_size * 0.55f, 0.10f, 0.10f, c);
-            effect_point(center, pose->right, pose->forward, -spark_size * 0.55f, 0.10f, 0.10f, d);
-            effect_add_quad(a, b, c, d, 1.0f, 0.63f, 0.20f, 0.92f);
+            const float side = (spark & 1u) ? 0.82f : -0.82f;
+            const float center[3] =
+            {
+                pose->position[0] + pose->right[0] *
+                    (vehicle->lateral_offset + side),
+                pose->position[1] + 0.28f + (float)spark * 0.06f,
+                pose->position[2] + pose->right[2] *
+                    (vehicle->lateral_offset + side) -
+                    pose->forward[2] * (0.9f + (float)spark * 0.16f)
+            };
+            const float size = 0.055f + (float)spark * 0.018f;
+            float p0[3], p1[3], p2[3], p3[3];
+            effect_point(center, pose->right, pose->forward,
+                         -size, -size, 0.04f, p0);
+            effect_point(center, pose->right, pose->forward,
+                         size, -size, 0.04f, p1);
+            effect_point(center, pose->right, pose->forward,
+                         size * 0.5f, size, 0.04f, p2);
+            effect_point(center, pose->right, pose->forward,
+                         -size * 0.5f, size, 0.04f, p3);
+            effect_add_quad(p0, p1, p2, p3,
+                            1.0f, 0.64f, 0.19f, 0.94f);
         }
     }
 
@@ -864,7 +854,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
                        GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
                        GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
-        C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+        C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_COLOR);
         C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
         C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
         BufInfo_Init(&render_buffers);
