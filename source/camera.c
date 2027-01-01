@@ -150,7 +150,7 @@ void camera_build_follow_view_projection(C3D_Mtx* output,
         C3D_AngleFromDegrees(definition->field_of_view + camera_speed_ratio * 6.0f),
         aspect_ratio,
         0.1f,
-        160.0f,
+        500.0f,
         eye_offset,
         definition->stereo_focus,
         false
