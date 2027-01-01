@@ -1351,11 +1351,122 @@ static void build_long_beach_track_landmarks(void)
     build_long_beach_underpass(1605.0f, 48.0f, 12.0f, 7.5f, 0.55f);
 }
 
+static void build_long_beach_street_markings(void)
+{
+    /* Fine lane lines make the downtown grid read as paved streets rather
+       than a collection of unmarked dark rectangles. */
+    for (unsigned road = 0; road < 9u; road++)
+    {
+        const float x = -1500.0f + (float)road * 300.0f;
+        for (unsigned dash = 0; dash < 28u; dash++)
+        {
+            const float z0 = -330.0f + (float)dash * 48.0f;
+            add_world_quad(x - 0.10f, z0, x + 0.10f, z0 + 18.0f,
+                           0.006f, 0.78f, 0.75f, 0.66f);
+        }
+    }
+
+    for (unsigned road = 0; road < 6u; road++)
+    {
+        const float z = -250.0f + (float)road * 250.0f;
+        for (unsigned dash = 0; dash < 42u; dash++)
+        {
+            const float x0 = -1630.0f + (float)dash * 64.0f;
+            add_world_quad(x0, z - 0.10f, x0 + 24.0f, z + 0.10f,
+                           0.006f, 0.78f, 0.75f, 0.66f);
+        }
+    }
+
+    /* Three prominent downtown intersections receive zebra crossings. */
+    for (unsigned crossing = 0; crossing < 3u; crossing++)
+    {
+        const float x = -900.0f + (float)crossing * 900.0f;
+        const float z = 0.0f;
+        for (unsigned stripe = 0; stripe < 7u; stripe++)
+        {
+            const float x0 = x - 12.0f + (float)stripe * 3.5f;
+            add_world_quad(x0, z - 8.0f, x0 + 1.8f, z + 8.0f,
+                           0.009f, 0.82f, 0.81f, 0.74f);
+        }
+    }
+}
+
+static void build_long_beach_catch_fence_section(float start, float end,
+                                                  float side)
+{
+    const float lateral = side *
+        (track_get_road_width() * 0.5f + 10.0f);
+    const unsigned segments = (unsigned)((end - start) / 18.0f);
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float da = start + (end - start) *
+            (float)i / (float)segments;
+        const float db = start + (end - start) *
+            (float)(i + 1u) / (float)segments;
+        TrackPose pa, pb;
+        if (!track_sample(da, 0.0f, &pa) ||
+            !track_sample(db, 0.0f, &pb))
+            continue;
+
+        /* Low concrete wall beneath the temporary steel catch fence. */
+        float wall_a[3], wall_b[3], wall_c[3], wall_d[3];
+        point_on_ground_pose(&pa, lateral - 0.18f, 0.08f, 0.0f, wall_a);
+        point_on_ground_pose(&pa, lateral + 0.18f, 0.08f, 0.0f, wall_b);
+        point_on_ground_pose(&pb, lateral + 0.18f, 0.08f, 0.0f, wall_c);
+        point_on_ground_pose(&pb, lateral - 0.18f, 0.08f, 0.0f, wall_d);
+        add_quad(wall_a, wall_b, wall_c, wall_d,
+                 0.54f, 0.55f, 0.54f);
+        point_on_ground_pose(&pa, lateral - 0.18f, 0.82f, 0.0f, wall_a);
+        point_on_ground_pose(&pa, lateral + 0.18f, 0.82f, 0.0f, wall_b);
+        point_on_ground_pose(&pb, lateral + 0.18f, 0.82f, 0.0f, wall_c);
+        point_on_ground_pose(&pb, lateral - 0.18f, 0.82f, 0.0f, wall_d);
+        add_quad(wall_a, wall_b, wall_c, wall_d,
+                 0.54f, 0.55f, 0.54f);
+
+        /* Three continuous mesh rails and regularly spaced steel uprights. */
+        for (unsigned rail = 0; rail < 3u; rail++)
+        {
+            const float y = 1.05f + (float)rail * 0.88f;
+            float a[3], b[3], c[3], d[3];
+            point_on_ground_pose(&pa, lateral, y, 0.0f, a);
+            point_on_ground_pose(&pa, lateral, y + 0.055f, 0.0f, b);
+            point_on_ground_pose(&pb, lateral, y + 0.055f, 0.0f, c);
+            point_on_ground_pose(&pb, lateral, y, 0.0f, d);
+            add_quad(a, b, c, d, 0.28f, 0.34f, 0.36f);
+        }
+
+        add_box(&pa, lateral, 0.0f, 0.075f, 0.075f, 3.0f,
+                0.31f, 0.36f, 0.38f);
+    }
+}
+
+static void build_long_beach_catch_fencing(void)
+{
+    /* Temporary race fencing is concentrated around Shoreline Drive and
+       the long Seaside Way straight, where spectators and run-off are close. */
+    const float zones[2][2] =
+    {
+        { 80.0f, 420.0f },
+        { 1740.0f, 2460.0f }
+    };
+
+    for (unsigned zone = 0; zone < 2u; zone++)
+    {
+        build_long_beach_catch_fence_section(
+            zones[zone][0], zones[zone][1], -1.0f);
+        build_long_beach_catch_fence_section(
+            zones[zone][0], zones[zone][1], 1.0f);
+    }
+}
+
 static void build_long_beach_cityscape(void)
 {
     build_long_beach_asset_buildings();
     build_long_beach_civic_complex();
     build_long_beach_track_landmarks();
+    build_long_beach_street_markings();
+    build_long_beach_catch_fencing();
 }
 
 bool environment_init(void)
