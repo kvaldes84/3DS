@@ -4,139 +4,182 @@
   "length_tolerance_m": 35,
   "direction": "clockwise",
   "coordinate_convention": "x-east-z-north",
-  "status": "provisional gameplay geometry; not a surveyed or historically exact trace",
+  "status": "map-traced arcade approximation scaled to the documented 3,275 m length; schematic source map, not a surveyed trace",
+  "source_map": "https://www.racingcircuits.info/assets/images/maps/North%20America/USA/Long%20Beach/LongBeach-83.png",
   "control_points": [
     [
       0,
       0
     ],
     [
-      204.932,
-      0
+      -81.741,
+      -40.002
     ],
     [
-      409.864,
-      0
+      -169.785,
+      -63.183
     ],
     [
-      510.053,
-      -22.77
+      -260.491,
+      -71.555
     ],
     [
-      592.026,
-      -91.081
+      -351.548,
+      -68.09
     ],
     [
-      628.459,
-      -200.378
+      -441.814,
+      -55.476
     ],
     [
-      610.242,
-      -300.567
+      -530.824,
+      -35.816
     ],
     [
-      546.486,
-      -355.216
+      -618.468,
+      -10.734
     ],
     [
-      473.621,
-      -373.432
+      -704.797,
+      18.568
     ],
     [
-      409.864,
-      -364.324
+      -789.949,
+      51.138
     ],
     [
-      373.432,
-      -318.783
+      -874.12,
+      86.172
     ],
     [
-      355.216,
-      -245.919
+      -960.555,
+      111.743
     ],
     [
-      318.783,
-      -209.486
+      -1020.012,
+      178.902
     ],
     [
-      255.027,
-      -200.378
+      -1029.045,
+      268.148
     ],
     [
-      209.486,
-      -227.702
+      -984.236,
+      345.858
     ],
     [
-      182.162,
-      -300.567
+      -902.474,
+      382.753
     ],
     [
-      109.297,
-      -355.216
+      -814.896,
+      363.953
     ],
     [
-      36.432,
-      -373.432
+      -727.192,
+      386.372
     ],
     [
-      -72.865,
-      -364.324
+      -643.904,
+      423.424
     ],
     [
-      -163.946,
-      -337
+      -555.146,
+      441.761
     ],
     [
-      -236.811,
-      -273.243
+      -464.193,
+      439.892
     ],
     [
-      -273.243,
-      -182.162
+      -373.023,
+      440.411
     ],
     [
-      -282.351,
-      -72.865
+      -281.855,
+      439.431
     ],
     [
-      -273.243,
-      72.865
+      -190.699,
+      437.695
     ],
     [
-      -245.919,
-      163.946
+      -99.541,
+      435.97
     ],
     [
-      -191.27,
-      227.702
+      -8.373,
+      435.089
     ],
     [
-      -118.405,
-      255.027
+      82.794,
+      435.982
     ],
     [
-      -36.432,
-      255.027
+      173.884,
+      439.729
     ],
     [
-      45.54,
-      236.811
+      264.706,
+      447.607
     ],
     [
-      118.405,
-      209.486
+      348.395,
+      416.615
     ],
     [
-      182.162,
-      163.946
+      391.434,
+      338.429
     ],
     [
-      227.702,
-      91.081
+      372.849,
+      251.136
     ],
     [
-      245.919,
-      36.432
+      301.695,
+      197.261
+    ],
+    [
+      219.937,
+      162.229
+    ],
+    [
+      147.367,
+      107.054
+    ],
+    [
+      75.634,
+      50.783
     ]
+  ],
+  "landmarks": [
+    {
+      "name": "Start / Finish and Shoreline Drive pits",
+      "distance_m_approx": 0
+    },
+    {
+      "name": "Bridgestone Bend and Shoreline Drive sweep",
+      "distance_m_approx": 550
+    },
+    {
+      "name": "West-end hairpin / Indy Left complex",
+      "distance_m_approx": 1120
+    },
+    {
+      "name": "Pine Avenue / Michelob section",
+      "distance_m_approx": 1450
+    },
+    {
+      "name": "Hyatt garage and Convention Center underpass",
+      "distance_m_approx": 1690
+    },
+    {
+      "name": "Seaside Way back straight",
+      "distance_m_approx": 2050
+    },
+    {
+      "name": "Le Gasomet east-end hairpin",
+      "distance_m_approx": 2700
+    }
   ]
 }
