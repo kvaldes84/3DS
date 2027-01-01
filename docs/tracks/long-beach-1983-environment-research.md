@@ -39,14 +39,16 @@ The first correction adds a continuous urban parcel surface, street grid, waterf
 
 The earlier 33-point spline was a length-matched gameplay loop and did not reproduce the 1983 map's distinctive proportions. It has now been replaced by a 36-point trace digitized from the 1983 RacingCircuits map, with the contemporary AROSC map and period race report used as cross-checks.
 
+The archive's 1982 description says Shoreline Drive was broken by a right-left-right chicane about one-third of the straight. Its 1983 description says the start and first four corners were unchanged from 1982, so the early chicane is retained. The new section begins at corner 5 and runs through Pine Avenue, the Hyatt garage, the Convention Center subway and Seaside Way before rejoining the old route at corner 9. The 1983 corner sequence also retains the east-end hairpin and the modified final corner/pit entry.
+
 The new clockwise trace preserves:
 1. Shoreline Drive start/finish and relocated pit complex.
-2. The early Shoreline Drive corner sequence/chicane and the Linden Avenue kink.
-3. The bypass of the old west hairpin, transitioning toward Pine Avenue.
-4. Michelob Corner/Bridge and the Pine Avenue turn.
-5. Turn 6 through the Hyatt Hotel garage, followed by turns 7–8 through the Convention Center underpass.
-6. Seaside Way back straight and turn 9/Marlboro Bridge.
-7. Le Gasomet hairpin, turns 10–12 and Bridgestone Bridge on the return to Shoreline Drive.
+2. Camus Bridge, Toyota Corner and the first four corners, including the early Shoreline chicane.
+3. The Linden kink and transition to Pine Avenue rather than the old west hairpin.
+4. Michelob Corner/Bridge and corner 5 at Pine Avenue.
+5. Corner 6 through the Hyatt Hotel garage, followed by corners 7–8 through the Convention Center underpass.
+6. Seaside Way back straight and corner 9/Marlboro Bridge.
+7. The Le Gasomet hairpin, turns 10–12 and Bridgestone Bridge on the return to Shoreline Drive.
 
 The trace is uniformly scaled to a 3,275 m Catmull-Rom centreline target. The lower Shoreline section now has a right-left-right chicane, the old west hairpin is bypassed with a kink at Linden Avenue, and the east-end Le Gasomet hairpin is retained. It is an arcade approximation from a schematic diagram, not a georeferenced survey. CI verifies winding, continuity, self-intersection, length and sample spacing; Azahar must still verify that the driving line is comfortable.
 
@@ -61,7 +63,10 @@ The following details remain estimates until a dimensioned period survey or high
 The 1981 California State Lands Commission site plan for the Convention Center/Hotel-Boardwalk project is a useful near-contemporary planning document. It identifies the Convention Exhibit Hall, Arena, Auditorium, Hyatt hotel lease site, lagoon, Pine Avenue, Seaside Way, Shoreline, boardwalk bridge, pedestrian bridge, service tunnel and landscaped areas.
 - https://slcprdwordpressstorage.blob.core.windows.net/wordpressdata/Meeting_Summaries/1981_Documents/04-07-81/Items/040781R17.pdf#page=6
 
-Environment priorities:
+Environment priorities, cross-checked against the 1981 California State Lands Commission site plan:
+- Hyatt Regency hotel tower and podium, west of the Arena and northwest of the lagoon.
+- Convention Exhibit Hall, Auditorium and circular Long Beach Arena.
+- Irregular lagoon with island, boardwalk bridge, pedestrian bridge to the Arena, service tunnel, stepped platform, parking lot/service drive, chiller and landscaping.
 - Shoreline Drive and the period pit/paddock complex.
 - Downtown street grid, office blocks and parking structures.
 - Hyatt Regency hotel and its garage route.
