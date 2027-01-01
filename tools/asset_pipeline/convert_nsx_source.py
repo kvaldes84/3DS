@@ -18,8 +18,8 @@ from mathutils import Vector
 
 PAINT_MATERIAL_NAMES = {"material.011"}
 GLASS_MATERIAL_NAMES = {"material.006", "material.007", "material.019"}
-TARGET_TRIANGLES = 12000
-MIN_OBJECT_TRIANGLES = 256
+TARGET_TRIANGLES = 6500
+MIN_OBJECT_TRIANGLES = 12
 PAINT = "paint"
 MATTE = "matte"
 GLASS = "glass"
@@ -132,8 +132,18 @@ def world_bounds(objects, depsgraph):
 
 
 def set_decimation(objects, depsgraph, report):
+    """Reduce by component importance, preserving wheel and body contours.
+
+    A light planar dissolve removes redundant coplanar tessellation first.
+    Collapse budgets are then allocated by source complexity and component
+    priority. A final evaluated-mesh count is authoritative; ratios are
+    reduced until the exported triangle count is within the hard limit.
+    """
     source_counts = {}
+    priorities = {}
+    minimums = {}
     total = 0
+
     for obj in objects:
         if obj.type != "MESH" or obj.hide_render:
             continue
@@ -142,37 +152,141 @@ def set_decimation(objects, depsgraph, report):
         mesh.calc_loop_triangles()
         count = len(mesh.loop_triangles)
         evaluated.to_mesh_clear()
-        if count:
-            source_counts[obj.name] = count
-            total += count
+        if not count:
+            continue
+
+        source_counts[obj.name] = count
+        total += count
+        dimensions = sorted(float(value) for value in obj.dimensions)
+        thin = dimensions[0]
+        middle = dimensions[1]
+        long_axis = dimensions[2]
+        wheel_like = (
+            count >= 500 and middle > 0.12 and long_axis < 0.65 and
+            long_axis / max(middle, 0.0001) < 1.28 and
+            middle / max(thin, 0.0001) > 1.65
+        )
+        if wheel_like:
+            priorities[obj.name] = 2.8
+            minimums[obj.name] = 180
+        elif count >= 100000:
+            priorities[obj.name] = 1.8
+            minimums[obj.name] = 900
+        elif count >= 10000:
+            priorities[obj.name] = 1.35
+            minimums[obj.name] = 90
+        else:
+            priorities[obj.name] = 0.85
+            minimums[obj.name] = min(36, count)
 
     if total == 0:
         raise RuntimeError("No source triangles were found.")
-    ratio = TARGET_TRIANGLES / float(total)
+
+    minimum_total = sum(minimums.values())
+    if minimum_total >= TARGET_TRIANGLES:
+        raise RuntimeError("Component minimums exceed the 3DS triangle budget.")
+
+    weights = {
+        name: (count ** 0.55) * priorities[name]
+        for name, count in source_counts.items()
+    }
+    available = TARGET_TRIANGLES - minimum_total
+    weight_total = sum(weights.values())
+    exact = {
+        name: minimums[name] + available * weights[name] / weight_total
+        for name in source_counts
+    }
+    targets = {
+        name: min(source_counts[name], int(math.floor(exact[name])))
+        for name in source_counts
+    }
+    remainder = TARGET_TRIANGLES - sum(targets.values())
+    for name in sorted(source_counts,
+                       key=lambda key: exact[key] - math.floor(exact[key]),
+                       reverse=True):
+        if remainder <= 0:
+            break
+        if targets[name] < source_counts[name]:
+            targets[name] += 1
+            remainder -= 1
+
+    modifiers = {}
     for obj in objects:
         if obj.name not in source_counts:
             continue
-        count = source_counts[obj.name]
-        if count <= MIN_OBJECT_TRIANGLES:
+
+        # Preserve planar body panels and hard material/UV boundaries before
+        # applying collapse reduction. Both modifiers remain non-destructive.
+        planar = obj.modifiers.new("3DS planar cleanup", "DECIMATE")
+        planar.decimate_type = "DISSOLVE"
+        planar.angle_limit = math.radians(1.5)
+        planar.delimit = {"MATERIAL", "SEAM", "SHARP"}
+
+        collapse = obj.modifiers.new("3DS component budget", "DECIMATE")
+        collapse.decimate_type = "COLLAPSE"
+        collapse.ratio = max(
+            0.0001,
+            min(1.0, targets[obj.name] / float(source_counts[obj.name]))
+        )
+        collapse.use_collapse_triangulate = True
+        collapse.delimit = {"MATERIAL", "SEAM", "SHARP"}
+        modifiers[obj.name] = collapse
+
+    def evaluated_triangle_total():
+        bpy.context.view_layer.update()
+        current_depsgraph = bpy.context.evaluated_depsgraph_get()
+        counts = {}
+        for obj in objects:
+            if obj.name not in source_counts:
+                continue
+            evaluated = obj.evaluated_get(current_depsgraph)
+            mesh = evaluated.to_mesh()
+            mesh.calc_loop_triangles()
+            counts[obj.name] = len(mesh.loop_triangles)
+            evaluated.to_mesh_clear()
+        return counts, sum(counts.values())
+
+    actual_counts, actual_total = evaluated_triangle_total()
+    adjustment_passes = 0
+    while actual_total > TARGET_TRIANGLES and adjustment_passes < 16:
+        factor = min(0.94, (TARGET_TRIANGLES / float(actual_total)) * 0.985)
+        for modifier in modifiers.values():
+            modifier.ratio = max(0.0001, modifier.ratio * factor)
+        actual_counts, actual_total = evaluated_triangle_total()
+        adjustment_passes += 1
+
+    if actual_total > TARGET_TRIANGLES:
+        raise RuntimeError(
+            "Final evaluated model exceeds the hard triangle budget: {} > {}".format(
+                actual_total, TARGET_TRIANGLES
+            )
+        )
+
+    for obj in objects:
+        if obj.name not in source_counts:
             continue
-        target = min(count, max(MIN_OBJECT_TRIANGLES, int(round(count * ratio))))
-        if target >= count:
-            continue
-        modifier = obj.modifiers.new("3DS source conversion reduction", "DECIMATE")
-        modifier.decimate_type = "COLLAPSE"
-        modifier.ratio = max(0.0001, min(1.0, target / float(count)))
-        modifier.use_collapse_triangulate = True
-        modifier.delimit = {"MATERIAL"}
         report["objects"][obj.name] = {
-            "source_triangles": count,
-            "target_triangles": target,
-            "ratio": round(modifier.ratio, 7),
-            "world_location": [round(float(value), 6)
-                               for value in obj.matrix_world.translation],
-            "source_dimensions": [round(float(value), 6)
-                                  for value in obj.dimensions],
+            "source_triangles": source_counts[obj.name],
+            "allocated_triangles": targets[obj.name],
+            "evaluated_triangles": actual_counts[obj.name],
+            "component_priority": priorities[obj.name],
+            "source_dimensions": [
+                round(float(value), 6) for value in obj.dimensions
+            ],
+            "world_location": [
+                round(float(value), 6)
+                for value in obj.matrix_world.translation
+            ],
         }
+
     report["source_triangle_count"] = total
+    report["target_triangle_limit"] = TARGET_TRIANGLES
+    report["evaluated_triangle_count"] = actual_total
+    report["budget_adjustment_passes"] = adjustment_passes
+    report["reduction_method"] = (
+        "1.5-degree planar dissolve with material/seam/sharp boundaries, "
+        "then weighted component collapse and strict evaluated-mesh budget check"
+    )
 
 
 def export_header(objects, depsgraph, bounds, header_path, report):
@@ -254,6 +368,12 @@ def export_header(objects, depsgraph, bounds, header_path, report):
             output.write("};\n")
             output.write("#define NSX_{}_VERTEX_COUNT {}u\n".format(
                 category.upper(), len(vertices)))
+    if output_triangles > TARGET_TRIANGLES:
+        raise RuntimeError(
+            "Exported triangle count exceeds the hard budget: {} > {}".format(
+                output_triangles, TARGET_TRIANGLES
+            )
+        )
     report["output_triangle_count"] = output_triangles
     report["output_vertex_count"] = total_vertices
     report["groups"] = {name: len(vertices) for name, vertices in groups.items()}
@@ -354,7 +474,7 @@ def main():
     with open(args.report, "w", encoding="utf-8") as output:
         json.dump(report, output, indent=2, sort_keys=True)
     print("NSX conversion complete:", report["output_vertex_count"], "vertices /",
-          report["output_triangle_count"], "triangles")
+          report["output_triangle_count"], "triangles (limit:", TARGET_TRIANGLES, ")")
     print("Material groups:", report["groups"])
     print("C header:", os.path.abspath(args.header))
 
