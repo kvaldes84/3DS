@@ -32,8 +32,8 @@ static RenderVertex scene_vertices[MAX_SCENE_VERTICES];
 static size_t scene_vertex_count = 0;
 static size_t player_car_vertex_start = 0;
 static size_t player_car_vertex_count = 0;
-static size_t player_car_part_start[NSX_PART_COUNT];
-static size_t player_car_part_count[NSX_PART_COUNT];
+static uint8_t player_car_vertex_part[NSX_VERTEX_COUNT];
+static uint16_t* nsx_index_buffer = NULL;
 static bool headlights_on = false;
 static size_t player_shadow_vertex_start = 0;
 static size_t player_shadow_vertex_count = 0;
@@ -160,35 +160,52 @@ static bool build_player_car(void)
     }
     player_shadow_vertex_count = scene_vertex_count - player_shadow_vertex_start;
 
-    player_car_vertex_start = scene_vertex_count;
+    if (scene_vertex_count + NSX_VERTEX_COUNT > MAX_SCENE_VERTICES)
+        return false;
+
+    memset(player_car_vertex_part, 0xFF, sizeof(player_car_vertex_part));
+    size_t covered_indices = 0;
     for (size_t part_index = 0; part_index < NSX_PART_COUNT; part_index++)
     {
         const NsxPart* part = &nsx_parts[part_index];
         if ((part->count % 3u) != 0u ||
-            (size_t)part->first + (size_t)part->count > NSX_INDEX_COUNT ||
-            scene_vertex_count + (size_t)part->count > MAX_SCENE_VERTICES)
+            (size_t)part->first + (size_t)part->count > NSX_INDEX_COUNT)
             return false;
 
-        player_car_part_start[part_index] = scene_vertex_count;
         for (size_t i = 0; i < part->count; i++)
         {
-            const uint16_t source_index = nsx_indices[(size_t)part->first + i];
-            if (source_index >= NSX_VERTEX_COUNT)
+            const uint16_t vertex_index =
+                nsx_indices[(size_t)part->first + i];
+            if (vertex_index >= NSX_VERTEX_COUNT ||
+                player_car_vertex_part[vertex_index] != 0xFF)
                 return false;
 
-            const NsxVertex* source = &nsx_vertices[source_index];
-            const float inverse_color = 1.0f / 255.0f;
-            add_vertex(source->pos[0], source->pos[1], source->pos[2],
-                       source->rgba[0] * inverse_color,
-                       source->rgba[1] * inverse_color,
-                       source->rgba[2] * inverse_color);
+            player_car_vertex_part[vertex_index] = (uint8_t)part_index;
+            covered_indices++;
         }
-        player_car_part_count[part_index] =
-            scene_vertex_count - player_car_part_start[part_index];
+    }
+
+    if (covered_indices != NSX_INDEX_COUNT)
+        return false;
+    for (size_t i = 0; i < NSX_VERTEX_COUNT; i++)
+    {
+        if (player_car_vertex_part[i] == 0xFF)
+            return false;
+    }
+
+    player_car_vertex_start = scene_vertex_count;
+    for (size_t i = 0; i < NSX_VERTEX_COUNT; i++)
+    {
+        const NsxVertex* source = &nsx_vertices[i];
+        const float inverse_color = 1.0f / 255.0f;
+        add_vertex(source->pos[0], source->pos[1], source->pos[2],
+                   source->rgba[0] * inverse_color,
+                   source->rgba[1] * inverse_color,
+                   source->rgba[2] * inverse_color);
     }
 
     player_car_vertex_count = scene_vertex_count - player_car_vertex_start;
-    return player_car_vertex_count == NSX_INDEX_COUNT;
+    return player_car_vertex_count == NSX_VERTEX_COUNT;
 }
 
 static void update_player_car_transform(void)
@@ -216,8 +233,10 @@ static void update_player_car_transform(void)
     const float pod_cos = cosf(pod_angle);
     const float pod_sin = sinf(pod_angle);
 
-    for (size_t part_index = 0; part_index < NSX_PART_COUNT; part_index++)
+    for (size_t i = 0; i < player_car_vertex_count; i++)
     {
+        const size_t index = player_car_vertex_start + i;
+        const size_t part_index = player_car_vertex_part[i];
         const NsxPart* part = &nsx_parts[part_index];
         const bool is_wheel = part_index >= NSX_WHEEL_FL &&
                               part_index <= NSX_WHEEL_RR;
@@ -229,60 +248,56 @@ static void update_player_car_transform(void)
                             part_index == NSX_LENS_R;
         const bool is_lens = part_index == NSX_LENS_L ||
                              part_index == NSX_LENS_R;
-        const float rotation_cos = is_wheel ? wheel_cos : pod_cos;
-        const float rotation_sin = is_wheel ? wheel_sin : pod_sin;
 
-        for (size_t i = 0; i < player_car_part_count[part_index]; i++)
+        const RenderVertex* local = &scene_vertices[index];
+        RenderVertex* world = &vertex_buffer[index];
+
+        float x = local->position[0] - part->pivot[0];
+        float y = local->position[1] - part->pivot[1];
+        float z = local->position[2] - part->pivot[2];
+
+        if (is_wheel || is_pod)
         {
-            const size_t index = player_car_part_start[part_index] + i;
-            const RenderVertex* local = &scene_vertices[index];
-            RenderVertex* world = &vertex_buffer[index];
-
-            float x = local->position[0] - part->pivot[0];
-            float y = local->position[1] - part->pivot[1];
-            float z = local->position[2] - part->pivot[2];
-
-            if (is_wheel || is_pod)
-            {
-                const float rotated_y = y * rotation_cos - z * rotation_sin;
-                const float rotated_z = y * rotation_sin + z * rotation_cos;
-                y = rotated_y;
-                z = rotated_z;
-            }
-
-            if (is_front_wheel)
-            {
-                const float rotated_x = x * steer_cos + z * steer_sin;
-                const float rotated_z = -x * steer_sin + z * steer_cos;
-                x = rotated_x;
-                z = rotated_z;
-            }
-
-            x += part->pivot[0];
-            y += part->pivot[1];
-            z += part->pivot[2];
-
-            world->position[0] = pose.position[0] +
-                pose.right[0] * x + pose.forward[0] * z;
-            world->position[1] = pose.position[1] + y;
-            world->position[2] = pose.position[2] +
-                pose.right[2] * x + pose.forward[2] * z;
-
-            float brightness = 1.0f;
-            if (part_index == NSX_TAILLAMP)
-                brightness = input != NULL && input->brake
-                    ? NSX_TAIL_BRAKE
-                    : (headlights_on ? NSX_TAIL_ON : NSX_TAIL_OFF);
-            else if (is_lens && !headlights_on)
-                brightness = 0.18f;
-
-            world->color[0] = fminf(1.0f, local->color[0] * brightness);
-            world->color[1] = fminf(1.0f, local->color[1] * brightness);
-            world->color[2] = fminf(1.0f, local->color[2] * brightness);
-            world->color[3] = local->color[3];
-            world->texcoord[0] = local->texcoord[0];
-            world->texcoord[1] = local->texcoord[1];
+            const float rotation_cos = is_wheel ? wheel_cos : pod_cos;
+            const float rotation_sin = is_wheel ? wheel_sin : pod_sin;
+            const float rotated_y = y * rotation_cos - z * rotation_sin;
+            const float rotated_z = y * rotation_sin + z * rotation_cos;
+            y = rotated_y;
+            z = rotated_z;
         }
+
+        if (is_front_wheel)
+        {
+            const float rotated_x = x * steer_cos + z * steer_sin;
+            const float rotated_z = -x * steer_sin + z * steer_cos;
+            x = rotated_x;
+            z = rotated_z;
+        }
+
+        x += part->pivot[0];
+        y += part->pivot[1];
+        z += part->pivot[2];
+
+        world->position[0] = pose.position[0] +
+            pose.right[0] * x + pose.forward[0] * z;
+        world->position[1] = pose.position[1] + y;
+        world->position[2] = pose.position[2] +
+            pose.right[2] * x + pose.forward[2] * z;
+
+        float brightness = 1.0f;
+        if (part_index == NSX_TAILLAMP)
+            brightness = input != NULL && input->brake
+                ? NSX_TAIL_BRAKE
+                : (headlights_on ? NSX_TAIL_ON : NSX_TAIL_OFF);
+        else if (is_lens && !headlights_on)
+            brightness = 0.18f;
+
+        world->color[0] = fminf(1.0f, local->color[0] * brightness);
+        world->color[1] = fminf(1.0f, local->color[1] * brightness);
+        world->color[2] = fminf(1.0f, local->color[2] * brightness);
+        world->color[3] = local->color[3];
+        world->texcoord[0] = local->texcoord[0];
+        world->texcoord[1] = local->texcoord[1];
     }
 
     GSPGPU_FlushDataCache(
@@ -512,22 +527,20 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_DrawArrays(GPU_TRIANGLES, (int)player_shadow_vertex_start,
                    (int)player_shadow_vertex_count);
 
-    /* The supplied NSX header contains its own red paint, trim, glass,
-       lighting and wheel colors. Draw each independently animated part. */
+    /* Use the original 10,010-vertex indexed mesh. Each part owns a
+       disjoint vertex range, so animation updates each vertex only once. */
     C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers,
+                vertex_buffer + player_car_vertex_start,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
     for (size_t part_index = 0; part_index < NSX_PART_COUNT; part_index++)
     {
-        if (player_car_part_count[part_index] == 0)
-            continue;
-
-        BufInfo_Init(&render_buffers);
-        BufInfo_Add(&render_buffers,
-                    vertex_buffer + player_car_part_start[part_index],
-                    sizeof(RenderVertex), 3, 0x210);
-        C3D_SetBufInfo(&render_buffers);
-        C3D_DrawArrays(GPU_TRIANGLES, 0,
-                       (int)player_car_part_count[part_index]);
+        const NsxPart* part = &nsx_parts[part_index];
+        C3D_DrawElements(GPU_TRIANGLES, part->count, C3D_UNSIGNED_SHORT,
+                         nsx_index_buffer + part->first);
     }
 
     if (effect_vertex_count > 0)
@@ -663,6 +676,15 @@ bool render_init(void)
 
     memcpy(vertex_buffer, scene_vertices, scene_vertex_count * sizeof(RenderVertex));
 
+    nsx_index_buffer = (uint16_t*)linearAlloc(
+        NSX_INDEX_COUNT * sizeof(uint16_t));
+    if (nsx_index_buffer == NULL)
+        return false;
+    memcpy(nsx_index_buffer, nsx_indices,
+           NSX_INDEX_COUNT * sizeof(uint16_t));
+    GSPGPU_FlushDataCache(
+        nsx_index_buffer, (u32)(NSX_INDEX_COUNT * sizeof(uint16_t)));
+
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, vertex_buffer, sizeof(RenderVertex), 3, 0x210);
 
@@ -720,6 +742,12 @@ void render_exit(void)
         linearFree(effect_buffer);
         effect_buffer = NULL;
         effect_vertex_count = 0;
+    }
+
+    if (nsx_index_buffer != NULL)
+    {
+        linearFree(nsx_index_buffer);
+        nsx_index_buffer = NULL;
     }
 
     if (vertex_buffer != NULL)
