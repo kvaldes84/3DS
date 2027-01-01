@@ -24,6 +24,12 @@ jobs:
         with:
           lfs: true
 
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender libegl1 libgl1-mesa-dri
+          blender --version
+
       - name: Verify and inspect supplied low-poly NSX OBJ
         run: |
           test -s assets/source/vehicles/nsx/nsx_lowpoly.obj
@@ -33,12 +39,6 @@ jobs:
             --python tools/asset_pipeline/inspect_nsx_lowpoly.py -- \
             --source assets/source/vehicles/nsx/nsx_lowpoly.obj \
             --output-dir build/nsx-lowpoly-inspection
-
-      - name: Install Blender
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y blender libegl1 libgl1-mesa-dri
-          blender --version
 
       - name: Render untouched NSX source inspection views
         run: |
