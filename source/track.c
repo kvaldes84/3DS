@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#define TRACK_MAX_SAMPLES 1536u
+#define TRACK_MAX_SAMPLES 2048u
 #define TRACK_MAX_VERTICES 65536u
 #define TRACK_ROAD_WIDTH 12.0f
 #define TRACK_SHOULDER_WIDTH 1.5f
@@ -82,41 +82,51 @@ static const TrackDefinition north_ridge_circuit =
  * historical trace. The route sequence follows the documented Shoreline /
  * Toyota / central garage / Seaside / return topology. Coordinates are metres.
  */
+/*
+ * Long Beach 1983 route traced from the 1983 course diagram and scaled to
+ * the documented 3,275 m centreline. The lower Shoreline Drive sweep, west
+ * hairpin/Pine-Michelob section, Seaside Way straight and east-end hairpin
+ * are retained as distinct geographic features. The trace remains an
+ * arcade approximation because the published map is schematic, not surveyed.
+ */
 static const TrackControlPoint long_beach_control_points[] =
 {
     { 0.000f, 0.0f, 0.000f },
-    { 204.932f, 0.0f, 0.000f },
-    { 409.864f, 0.0f, 0.000f },
-    { 510.053f, 0.0f, -22.770f },
-    { 592.026f, 0.0f, -91.081f },
-    { 628.459f, 0.0f, -200.378f },
-    { 610.242f, 0.0f, -300.567f },
-    { 546.486f, 0.0f, -355.216f },
-    { 473.621f, 0.0f, -373.432f },
-    { 409.864f, 0.0f, -364.324f },
-    { 373.432f, 0.0f, -318.783f },
-    { 355.216f, 0.0f, -245.919f },
-    { 318.783f, 0.0f, -209.486f },
-    { 255.027f, 0.0f, -200.378f },
-    { 209.486f, 0.0f, -227.702f },
-    { 182.162f, 0.0f, -300.567f },
-    { 109.297f, 0.0f, -355.216f },
-    { 36.432f, 0.0f, -373.432f },
-    { -72.865f, 0.0f, -364.324f },
-    { -163.946f, 0.0f, -337.000f },
-    { -236.811f, 0.0f, -273.243f },
-    { -273.243f, 0.0f, -182.162f },
-    { -282.351f, 0.0f, -72.865f },
-    { -273.243f, 0.0f, 72.865f },
-    { -245.919f, 0.0f, 163.946f },
-    { -191.270f, 0.0f, 227.702f },
-    { -118.405f, 0.0f, 255.027f },
-    { -36.432f, 0.0f, 255.027f },
-    { 45.540f, 0.0f, 236.811f },
-    { 118.405f, 0.0f, 209.486f },
-    { 182.162f, 0.0f, 163.946f },
-    { 227.702f, 0.0f, 91.081f },
-    { 245.919f, 0.0f, 36.432f }
+    { -81.741f, 0.0f, -40.002f },
+    { -169.785f, 0.0f, -63.183f },
+    { -260.491f, 0.0f, -71.555f },
+    { -351.548f, 0.0f, -68.090f },
+    { -441.814f, 0.0f, -55.476f },
+    { -530.824f, 0.0f, -35.816f },
+    { -618.468f, 0.0f, -10.734f },
+    { -704.797f, 0.0f, 18.568f },
+    { -789.949f, 0.0f, 51.138f },
+    { -874.120f, 0.0f, 86.172f },
+    { -960.555f, 0.0f, 111.743f },
+    { -1020.012f, 0.0f, 178.902f },
+    { -1029.045f, 0.0f, 268.148f },
+    { -984.236f, 0.0f, 345.858f },
+    { -902.474f, 0.0f, 382.753f },
+    { -814.896f, 0.0f, 363.953f },
+    { -727.192f, 0.0f, 386.372f },
+    { -643.904f, 0.0f, 423.424f },
+    { -555.146f, 0.0f, 441.761f },
+    { -464.193f, 0.0f, 439.892f },
+    { -373.023f, 0.0f, 440.411f },
+    { -281.855f, 0.0f, 439.431f },
+    { -190.699f, 0.0f, 437.695f },
+    { -99.541f, 0.0f, 435.970f },
+    { -8.373f, 0.0f, 435.089f },
+    { 82.794f, 0.0f, 435.982f },
+    { 173.884f, 0.0f, 439.729f },
+    { 264.706f, 0.0f, 447.607f },
+    { 348.395f, 0.0f, 416.615f },
+    { 391.434f, 0.0f, 338.429f },
+    { 372.849f, 0.0f, 251.136f },
+    { 301.695f, 0.0f, 197.261f },
+    { 219.937f, 0.0f, 162.229f },
+    { 147.367f, 0.0f, 107.054f },
+    { 75.634f, 0.0f, 50.783f }
 };
 
 static const TrackDefinition long_beach_circuit =
