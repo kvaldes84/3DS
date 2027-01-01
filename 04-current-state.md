@@ -129,9 +129,9 @@ Any integrated asset must retain its source and license record, be converted to 
 ## Long Beach 1983 street circuit — current development branch
 
 - Feature branch: `track/long-beach-city-environment`; PR #5 is draft and stacked on PR #4. Both remain unmerged pending Azahar validation.
-- Latest previously successful build before the latest land expansion: #269, commit `3ac6d471b9114a57506a708c6e243ad8f14cc754`.
+- Latest successful build including expanded land and downtown building coverage: #272, commit `00096ed0c014a50d01cb543de05fa04a9f69dcfe`.
 - Latest work extends the Long Beach urban ground grid to 2.7 km × 1.4 km, moves the seawall and harbor edge south, extends piers into the harbor, and adds eight more low-detail CC0 commercial building instances on the opposite side of the route.
 - Environment uses ten converted CC0 Kenney source models plus custom period-inspired Hyatt Regency, Convention Center, Arena, lagoon, bridges and underpasses. Conversion is offline; runtime meshes use vertex colours.
 - Route is a 36-control-point, clockwise 3,275 m map-traced approximation using the 1983 event map, contemporary race report, official Grand Prix media guide, FIA historical overview, circuit archive and 1981 California State Lands Commission site plan.
 - CI validates source mesh, track geometry, route geometry, compilation and package output. It does not validate environment vertex count at runtime, 3DS frame pacing or visual quality.
-- Latest land expansion build #271 is pending. No Azahar test of the expanded city scene has been reported; top-screen corruption and scene visibility remain runtime acceptance checks.
+- Latest street-marking/catch-fence build is pending. No Azahar test of the expanded city scene has been reported; top-screen corruption and scene visibility remain runtime acceptance checks.
