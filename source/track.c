@@ -327,7 +327,7 @@ static bool build_samples(void)
 static void build_distance_table(void)
 {
     const size_t sample_count =
-        north_ridge_circuit.control_point_count *
+        active_track->control_point_count *
         north_ridge_circuit.samples_per_span;
 
     sample_distances[0] = 0.0f;
@@ -356,7 +356,7 @@ static void build_distance_table(void)
 static bool build_mesh(void)
 {
     const size_t sample_count =
-        north_ridge_circuit.control_point_count *
+        active_track->control_point_count *
         north_ridge_circuit.samples_per_span;
     const float half_width = active_track->road_width * 0.5f;
     const float outer_width = half_width + active_track->shoulder_width;
@@ -557,7 +557,7 @@ bool track_sample(float distance, float lateral_offset, TrackPose* pose)
         wrapped_distance += track_length;
 
     const size_t sample_count =
-        north_ridge_circuit.control_point_count *
+        active_track->control_point_count *
         north_ridge_circuit.samples_per_span;
 
     size_t low = 0u;
