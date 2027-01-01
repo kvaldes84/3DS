@@ -5,8 +5,6 @@
 #include "track.h"
 
 #define ENVIRONMENT_MAX_VERTICES 32768u
-#define PI_F 3.14159265359f
-
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
 static size_t environment_vertex_count;
 static bool environment_ready;
@@ -84,6 +82,13 @@ static void terrain_point(float x, float z, float lift, float output[3])
     output[0] = x;
     output[1] = track_ground_height(x, z) + lift;
     output[2] = z;
+}
+
+static void point_on_ground_pose(const TrackPose* pose, float lateral,
+                                 float height, float forward, float output[3])
+{
+    point_on_pose(pose, lateral, 0.0f, forward, output);
+    output[1] = track_ground_height(output[0], output[2]) + height;
 }
 
 static void build_inland_terrain(void)
@@ -289,9 +294,9 @@ static void add_pine_tree(const TrackPose* pose, float height, float width)
         const float angle = (float)i * 1.57079632679f;
         const float dx = cosf(angle) * trunk;
         const float dz = sinf(angle) * trunk;
-        point_on_pose(pose, dx, 0.0f, dz, trunk_base[i]);
-        point_on_pose(pose, dx * 0.55f, height * 0.48f,
-                      dz * 0.55f, trunk_top[i]);
+        point_on_ground_pose(pose, dx, 0.03f, dz, trunk_base[i]);
+        point_on_ground_pose(pose, dx * 0.55f, height * 0.48f,
+                             dz * 0.55f, trunk_top[i]);
     }
 
     for (unsigned i = 0; i < 4u; i++)
@@ -306,13 +311,13 @@ static void add_pine_tree(const TrackPose* pose, float height, float width)
         float ring[8][3];
         float apex[3];
 
-        point_on_pose(pose, 0.0f, base_height + height * 0.30f,
-                      0.0f, apex);
+        point_on_ground_pose(pose, 0.0f, base_height + height * 0.30f,
+                             0.0f, apex);
         for (unsigned slice = 0; slice < 8u; slice++)
         {
             const float angle = (float)slice * 0.78539816339f;
-            point_on_pose(pose, cosf(angle) * radius, base_height,
-                          sinf(angle) * radius, ring[slice]);
+            point_on_ground_pose(pose, cosf(angle) * radius, base_height,
+                                 sinf(angle) * radius, ring[slice]);
         }
 
         const float shade = 0.23f + tier * 0.025f;
@@ -329,16 +334,16 @@ static void add_tree_billboard(const TrackPose* pose,
                                float height, float width)
 {
     float base[3], top[3], left[3], right[3];
-    point_on_pose(pose, 0.0f, 0.0f, 0.0f, base);
-    point_on_pose(pose, 0.0f, height, 0.0f, top);
-    point_on_pose(pose, -width * 0.5f, height * 0.20f, 0.0f, left);
-    point_on_pose(pose, width * 0.5f, height * 0.20f, 0.0f, right);
+    point_on_ground_pose(pose, 0.0f, 0.03f, 0.0f, base);
+    point_on_ground_pose(pose, 0.0f, height, 0.0f, top);
+    point_on_ground_pose(pose, -width * 0.5f, height * 0.20f, 0.0f, left);
+    point_on_ground_pose(pose, width * 0.5f, height * 0.20f, 0.0f, right);
     add_quad(base, left, top, right, 0.035f, 0.20f, 0.10f);
 
-    point_on_pose(pose, 0.0f, 0.0f, 0.0f, base);
-    point_on_pose(pose, 0.0f, height, 0.0f, top);
-    point_on_pose(pose, 0.0f, height * 0.20f, -width * 0.5f, left);
-    point_on_pose(pose, 0.0f, height * 0.20f, width * 0.5f, right);
+    point_on_ground_pose(pose, 0.0f, 0.03f, 0.0f, base);
+    point_on_ground_pose(pose, 0.0f, height, 0.0f, top);
+    point_on_ground_pose(pose, 0.0f, height * 0.20f, -width * 0.5f, left);
+    point_on_ground_pose(pose, 0.0f, height * 0.20f, width * 0.5f, right);
     add_quad(base, left, top, right, 0.045f, 0.24f, 0.12f);
 }
 
@@ -398,8 +403,10 @@ static void add_box(const TrackPose* pose, float center_lateral,
 
     for (unsigned i = 0; i < 4u; i++)
     {
-        point_on_pose(pose, lateral[i], 0.0f, forward[i], p[i]);
-        point_on_pose(pose, lateral[i], height, forward[i], p[i + 4u]);
+        point_on_ground_pose(pose, lateral[i], 0.05f, forward[i], p[i]);
+        p[i + 4u][0] = p[i][0];
+        p[i + 4u][1] = p[i][1] + height;
+        p[i + 4u][2] = p[i][2];
     }
 
     add_quad(p[0], p[1], p[2], p[3], red * 0.72f, green * 0.72f, blue * 0.72f);
@@ -419,17 +426,17 @@ static void add_garage(const TrackPose* pose, float lateral,
     const float face_lateral = lateral -
         (lateral > 0.0f ? 9.02f : -9.02f);
     float a[3], b[3], c[3], d[3];
-    point_on_pose(pose, face_lateral, 0.25f, forward - 5.2f, a);
-    point_on_pose(pose, face_lateral, 0.25f, forward + 5.2f, b);
-    point_on_pose(pose, face_lateral, 4.2f, forward + 5.2f, c);
-    point_on_pose(pose, face_lateral, 4.2f, forward - 5.2f, d);
+    point_on_ground_pose(pose, face_lateral, 0.30f, forward - 5.2f, a);
+    point_on_ground_pose(pose, face_lateral, 0.30f, forward + 5.2f, b);
+    point_on_ground_pose(pose, face_lateral, 4.25f, forward + 5.2f, c);
+    point_on_ground_pose(pose, face_lateral, 4.25f, forward - 5.2f, d);
     add_quad(a, b, c, d, 0.15f, 0.18f, 0.19f);
 
     /* Garage-number panel, rendered as a clean coloured fascia. */
-    point_on_pose(pose, face_lateral, 4.65f, forward - 2.2f, a);
-    point_on_pose(pose, face_lateral, 4.65f, forward + 2.2f, b);
-    point_on_pose(pose, face_lateral, 5.45f, forward + 2.2f, c);
-    point_on_pose(pose, face_lateral, 5.45f, forward - 2.2f, d);
+    point_on_ground_pose(pose, face_lateral, 4.70f, forward - 2.2f, a);
+    point_on_ground_pose(pose, face_lateral, 4.70f, forward + 2.2f, b);
+    point_on_ground_pose(pose, face_lateral, 5.50f, forward + 2.2f, c);
+    point_on_ground_pose(pose, face_lateral, 5.50f, forward - 2.2f, d);
     const float accent = (index & 1u) ? 0.78f : 0.82f;
     add_quad(a, b, c, d, accent, 0.18f, 0.10f);
 }
@@ -532,24 +539,31 @@ static void build_grandstand(const TrackPose* pose, float lateral)
 {
     /* Five stepped seating rows and a light roof create a permanent venue
        silhouette without skeletal crowd or expensive transparent materials. */
+    add_box(pose, lateral, 0.0f, 30.0f, 20.0f, 0.65f,
+            0.28f, 0.30f, 0.30f);
     for (unsigned row = 0; row < 5u; row++)
     {
-        const float row_lateral = lateral;
         const float row_forward = ((float)row - 2.0f) * 7.0f;
-        add_box(pose, row_lateral, row_forward, 29.0f, 3.2f,
-                1.4f + (float)row * 0.75f,
+        add_box(pose, lateral, row_forward, 29.0f, 2.6f,
+                2.0f + (float)row * 0.95f,
                 0.34f + row * 0.025f, 0.37f + row * 0.025f,
                 0.39f + row * 0.025f);
     }
 
-    add_box(pose, lateral, 0.0f, 31.0f, 19.0f, 9.5f,
-            0.34f, 0.35f, 0.34f);
+    add_box(pose, lateral - 30.0f, -18.0f, 0.6f, 0.6f, 8.5f,
+            0.42f, 0.43f, 0.42f);
+    add_box(pose, lateral + 30.0f, -18.0f, 0.6f, 0.6f, 8.5f,
+            0.42f, 0.43f, 0.42f);
+    add_box(pose, lateral - 30.0f, 18.0f, 0.6f, 0.6f, 8.5f,
+            0.42f, 0.43f, 0.42f);
+    add_box(pose, lateral + 30.0f, 18.0f, 0.6f, 0.6f, 8.5f,
+            0.42f, 0.43f, 0.42f);
 
     float a[3], b[3], c[3], d[3];
-    point_on_pose(pose, lateral - 33.0f, 10.0f, -22.0f, a);
-    point_on_pose(pose, lateral + 33.0f, 10.0f, -22.0f, b);
-    point_on_pose(pose, lateral + 33.0f, 10.0f, 22.0f, c);
-    point_on_pose(pose, lateral - 33.0f, 10.0f, 22.0f, d);
+    point_on_ground_pose(pose, lateral - 33.0f, 9.0f, -22.0f, a);
+    point_on_ground_pose(pose, lateral + 33.0f, 9.0f, -22.0f, b);
+    point_on_ground_pose(pose, lateral + 33.0f, 9.0f, 22.0f, c);
+    point_on_ground_pose(pose, lateral - 33.0f, 9.0f, 22.0f, d);
     add_quad(a, b, c, d, 0.64f, 0.66f, 0.65f);
 }
 
