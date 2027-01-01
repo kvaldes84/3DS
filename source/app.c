@@ -19,7 +19,27 @@ void app_run(void)
     osSetSpeedupEnable(true);
     gfxSet3D(true);
 
-    consoleInit(GFX_BOTTOM, NULL);
+    /*
+     * Keep the temporary circuit selector on the top screen. The bottom
+     * screen belongs to the Citro2D driving HUD and must not be initialized
+     * as a console.
+     */
+    consoleInit(GFX_TOP, NULL);
+
+    /*
+     * Do not interpret the button used to launch the .3dsx as a menu choice.
+     * Wait for a neutral controller state before accepting selector input.
+     */
+    printf("ARCADE RACER\n\n");
+    printf("Release buttons to continue...\n");
+    while (aptMainLoop())
+    {
+        hidScanInput();
+        if (hidKeysHeld() == 0)
+            break;
+        gspWaitForVBlank();
+    }
+
     int selected_track = 0;
     bool start_game = false;
 
@@ -27,6 +47,7 @@ void app_run(void)
     {
         hidScanInput();
         const u32 down = hidKeysDown();
+
         if ((down & KEY_START) != 0)
             break;
         if ((down & KEY_UP) != 0 || (down & KEY_LEFT) != 0)
@@ -37,15 +58,15 @@ void app_run(void)
             start_game = true;
 
         consoleClear();
-        printf("ARCADE RACER\\n\\n");
-        printf("SELECT CIRCUIT\\n\\n");
-        printf("%s North Ridge Circuit\\n",
+        printf("ARCADE RACER\n\n");
+        printf("SELECT CIRCUIT\n\n");
+        printf("%s North Ridge Circuit\n",
                selected_track == 0 ? ">" : " ");
-        printf("%s Long Beach 1983\\n\\n",
+        printf("%s Long Beach 1983\n\n",
                selected_track == 1 ? ">" : " ");
-        printf("D-PAD: SELECT\\n");
-        printf("A: START RACE\\n");
-        printf("START: QUIT\\n");
+        printf("UP / DOWN: SELECT\n");
+        printf("A: START RACE\n");
+        printf("START: QUIT\n");
         gspWaitForVBlank();
     }
 
