@@ -31,7 +31,7 @@ Research and source links are recorded in `docs/tracks/long-beach-1983-environme
 
 - Previous graphical menu, GPU cache-flush, initial city ground and six-building asset-import build passed in GitHub Actions run #248.
 - The converter handles ten source models across four CC0 Kenney packs. Run #269 validated conversion and a clean devkitPro build before the latest land expansion.
-- Build #272 passed on commit 00096ed0. It includes the expanded ground grid, moved seawall/harbor edge, piers, and eight additional low-detail building instances. The later catch-fencing and street-marking additions are committed separately and need their own CI run.
+- Build #274 passed on commit 3f56fbd. It includes the expanded ground grid, moved seawall/harbor edge, piers, eight additional low-detail building instances, downtown lane markings and temporary catch fencing.
 - The owner's Azahar test confirmed the previous menu and bottom HUD work, but showed top-screen corruption on the earlier Long Beach scene. The cache flush fix has compiled but still needs a fresh Azahar test.
 - The expanded ground, asset-based buildings, Hyatt/Convention Center/Arena complex, lagoon, bridges, underpasses, street markings, temporary catch fencing and corrected route have not yet been visually validated in Azahar.
 - Physical New Nintendo 3DS XL testing and full-scene frame pacing remain outstanding.
