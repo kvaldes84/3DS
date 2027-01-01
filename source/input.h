@@ -7,6 +7,7 @@ typedef struct
 {
     bool accelerate;
     bool brake;
+    bool headlights_toggle;
     float steering;
 } InputState;
 

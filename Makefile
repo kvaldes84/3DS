@@ -17,7 +17,7 @@ INCLUDES    := source include
 GRAPHICS    := gfx
 GFXBUILD    := $(BUILD)
 ROMFS       := romfs
-ASSET_HEADER := source/nsx_asset.h
+ASSET_HEADER := assets/source/vehicles/nsx/nsx_model.h
 
 APP_TITLE       := ArcadeRacer
 APP_DESCRIPTION := 3D arcade racing game
@@ -116,11 +116,6 @@ endif
 all: $(ASSET_HEADER) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
-$(ASSET_HEADER): tools/blender/build_nsx.py
-	@command -v blender >/dev/null 2>&1 || { echo "Blender is required to generate the NSX asset. Install Blender or restore the generated header from CI."; exit 1; }
-	@mkdir -p $(BUILD)/assets
-	blender --background --factory-startup --python tools/blender/build_nsx.py -- --output-dir $(BUILD)/assets --header $(ASSET_HEADER)
-
 $(BUILD):
 	@mkdir -p $@
 
@@ -137,7 +132,6 @@ endif
 clean:
 	@echo "Cleaning ArcadeRacer build outputs..."
 	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD)
-	@rm -f $(ASSET_HEADER)
 
 $(GFXBUILD)/%.t3x $(BUILD)/%.h : %.t3s
 	@echo $(notdir $<)
