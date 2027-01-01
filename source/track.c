@@ -282,16 +282,16 @@ static bool build_samples(void)
         point_count * active_track->samples_per_span;
 
     if (point_count < 4u ||
-        north_ridge_circuit.samples_per_span < 2u ||
+        active_track->samples_per_span < 2u ||
         sample_count > TRACK_MAX_SAMPLES)
         return false;
 
     for (size_t i = 0; i < sample_count; i++)
     {
-        const size_t span = i / north_ridge_circuit.samples_per_span;
-        const size_t step = i % north_ridge_circuit.samples_per_span;
+        const size_t span = i / active_track->samples_per_span;
+        const size_t step = i % active_track->samples_per_span;
         const float t = (float)step /
-                        (float)north_ridge_circuit.samples_per_span;
+                        (float)active_track->samples_per_span;
         const size_t count = point_count;
 
         const TrackControlPoint* p0 =
@@ -333,7 +333,7 @@ static void build_distance_table(void)
 {
     const size_t sample_count =
         active_track->control_point_count *
-        north_ridge_circuit.samples_per_span;
+        active_track->samples_per_span;
 
     sample_distances[0] = 0.0f;
     for (size_t i = 1; i < sample_count; i++)
@@ -362,7 +362,7 @@ static bool build_mesh(void)
 {
     const size_t sample_count =
         active_track->control_point_count *
-        north_ridge_circuit.samples_per_span;
+        active_track->samples_per_span;
     const float half_width = active_track->road_width * 0.5f;
     const float outer_width = half_width + active_track->shoulder_width;
 
@@ -563,7 +563,7 @@ bool track_sample(float distance, float lateral_offset, TrackPose* pose)
 
     const size_t sample_count =
         active_track->control_point_count *
-        north_ridge_circuit.samples_per_span;
+        active_track->samples_per_span;
 
     size_t low = 0u;
     size_t high = sample_count - 1u;
