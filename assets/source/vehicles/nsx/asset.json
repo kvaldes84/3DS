@@ -3,6 +3,8 @@
   "display_name": "1991 Acura NSX source vehicle model",
   "source_files": {
     "blend": "nsx.blend",
+    "lowpoly_obj": "nsx_lowpoly.obj",
+    "runtime_header": "nsx_model.h",
     "glb": ".glb.glb",
     "fbx": "fbx.fbx",
     "obj": "obj.obj",
@@ -23,8 +25,15 @@
     "attribution_required": null,
     "attribution_text": null
   },
+  "runtime_conversion": {
+    "vertex_count": 10010,
+    "index_count": 20847,
+    "triangles_per_eye": 6949,
+    "part_count": 10,
+    "color_description": "Formula Red R77 approximation with black roof; not a factory paint match"
+  },
   "modifications": [
-    "Converted offline from the supplied Blender master into the game's Citro3D vertex format; original files are unchanged."
+    "A Python-generated indexed Citro3D header was supplied for the low-poly NSX geometry; original source files remain unchanged."
   ],
   "notes": "The project owner has confirmed the rights needed to use the model. Exact source attribution and license metadata are not yet recorded; do not infer or invent those details."
 }

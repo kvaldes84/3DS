@@ -1,15 +1,18 @@
 # Asset pipeline tools
 
-## Supplied NSX conversion
+## Active NSX runtime asset
 
-- `audit_nsx.py` — read-only Blender audit of the supplied BLEND, GLB, FBX and OBJ files. Reports object counts, world transforms, mesh/triangle counts, material assignments, UV layers, material properties and packed images.
-- `preview_nsx_source.py` — renders inspection views of the original Blender master without saving or modifying it.
-- `convert_nsx_source.py` — the active runtime converter. Opens `assets/source/vehicles/nsx/nsx.blend`, adds non-destructive geometry-reduction modifiers, converts source coordinates and normals to the game's coordinate system, samples source material colors/textures, and writes the C vertex arrays in `source/nsx_asset.h`. It also writes a JSON report and three converted-model preview images.
+The active build uses the checked-in assets/source/vehicles/nsx/nsx_model.h file directly. GitHub Actions audits its mesh structure and then builds the application in the devkitPro container. Blender is not required by the current build.
 
-The source master is never overwritten. The Makefile and GitHub Actions use the converter to generate the player-car mesh. The devkitPro build job consumes the generated header; it does not need Blender or the large source files.
+The header contains 10,010 unique vertices, 20,847 16-bit indices, 6,949 triangles per eye, and ten independently animated parts. The runtime renderer uses indexed Citro3D draws and preserves the part pivots for wheel and headlight movement.
 
-## Current limits
+## Retained inspection and conversion tools
 
-The converter targets the existing Citro3D renderer's position/normal/color vertex format. It groups paint, glass and matte surfaces. It does not yet export a separate runtime texture or animate wheel meshes independently. These are later refinements; they are not prerequisites for rendering the converted NSX.
+These scripts are retained for source inspection and future asset experiments. They are not called by the current Makefile or build workflow.
 
-Future work may add additional LODs, optimized indexed mesh formats, runtime texture resources, and validation for other vehicle source assets. Keep all source assets unchanged and place generated outputs outside the source directory.
+- audit_nsx.py — read-only Blender audit of the supplied BLEND, GLB, FBX and OBJ files.
+- inspect_nsx_lowpoly.py — inspect the supplied low-poly OBJ and produce geometry/material reports and preview images.
+- preview_nsx_source.py — render inspection views of the original Blender master without saving or modifying it.
+- convert_nsx_obj.py and convert_nsx_source.py — previous Blender-to-Citro3D conversion experiments; neither generates the active runtime header.
+
+Do not overwrite the supplied source files. Any future converter change must preserve the original assets and pass the full New Nintendo 3DS runtime budget and visual checks.

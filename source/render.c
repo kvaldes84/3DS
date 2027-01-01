@@ -125,17 +125,6 @@ static void add_quad(float ax, float ay, float az,
 }
 
 
-static void add_quad_points(const float a[3], const float b[3],
-                              const float c[3], const float d[3],
-                              float red, float green, float blue)
-{
-    add_quad(a[0], a[1], a[2],
-             b[0], b[1], b[2],
-             c[0], c[1], c[2],
-             d[0], d[1], d[2],
-             red, green, blue);
-}
-
 static bool build_player_car(void)
 {
     player_shadow_vertex_start = scene_vertex_count;
