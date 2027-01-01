@@ -116,10 +116,10 @@ endif
 all: $(ASSET_HEADER) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
-$(ASSET_HEADER): tools/blender/build_nsx.py
-	@command -v blender >/dev/null 2>&1 || { echo "Blender is required to generate the NSX asset. Install Blender or restore the generated header from CI."; exit 1; }
-	@mkdir -p $(BUILD)/assets
-	blender --background --factory-startup --python tools/blender/build_nsx.py -- --output-dir $(BUILD)/assets --header $(ASSET_HEADER)
+$(ASSET_HEADER): tools/asset_pipeline/convert_nsx_source.py assets/source/vehicles/nsx/nsx.blend
+	@command -v blender >/dev/null 2>&1 || { echo "Blender is required to convert the supplied NSX source. Install Blender or restore the generated header from CI."; exit 1; }
+	@mkdir -p $(BUILD)/nsx-conversion
+	blender --background --factory-startup --python tools/asset_pipeline/convert_nsx_source.py -- --source assets/source/vehicles/nsx/nsx.blend --header $(ASSET_HEADER) --preview-dir $(BUILD)/nsx-conversion --report $(BUILD)/nsx-conversion/nsx-conversion.json
 
 $(BUILD):
 	@mkdir -p $@
