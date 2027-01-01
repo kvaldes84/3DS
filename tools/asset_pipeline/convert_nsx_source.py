@@ -167,6 +167,7 @@ def set_decimation(objects, depsgraph, report):
     priorities = {}
     minimums = {}
     wheel_flags = {}
+    texture_sensitive = {}
     total = 0
 
     for obj in objects:
@@ -190,6 +191,10 @@ def set_decimation(objects, depsgraph, report):
             middle / max(thin, 0.0001) > 1.65
         )
         wheel_flags[obj.name] = wheel_like
+        texture_sensitive[obj.name] = any(
+            material_image(slot.material) is not None
+            for slot in obj.material_slots if slot.material is not None
+        )
         if wheel_like:
             priorities[obj.name] = 3.8
             minimums[obj.name] = min(240, count)
@@ -240,8 +245,15 @@ def set_decimation(objects, depsgraph, report):
             continue
         planar = obj.modifiers.new("3DS conservative planar cleanup", "DECIMATE")
         planar.decimate_type = "DISSOLVE"
-        planar.angle_limit = math.radians(2.0 if wheel_flags[obj.name] else 0.25)
-        planar.delimit = {"MATERIAL", "SEAM", "SHARP", "UV"}
+        planar.angle_limit = math.radians(
+            0.75 if wheel_flags[obj.name] else 0.25
+        )
+        # UV seams are only hard constraints on objects whose source image is
+        # actually baked. Untextured geometry keeps material and sharp borders.
+        planar.delimit = (
+            {"MATERIAL", "SEAM", "SHARP", "UV"}
+            if texture_sensitive[obj.name] else {"MATERIAL", "SHARP"}
+        )
         planar_modifiers[obj.name] = planar
 
     bpy.context.view_layer.update()
@@ -268,7 +280,10 @@ def set_decimation(objects, depsgraph, report):
             else max(0.0001, targets[obj.name] / float(available_triangles))
         )
         collapse.use_collapse_triangulate = True
-        collapse.delimit = {"MATERIAL", "SEAM", "SHARP", "UV"}
+        collapse.delimit = (
+            {"MATERIAL", "SEAM", "SHARP", "UV"}
+            if texture_sensitive[obj.name] else {"MATERIAL", "SHARP"}
+        )
         collapse_modifiers[obj.name] = collapse
 
     def evaluated_triangle_counts():
@@ -310,6 +325,15 @@ def set_decimation(objects, depsgraph, report):
             break
 
     if actual_total > TARGET_TRIANGLES:
+        over_budget = {
+            name: {"triangles": actual_counts[name], "allocation": targets[name]}
+            for name in source_counts if actual_counts[name] > targets[name]
+        }
+        print("NSX triangle budget diagnostics:", json.dumps({
+            "actual_total": actual_total,
+            "limit": TARGET_TRIANGLES,
+            "over_budget_components": over_budget,
+        }, sort_keys=True))
         raise RuntimeError(
             "Final evaluated model exceeds the hard triangle budget: {} > {}".format(
                 actual_total, TARGET_TRIANGLES
@@ -326,6 +350,11 @@ def set_decimation(objects, depsgraph, report):
             "evaluated_triangles": actual_counts[obj.name],
             "component_priority": priorities[obj.name],
             "wheel_component_candidate": wheel_flags[obj.name],
+            "texture_sensitive": texture_sensitive[obj.name],
+            "source_materials": [
+                slot.material.name if slot.material else None
+                for slot in obj.material_slots
+            ],
             "source_dimensions": [
                 round(float(value), 6) for value in obj.dimensions
             ],
