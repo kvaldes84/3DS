@@ -28,8 +28,10 @@ The first correction adds a continuous urban parcel surface, street grid, waterf
 
 - **RacingCircuits.info — 1983 map**: an explicit diagram of the 1983 course with Shoreline Drive, Bridgestone, Pine Avenue, Michelob, Seaside Way, Le Gasomet and Indy Left.
   - https://www.racingcircuits.info/assets/images/maps/North%20America/USA/Long%20Beach/LongBeach-83.png
-- **Guido de Carli circuit archive**: records clockwise direction, 3,275 m and the named sequence Shoreline Drive, Camus Bridge, Toyota Corner, turns 2–4, Michelob Corner/Bridge, turn 5, Pine Avenue, turn 6, Hyatt Hotel, turns 7–8, Convention Center, Seaside Way, turn 9, Marlboro Bridge and turns 10–12.
+- **Guido de Carli circuit archive**: records clockwise direction, 3,275 m and the named sequence Shoreline Drive, Camus Bridge, Toyota Corner, turns 2–4, Michelob Corner/Bridge, turn 5, Pine Avenue, turn 6, Hyatt Hotel, turns 7–8, Convention Center, Seaside Way, turn 9, Marlboro Bridge and turns 10–12. It notes that the first four corners were unchanged from 1982 and describes the new Pine/Hyatt/Convention Center section.
   - https://gdecarli.it/php2/circuit.php?var1=834&var2=2
+- **FlyingLap historical layout notes**: identifies the 1983 bypass of the old west hairpin at the end of Shoreline Drive and the kink introduced at Linden Avenue.
+  - https://www.flyinglap.com.br/long-beach/
 - **Race Archive**: independently lists the 1983 version as a 3.275 km clockwise circuit with 18 steering events. The 12-corner and 18-turn counts use different naming/counting conventions; compound bends can be represented by multiple spline segments.
   - https://www.racearchive.net/circuits/long-beach
 
@@ -38,15 +40,15 @@ The first correction adds a continuous urban parcel surface, street grid, waterf
 The earlier 33-point spline was a length-matched gameplay loop and did not reproduce the 1983 map's distinctive proportions. It has now been replaced by a 36-point trace digitized from the 1983 RacingCircuits map, with the contemporary AROSC map and period race report used as cross-checks.
 
 The new clockwise trace preserves:
-1. Shoreline Drive front straight and relocated pit complex.
-2. Bridgestone Bend and the long sweeping Shoreline Drive section.
-3. West-end hairpin/Indy Left complex.
-4. Pine Avenue and Michelob corner section.
-5. Hyatt garage section and the compound bends through the Convention Center.
-6. Seaside Way back straight.
-7. East-end Le Gasomet hairpin and the return to Shoreline Drive.
+1. Shoreline Drive start/finish and relocated pit complex.
+2. The early Shoreline Drive corner sequence/chicane and the Linden Avenue kink.
+3. The bypass of the old west hairpin, transitioning toward Pine Avenue.
+4. Michelob Corner/Bridge and the Pine Avenue turn.
+5. Turn 6 through the Hyatt Hotel garage, followed by turns 7–8 through the Convention Center underpass.
+6. Seaside Way back straight and turn 9/Marlboro Bridge.
+7. Le Gasomet hairpin, turns 10–12 and Bridgestone Bridge on the return to Shoreline Drive.
 
-The trace is uniformly scaled to a 3,275 m Catmull-Rom centreline target. It is an arcade approximation from a schematic diagram, not a georeferenced survey. CI must verify winding, continuity, self-intersection, length and sample spacing before the route is accepted.
+The trace is uniformly scaled to a 3,275 m Catmull-Rom centreline target. The lower Shoreline section now has a right-left-right chicane, the old west hairpin is bypassed with a kink at Linden Avenue, and the east-end Le Gasomet hairpin is retained. It is an arcade approximation from a schematic diagram, not a georeferenced survey. CI verifies winding, continuity, self-intersection, length and sample spacing; Azahar must still verify that the driving line is comfortable.
 
 The following details remain estimates until a dimensioned period survey or higher-resolution period map is found:
 - exact street-centreline coordinates and corner radii;
