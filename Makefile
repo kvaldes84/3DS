@@ -120,6 +120,9 @@ endif
 all: $(ASSET_HEADER) $(CITY_ASSET_HEADER) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
+$(CITY_ASSET_HEADER): $(CITY_ASSET_FILES) $(CITY_ASSET_CONVERTER)
+	python3 $(CITY_ASSET_CONVERTER) --asset-root $(CITY_ASSET_ROOT) --output $@
+
 $(BUILD):
 	@mkdir -p $@
 
