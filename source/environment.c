@@ -666,6 +666,10 @@ static void add_world_quad(float x0, float z0, float x1, float z1,
     add_quad(a, b, c, d, red, green, blue);
 }
 
+static void add_world_box(float x0, float y0, float z0,
+                           float x1, float y1, float z1,
+                           float red, float green, float blue);
+
 static void build_long_beach_ground(void)
 {
     /* A continuous city parcel surface now fills the entire circuit footprint.
