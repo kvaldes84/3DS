@@ -368,7 +368,8 @@ def set_decimation(objects, depsgraph, report):
         while actual_total > TARGET_TRIANGLES and adjustment_passes < 48:
             candidates = [
                 name for name in source_counts
-                if priorities[name] <= priority_limit and actual_counts[name] > 0
+                if name in collapse_modifiers
+                and priorities[name] <= priority_limit and actual_counts[name] > 0
                 and (not wheel_flags[name] or priority_limit >= 5.0)
             ]
             if not candidates:
