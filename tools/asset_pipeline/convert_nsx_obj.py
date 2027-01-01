@@ -417,8 +417,8 @@ def main():
     report["diagnostic_material_inventory"] = {
         "obj_material_names": imported_names,
         "obj_source_usage": obj_material_usage,
-        "blender_material_names": sorted(mat.name for mat in bpy.data.materials
-                                         if mat.name.lower() in source_materials),
+        "blender_material_names": sorted(
+            mat.name[len("__NSX_SOURCE__"):] for mat in source_materials.values()),
         "packed_images": [
             {"name": image.name, "size": list(image.size),
              "packed": bool(image.packed_file), "filepath": image.filepath,
@@ -426,11 +426,12 @@ def main():
             for image in bpy.data.images
         ],
         "blend_material_details": [
-            {"name": mat.name, "diffuse_color": list(mat.diffuse_color),
+            {"name": mat.name[len("__NSX_SOURCE__"):],
+             "diffuse_color": list(mat.diffuse_color),
              "image": material_image(mat).name if material_image(mat) else None,
              "image_size": list(material_image(mat).size) if material_image(mat) else None,
              "node_graph": material_node_graph(mat)}
-            for mat in bpy.data.materials if mat.name.lower() in source_materials
+            for mat in source_materials.values()
         ],
         "obj_slot_usage": [
             {"object": obj.name, "slots": [
