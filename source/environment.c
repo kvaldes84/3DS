@@ -1,6 +1,7 @@
 #include "environment.h"
 
 #include <math.h>
+#include <string.h>
 
 #include "track.h"
 
@@ -651,22 +652,85 @@ static void build_marshal_posts_and_signage(void)
     }
 }
 
+
+/* Compact period-inspired waterfront and downtown skyline for the provisional
+   Long Beach layout. Repeated box meshes keep the 3DS vertex budget bounded. */
+static void build_long_beach_cityscape(void)
+{
+    const float road_edge = track_get_road_width() * 0.5f;
+    const float length = track_get_length();
+
+    for (unsigned i = 0; i < 28u; i++)
+    {
+        const float distance = 95.0f + (length - 190.0f) *
+            (float)i / 28.0f;
+        TrackPose pose;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+
+        const float side = (i & 1u) ? -1.0f : 1.0f;
+        const float height_a = 14.0f + (float)((i * 7u) % 23u);
+        const float height_b = 20.0f + (float)((i * 11u) % 31u);
+        const float offset_a = side * (road_edge + 24.0f);
+        const float offset_b = -side * (road_edge + 58.0f);
+
+        add_box(&pose, offset_a, 0.0f, 10.0f, 16.0f, height_a,
+                0.58f, 0.60f, 0.59f);
+        add_box(&pose, offset_b, 4.0f, 15.0f, 21.0f, height_b,
+                0.68f, 0.66f, 0.60f);
+
+        /* Dark window bands suggest the period office / hotel facades. */
+        add_box(&pose, offset_a, 0.0f, 10.04f, 16.1f, height_a * 0.72f,
+                0.20f, 0.29f, 0.34f);
+        add_box(&pose, offset_b, 4.0f, 15.04f, 21.1f, height_b * 0.68f,
+                0.22f, 0.31f, 0.36f);
+    }
+
+    /* Low waterfront structures, piers and marina-side blocks. */
+    for (unsigned i = 0; i < 10u; i++)
+    {
+        TrackPose pose;
+        const float distance = length * (0.52f + 0.035f * (float)i);
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+        add_box(&pose, track_get_interior_side() *
+                (road_edge + 92.0f), 0.0f, 24.0f, 30.0f, 5.0f,
+                0.72f, 0.68f, 0.55f);
+    }
+}
+
 bool environment_init(void)
 {
     environment_ready = false;
     environment_vertex_count = 0;
 
-    if (track_get_length() < 3300.0f)
+    const bool long_beach =
+        strcmp(track_get_id(), "long_beach_1983") == 0;
+
+    if (track_get_length() < 3000.0f)
         return false;
 
-    build_inland_terrain();
-    build_grass_verges();
-    build_gravel_runoff();
-    build_safety_barriers();
-    build_woodland();
-    build_pit_lane_and_paddock();
-    build_start_finish();
-    build_marshal_posts_and_signage();
+    if (long_beach)
+    {
+        build_grass_verges();
+        build_gravel_runoff();
+        build_safety_barriers();
+        build_long_beach_cityscape();
+        build_pit_lane_and_paddock();
+        build_start_finish();
+        build_marshal_posts_and_signage();
+    }
+    else
+    {
+        build_inland_terrain();
+        build_grass_verges();
+        build_gravel_runoff();
+        build_safety_barriers();
+        build_woodland();
+        build_pit_lane_and_paddock();
+        build_start_finish();
+        build_marshal_posts_and_signage();
+    }
 
     TrackPose main_stand_pose;
     TrackPose corner_stand_pose;
