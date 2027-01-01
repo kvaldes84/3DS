@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""Convert the supplied Blender NSX master into a compact Citro3D C mesh.
+
+The source .blend is opened read-only and is never saved over. Geometry is
+transformed to the game's X-right/Y-up/Z-forward convention, reduced with
+material-boundary-aware Decimate modifiers, and emitted as flat C vertex arrays.
+Source material colors and image textures are sampled into per-corner colors;
+the existing renderer supplies its low-cost paint/glass matcap response.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Vector
+
+PAINT_MATERIAL_NAMES = {"material.011"}
+TARGET_TRIANGLES = 7600
+MIN_OBJECT_TRIANGLES = 64
+PAINT = "paint"
+MATTE = "matte"
+GLASS = "glass"
+
+
+def parse_args():
+    values = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source", required=True)
+    parser.add_argument("--header", required=True)
+    parser.add_argument("--preview-dir", required=True)
+    parser.add_argument("--report", required=True)
+    return parser.parse_args(values)
+
+
+def color_from_material(material):
+    if material is None:
+        return (0.42, 0.45, 0.50, 1.0)
+    color = tuple(float(value) for value in material.diffuse_color)
+    if len(color) < 4:
+        color = (*color[:3], 1.0)
+    return color
+
+
+def material_image(material):
+    if material is None or not material.use_nodes or material.node_tree is None:
+        return None
+    principled = next((node for node in material.node_tree.nodes
+                       if node.type == "BSDF_PRINCIPLED"), None)
+    if principled is None:
+        return None
+    base = principled.inputs.get("Base Color")
+    if base is None or not base.is_linked:
+        return None
+    for link in base.links:
+        node = link.from_node
+        if node.type == "TEX_IMAGE" and node.image and node.image.size[0] > 0:
+            return node.image
+    return None
+
+
+def classify_material(material):
+    if material is None:
+        return MATTE
+    name = material.name.lower()
+    alpha = float(material.diffuse_color[3])
+    transmission = 0.0
+    if material.use_nodes and material.node_tree:
+        principled = next((node for node in material.node_tree.nodes
+                           if node.type == "BSDF_PRINCIPLED"), None)
+        if principled:
+            socket = principled.inputs.get("Transmission Weight")
+            if socket is None:
+                socket = principled.inputs.get("Transmission")
+            if socket is not None:
+                transmission = float(socket.default_value)
+            alpha_socket = principled.inputs.get("Alpha")
+            if alpha_socket is not None:
+                alpha = min(alpha, float(alpha_socket.default_value))
+    if any(token in name for token in ("glass", "window", "windshield", "glazing")):
+        return GLASS
+    if alpha < 0.96 or transmission > 0.05:
+        return GLASS
+    if name in PAINT_MATERIAL_NAMES or any(
+            token in name for token in ("carpaint", "body_paint", "paint_body")):
+        return PAINT
+    return MATTE
+
+
+def image_pixels(image, cache):
+    if image.name not in cache:
+        cache[image.name] = list(image.pixels[:])
+    return cache[image.name]
+
+
+def sample_image(image, uv, cache):
+    width, height = int(image.size[0]), int(image.size[1])
+    if width <= 0 or height <= 0:
+        return None
+    pixels = image_pixels(image, cache)
+    u = float(uv[0]) % 1.0
+    v = float(uv[1]) % 1.0
+    x = min(width - 1, max(0, int(u * (width - 1))))
+    y = min(height - 1, max(0, int((1.0 - v) * (height - 1))))
+    index = (y * width + x) * 4
+    return tuple(float(pixels[index + channel]) for channel in range(4))
+
+
+def world_bounds(objects, depsgraph):
+    points = []
+    for obj in objects:
+        if obj.type != "MESH" or obj.hide_render:
+            continue
+        evaluated = obj.evaluated_get(depsgraph)
+        points.extend(evaluated.matrix_world @ Vector(corner)
+                      for corner in evaluated.bound_box)
+    if not points:
+        raise RuntimeError("The source Blender scene contains no visible mesh geometry.")
+    minimum = Vector(tuple(min(point[i] for point in points) for i in range(3)))
+    maximum = Vector(tuple(max(point[i] for point in points) for i in range(3)))
+    return minimum, maximum
+
+
+def set_decimation(objects, depsgraph, report):
+    source_counts = {}
+    total = 0
+    for obj in objects:
+        if obj.type != "MESH" or obj.hide_render:
+            continue
+        evaluated = obj.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        mesh.calc_loop_triangles()
+        count = len(mesh.loop_triangles)
+        evaluated.to_mesh_clear()
+        if count:
+            source_counts[obj.name] = count
+            total += count
+
+    if total == 0:
+        raise RuntimeError("No source triangles were found.")
+    ratio = TARGET_TRIANGLES / float(total)
+    for obj in objects:
+        if obj.name not in source_counts:
+            continue
+        count = source_counts[obj.name]
+        if count <= MIN_OBJECT_TRIANGLES:
+            continue
+        target = min(count, max(MIN_OBJECT_TRIANGLES, int(round(count * ratio))))
+        if target >= count:
+            continue
+        modifier = obj.modifiers.new("3DS source conversion reduction", "DECIMATE")
+        modifier.decimate_type = "COLLAPSE"
+        modifier.ratio = max(0.0001, min(1.0, target / float(count)))
+        modifier.use_collapse_triangulate = True
+        modifier.delimit = {"MATERIAL"}
+        report["objects"][obj.name] = {
+            "source_triangles": count,
+            "target_triangles": target,
+            "ratio": round(modifier.ratio, 7),
+        }
+    report["source_triangle_count"] = total
+
+
+def export_header(objects, depsgraph, bounds, header_path, report):
+    minimum, maximum = bounds
+    width = maximum.x - minimum.x
+    if width <= 0.0001:
+        raise RuntimeError("Source model has an invalid width.")
+    scale = 1.8 / width
+    center_x = (minimum.x + maximum.x) * 0.5
+    center_y = (minimum.y + maximum.y) * 0.5
+    groups = {PAINT: [], MATTE: [], GLASS: []}
+    pixel_cache = {}
+    output_triangles = 0
+
+    for obj in objects:
+        if obj.type != "MESH" or obj.hide_render:
+            continue
+        evaluated = obj.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        mesh.calc_loop_triangles()
+        matrix = evaluated.matrix_world
+        normal_matrix = matrix.to_3x3().inverted().transposed()
+        uv_data = mesh.uv_layers.active.data if mesh.uv_layers.active else None
+
+        for triangle in mesh.loop_triangles:
+            material = (mesh.materials[triangle.material_index]
+                        if triangle.material_index < len(mesh.materials) else None)
+            category = classify_material(material)
+            base_color = color_from_material(material)
+            image = material_image(material)
+            for loop_index in triangle.loops:
+                loop = mesh.loops[loop_index]
+                world = matrix @ mesh.vertices[loop.vertex_index].co
+                normal = normal_matrix @ loop.normal
+                if normal.length > 0.00001:
+                    normal.normalize()
+                position = (
+                    (world.x - center_x) * scale,
+                    (world.z - minimum.z) * scale,
+                    -(world.y - center_y) * scale,
+                )
+                normal_game = (normal.x, normal.z, -normal.y)
+                color = base_color
+                if image is not None and uv_data is not None:
+                    sampled = sample_image(image, uv_data[loop_index].uv, pixel_cache)
+                    if sampled is not None:
+                        color = sampled
+                groups[category].append((position, normal_game, color))
+            output_triangles += 1
+        evaluated.to_mesh_clear()
+
+    total_vertices = sum(len(vertices) for vertices in groups.values())
+    if total_vertices == 0:
+        raise RuntimeError("Conversion produced no vertex data.")
+    if total_vertices > 36000:
+        raise RuntimeError(
+            "Converted model exceeds safe initial budget (36,000 vertices): {}".format(
+                total_vertices))
+
+    os.makedirs(os.path.dirname(os.path.abspath(header_path)), exist_ok=True)
+    with open(header_path, "w", encoding="utf-8") as output:
+        output.write("/* Generated from the supplied NSX Blender master. Do not edit. */\n")
+        output.write("#ifndef ARCADRACER_NSX_ASSET_H\n#define ARCADRACER_NSX_ASSET_H\n")
+        output.write("typedef struct { float position[3]; float normal[3]; float color[3]; } NsxAssetVertex;\n")
+        for category in (PAINT, MATTE, GLASS):
+            vertices = groups[category]
+            output.write("static const NsxAssetVertex nsx_{}_vertices[] = {{\n".format(category))
+            for position, normal, color in vertices:
+                values = (*position, *normal, *color[:3])
+                output.write("{" + ",".join("{:.6f}f".format(value) for value in values) + "},\n")
+            output.write("};\n")
+            output.write("#define NSX_{}_VERTEX_COUNT {}u\n".format(
+                category.upper(), len(vertices)))
+    report["output_triangle_count"] = output_triangles
+    report["output_vertex_count"] = total_vertices
+    report["groups"] = {name: len(vertices) for name, vertices in groups.items()}
+    report["normalization"] = {
+        "source_bounds_min": [round(float(v), 6) for v in minimum],
+        "source_bounds_max": [round(float(v), 6) for v in maximum],
+        "source_dimensions": [round(float(maximum[i] - minimum[i]), 6) for i in range(3)],
+        "target_width_m": 1.8,
+        "scale": round(scale, 7),
+        "source_forward_axis": "-Y",
+        "game_forward_axis": "+Z",
+    }
+
+
+def render_preview(scene, bounds, output_dir):
+    os.makedirs(output_dir, exist_ok=True)
+    minimum, maximum = bounds
+    center = (minimum + maximum) * 0.5
+    size = maximum - minimum
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.render.resolution_x = 960
+    scene.render.resolution_y = 720
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.studio_light = "paint.sl"
+    scene.display.shading.color_type = "MATERIAL"
+    scene.display.shading.show_shadows = True
+    scene.display.shading.show_cavity = True
+    scene.display.shading.cavity_type = "BOTH"
+    scene.display.shading.background_type = "WORLD"
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new("NSX Converted Preview World")
+    scene.world.color = (0.055, 0.065, 0.085)
+
+    camera_data = bpy.data.cameras.new("NSX Converted Preview Camera")
+    camera = bpy.data.objects.new("NSX Converted Preview Camera", camera_data)
+    scene.collection.objects.link(camera)
+    camera_data.type = "ORTHO"
+    camera_data.ortho_scale = max(size.x, size.y, size.z) * 1.42
+    scene.camera = camera
+    radius = max(size.length * 1.15, 3.0)
+    views = [
+        ("front_three_quarter", Vector((1.0, -1.0, 0.52))),
+        ("rear_three_quarter", Vector((1.0, 1.0, 0.52))),
+        ("side", Vector((1.0, 0.0, 0.20))),
+        ("front", Vector((0.0, -1.0, 0.20))),
+        ("top", Vector((0.0, 0.0, 1.0))),
+    ]
+    for name, direction in views:
+        camera.location = center + direction.normalized() * radius
+        camera.rotation_euler = (center - camera.location).to_track_quat("-Z", "Y").to_euler()
+        scene.render.filepath = os.path.join(output_dir, "NSX_3DS_" + name + ".png")
+        bpy.ops.render.render(write_still=True)
+
+
+def main():
+    args = parse_args()
+    source = os.path.abspath(args.source)
+    if not os.path.isfile(source):
+        raise FileNotFoundError("NSX Blender master not found: " + source)
+    bpy.ops.wm.open_mainfile(filepath=source)
+    scene = bpy.context.scene
+    objects = list(scene.objects)
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    minimum, maximum = world_bounds(objects, depsgraph)
+    report = {
+        "converter_version": 1,
+        "blender_version": bpy.app.version_string,
+        "source": source,
+        "objects": {},
+    }
+    set_decimation(objects, depsgraph, report)
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    bounds = world_bounds(objects, depsgraph)
+    export_header(objects, depsgraph, bounds, args.header, report)
+    render_preview(scene, bounds, args.preview_dir)
+    report["preview_files"] = sorted(
+        name for name in os.listdir(args.preview_dir) if name.endswith(".png"))
+    os.makedirs(os.path.dirname(os.path.abspath(args.report)), exist_ok=True)
+    with open(args.report, "w", encoding="utf-8") as output:
+        json.dump(report, output, indent=2, sort_keys=True)
+    print("NSX conversion complete:", report["output_vertex_count"], "vertices /",
+          report["output_triangle_count"], "triangles")
+    print("Material groups:", report["groups"])
+    print("C header:", os.path.abspath(args.header))
+
+
+if __name__ == "__main__":
+    main()
