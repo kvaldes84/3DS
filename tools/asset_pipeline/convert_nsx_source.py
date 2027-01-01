@@ -19,7 +19,7 @@ from mathutils import Vector
 
 PAINT_MATERIAL_NAMES = {"material.011"}
 GLASS_MATERIAL_NAMES = {"material.006", "material.007", "material.019"}
-TARGET_TRIANGLES = 10000
+TARGET_TRIANGLES = 17500
 MIN_OBJECT_TRIANGLES = 12
 PAINT = "paint"
 MATTE = "matte"
@@ -196,11 +196,11 @@ def set_decimation(objects, depsgraph, report):
             for slot in obj.material_slots if slot.material is not None
         )
         if wheel_like:
-            priorities[obj.name] = 3.8
-            minimums[obj.name] = min(240, count)
+            priorities[obj.name] = 7.0
+            minimums[obj.name] = min(480, count)
         elif count >= 100000:
-            priorities[obj.name] = 2.1
-            minimums[obj.name] = 900
+            priorities[obj.name] = 3.2
+            minimums[obj.name] = 1400
         elif count >= 10000:
             priorities[obj.name] = 1.10
             minimums[obj.name] = 72
@@ -376,8 +376,8 @@ def set_decimation(objects, depsgraph, report):
     report["budget_adjustment_passes"] = adjustment_passes
     report["reduction_method"] = (
         "component-weighted collapse with 0.25-degree body/detail planar dissolve "
-        "and 2-degree wheel-part planar dissolve; preserve material, seam, sharp "
-        "and UV boundaries; over-budget components are corrected independently"
+        "and 0.75-degree wheel-part planar dissolve; preserve material, seam, sharp "
+        "and UV boundaries; over-budget components are corrected independently; wheel assemblies receive priority 7.0 and a 480-triangle minimum; major body mesh receives priority 3.2 and a 1,400-triangle minimum"
     )
 
 
@@ -440,9 +440,9 @@ def export_header(objects, depsgraph, bounds, header_path, report):
     total_vertices = sum(len(vertices) for vertices in groups.values())
     if total_vertices == 0:
         raise RuntimeError("Conversion produced no vertex data.")
-    if total_vertices > 52000:
+    if total_vertices > 60000:
         raise RuntimeError(
-            "Converted model exceeds safe initial budget (52,000 vertices): {}".format(
+            "Converted model exceeds safe initial budget (60,000 vertices): {}".format(
                 total_vertices))
 
     os.makedirs(os.path.dirname(os.path.abspath(header_path)), exist_ok=True)
