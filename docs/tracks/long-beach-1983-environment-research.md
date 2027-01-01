@@ -33,12 +33,11 @@ The first correction adds a continuous urban parcel surface, street grid, waterf
 - **Race Archive**: independently lists the 1983 version as a 3.275 km clockwise circuit with 18 steering events. The 12-corner and 18-turn counts use different naming/counting conventions; compound bends can be represented by multiple spline segments.
   - https://www.racearchive.net/circuits/long-beach
 
-## Required route correction
+## Route trace implementation
 
-The existing 33-point spline was designed as a length-matched gameplay loop. It was not digitized from the 1983 map and its topology does not reproduce the map's distinctive proportions. Matching 3,275 m alone is insufficient.
+The earlier 33-point spline was a length-matched gameplay loop and did not reproduce the 1983 map's distinctive proportions. It has now been replaced by a 36-point trace digitized from the 1983 RacingCircuits map, with the contemporary AROSC map and period race report used as cross-checks.
 
-Rebuild the route from the map trace in clockwise order, with these recognizable sectors:
-
+The new clockwise trace preserves:
 1. Shoreline Drive front straight and relocated pit complex.
 2. Bridgestone Bend and the long sweeping Shoreline Drive section.
 3. West-end hairpin/Indy Left complex.
@@ -47,7 +46,7 @@ Rebuild the route from the map trace in clockwise order, with these recognizable
 6. Seaside Way back straight.
 7. East-end Le Gasomet hairpin and the return to Shoreline Drive.
 
-The new spline must preserve the characteristic long lower Shoreline sweep and upper Seaside Way straight, not merely the total lap length. Route control points should be digitized from the 1983 diagram, then uniformly scaled to the 3,275 m target. Keep the 1983 AROSC map as the contemporary check and do not use the 1982, 1984–86, 1999 or modern layouts as substitutes.
+The trace is uniformly scaled to a 3,275 m Catmull-Rom centreline target. It is an arcade approximation from a schematic diagram, not a georeferenced survey. CI must verify winding, continuity, self-intersection, length and sample spacing before the route is accepted.
 
 The following details remain estimates until a dimensioned period survey or higher-resolution period map is found:
 - exact street-centreline coordinates and corner radii;
@@ -94,19 +93,25 @@ The current selected models include:
 - Low-detail Building A and F for narrow background structures.
 - Low-detail Building Wide A for broad background blocks.
 
-### Additional candidate asset packs
+### Additional integrated prop packs
 
-These are candidates for the next prop pass, not yet integrated:
-- Kenney City Kit (Roads): street lights, signs, benches and road furniture.
+The following Kenney CC0 source models have now been added and converted for runtime use:
+- **City Kit (Roads):** curved streetlight and traffic signal.
   - https://kenney.nl/assets/city-kit-roads
-- Kenney Nature Kit: palm-adjacent vegetation, shrubs and landscaping props; use selectively so the scene still reads as Southern California.
+  - Source files and license: `assets/source/environment/kenney-city-kit-roads/`
+- **Nature Kit:** palm tree.
   - https://kenney.nl/assets/nature-kit
-- Kenney Watercraft Kit: small boats for the marina.
+  - Source files and license: `assets/source/environment/kenney-nature-kit/`
+- **Watercraft Kit:** speedboat.
   - https://kenney.nl/assets/watercraft-kit
-- Poly Haven CC0 textures: concrete, pavement and asphalt reference/source textures. Any texture used in the 3DS runtime must be downscaled and converted to a PICA200-supported format; full PBR map sets are not appropriate for the target renderer.
-  - https://polyhaven.com/license
-  - https://polyhaven.com/a/concrete_pavement
-  - https://polyhaven.com/a/clean_asphalt
+  - Source files and license: `assets/source/environment/kenney-watercraft-kit/`
+
+The models are converted offline with the same GLB converter. Materials with embedded colormaps are baked from their PNG atlas; simple base-colour materials are baked directly. The runtime still uses vertex-colour geometry only.
+
+Poly Haven CC0 textures remain candidates for concrete, pavement and asphalt treatment. Any texture used in the 3DS runtime must be downscaled and converted to a PICA200-supported format; full PBR map sets are not appropriate for the target renderer.
+- https://polyhaven.com/license
+- https://polyhaven.com/a/concrete_pavement
+- https://polyhaven.com/a/clean_asphalt
 
 All imported assets must retain their source URL, creator and license in the repository. Do not use ripped game assets or reference photographs without a reuse license.
 
