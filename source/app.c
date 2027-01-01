@@ -1,4 +1,5 @@
 #include <3ds.h>
+#include <stdio.h>
 #include <citro3d.h>
 
 #include "app.h"
