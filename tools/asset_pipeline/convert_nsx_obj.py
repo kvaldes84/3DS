@@ -143,7 +143,7 @@ def restore_source_materials(objects, source_materials, report):
                 continue
             raw = imported.name
             base = canonical_name(raw)
-            source = source_materials.get(raw) or source_materials.get(base)
+            source = source_materials.get(raw.lower()) or source_materials.get(base.lower())
             if source is not None:
                 slot.material = source
                 mapping[raw] = source.name
@@ -324,7 +324,7 @@ def main():
             raise RuntimeError("Low-poly OBJ is an LFS pointer, not the downloaded source object.")
 
     bpy.ops.wm.open_mainfile(filepath=blend_path)
-    source_materials = {mat.name: mat for mat in bpy.data.materials}
+    source_materials = {mat.name.lower(): mat for mat in bpy.data.materials}
     source_meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     for obj in source_meshes:
         obj.hide_render = True
