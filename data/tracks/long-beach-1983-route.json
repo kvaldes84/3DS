@@ -4,7 +4,7 @@
   "length_tolerance_m": 35,
   "direction": "clockwise",
   "coordinate_convention": "x-east-z-north",
-  "status": "map-traced arcade approximation; 1983 west hairpin bypassed in favour of Linden kink and Pine Avenue transition; schematic source map, not a surveyed trace",
+  "status": "map-traced arcade approximation; includes the 1983 Shoreline chicane and Linden kink, bypasses the old west hairpin, schematic map rather than surveyed trace",
   "source_map": "https://www.racingcircuits.info/assets/images/maps/North%20America/USA/Long%20Beach/LongBeach-83.png",
   "control_points": [
     [
@@ -12,174 +12,186 @@
       0
     ],
     [
-      -89.788,
-      -16.033
+      -87.449,
+      -27.045
     ],
     [
-      -180.909,
-      -20.798
+      -177.13,
+      -45.026
     ],
     [
-      -272.106,
-      -17.261
+      -268.416,
+      -49.059
     ],
     [
-      -362.863,
-      -7.542
+      -359.18,
+      -38.573
     ],
     [
-      -452.998,
-      6.873
+      -434.025,
+      13.221
     ],
     [
-      -542.481,
-      24.914
+      -516.717,
+      -8.29
     ],
     [
-      -631.356,
-      45.757
+      -587.489,
+      -57.304
     ],
     [
-      -719.697,
-      68.761
+      -671.239,
+      -22.638
     ],
     [
-      -807.607,
-      93.363
+      -750.204,
+      23.611
     ],
     [
-      -895.21,
-      119.038
+      -828.062,
+      71.743
     ],
     [
-      -974.903,
-      156.525
+      -907.333,
+      117.459
     ],
     [
-      -997.996,
-      243.75
+      -966.534,
+      182.094
     ],
     [
-      -978.817,
-      332.03
+      -974.252,
+      272.333
     ],
     [
-      -900.841,
-      363.454
+      -934.152,
+      350.216
     ],
     [
-      -818.27,
-      401.811
+      -845.789,
+      371.103
     ],
     [
-      -739.772,
-      448.394
+      -765.23,
+      414.505
     ],
     [
-      -654.873,
-      480.911
+      -683.543,
+      455.018
     ],
     [
-      -564.683,
-      475.501
+      -594.946,
+      468.203
     ],
     [
-      -473.418,
-      477.391
+      -503.509,
+      466.567
     ],
     [
-      -382.13,
-      477.438
+      -411.996,
+      468.563
     ],
     [
-      -290.849,
-      476.254
+      -320.469,
+      469.633
     ],
     [
-      -199.578,
-      474.473
+      -228.935,
+      470.169
     ],
     [
-      -108.306,
-      472.756
+      -137.4,
+      470.334
     ],
     [
-      -17.023,
-      471.814
+      -45.865,
+      470.376
     ],
     [
-      74.262,
-      472.438
+      45.669,
+      470.894
     ],
     [
-      165.494,
-      475.528
+      137.2,
+      471.671
     ],
     [
-      256.535,
-      482.146
+      228.708,
+      473.907
     ],
     [
-      345.761,
-      472.451
+      319.479,
+      467.582
     ],
     [
-      410.46,
-      410.397
+      390.894,
+      414.986
     ],
     [
-      423.679,
-      321.732
+      415.02,
+      329.449
     ],
     [
-      379.895,
-      243.507
+      379.596,
+      246.948
     ],
     [
-      297.406,
-      208.412
+      299.535,
+      207.293
     ],
     [
-      220.085,
-      162.58
+      220.767,
+      162.984
     ],
     [
-      147.931,
-      106.665
+      148.243,
+      107.141
     ],
     [
-      75.956,
-      50.517
+      75.876,
+      51.101
     ]
   ],
   "landmarks": [
     {
-      "name": "Start / Finish and Shoreline Drive pits",
+      "name": "Start / Finish — Shoreline Drive",
       "distance_m_approx": 0
     },
     {
-      "name": "Bridgestone Bridge and Shoreline Drive sweep",
-      "distance_m_approx": 560
+      "name": "Camus Bridge / Toyota Corner / early Shoreline turns",
+      "distance_m_approx": 300
     },
     {
-      "name": "Linden Avenue kink / Pine Avenue transition",
-      "distance_m_approx": 1120
+      "name": "Linden Avenue kink and Pine Avenue transition",
+      "distance_m_approx": 1050
     },
     {
       "name": "Michelob Corner and Michelob Bridge",
-      "distance_m_approx": 1450
+      "distance_m_approx": 1320
     },
     {
-      "name": "Hyatt Hotel garage and Convention Center underpass",
-      "distance_m_approx": 1690
+      "name": "Turn 5 — Pine Avenue",
+      "distance_m_approx": 1480
     },
     {
-      "name": "Seaside Way back straight",
-      "distance_m_approx": 2050
+      "name": "Turn 6–8 — Hyatt Hotel garage",
+      "distance_m_approx": 1650
     },
     {
-      "name": "Le Gasomet east-end hairpin",
-      "distance_m_approx": 2700
+      "name": "Convention Center underpass and Seaside Way",
+      "distance_m_approx": 1850
+    },
+    {
+      "name": "Turn 9 / Marlboro Bridge",
+      "distance_m_approx": 2550
+    },
+    {
+      "name": "Le Gasomet hairpin and turns 10–12",
+      "distance_m_approx": 2800
+    },
+    {
+      "name": "Bridgestone Bridge / Shoreline return",
+      "distance_m_approx": 3150
     }
   ]
 }
