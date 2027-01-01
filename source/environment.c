@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "track.h"
+#include "long_beach_city_assets.h"
 
 #define ENVIRONMENT_MAX_VERTICES 65536u
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
@@ -821,50 +822,92 @@ static void build_long_beach_waterfront(void)
     }
 }
 
+static void add_city_asset_mesh(const LongBeachAssetVertex* vertices,
+                                size_t vertex_count,
+                                const TrackPose* pose,
+                                float lateral, float scale)
+{
+    if (vertices == NULL || pose == NULL || (vertex_count % 3u) != 0u)
+        return;
+
+    for (size_t i = 0; i + 2u < vertex_count; i += 3u)
+    {
+        float world[3][3];
+        float red = 0.0f, green = 0.0f, blue = 0.0f;
+
+        for (unsigned corner = 0; corner < 3u; corner++)
+        {
+            const LongBeachAssetVertex* source = &vertices[i + corner];
+            const float local_lateral = lateral + source->x * scale;
+            const float local_forward = source->z * scale;
+            world[corner][0] = pose->position[0] +
+                pose->right[0] * local_lateral +
+                pose->forward[0] * local_forward;
+            world[corner][2] = pose->position[2] +
+                pose->right[2] * local_lateral +
+                pose->forward[2] * local_forward;
+            world[corner][1] = track_ground_height(
+                world[corner][0], world[corner][2]) +
+                source->y * scale + 0.035f;
+            red += source->r;
+            green += source->g;
+            blue += source->b;
+        }
+
+        add_triangle(world[0], world[1], world[2],
+                     red / 3.0f, green / 3.0f, blue / 3.0f);
+    }
+}
+
+static void add_city_asset_at_distance(const LongBeachAssetVertex* vertices,
+                                       size_t vertex_count,
+                                       float distance, float lateral,
+                                       float scale)
+{
+    TrackPose pose;
+    if (track_sample(distance, 0.0f, &pose))
+        add_city_asset_mesh(vertices, vertex_count, &pose, lateral, scale);
+}
+
+static void build_long_beach_asset_buildings(void)
+{
+    const float inside = track_get_interior_side();
+
+    add_city_asset_at_distance(
+        lb_asset_building_a, LB_ASSET_BUILDING_A_VERTEX_COUNT,
+        235.0f, inside * 105.0f, 24.0f);
+    add_city_asset_at_distance(
+        lb_asset_building_f, LB_ASSET_BUILDING_F_VERTEX_COUNT,
+        760.0f, -inside * 112.0f, 26.0f);
+    add_city_asset_at_distance(
+        lb_asset_skyscraper_a, LB_ASSET_SKYSCRAPER_A_VERTEX_COUNT,
+        1450.0f, inside * 145.0f, 20.0f);
+
+    for (unsigned i = 0; i < 10u; i++)
+    {
+        const float distance = 115.0f + (float)i * 292.0f;
+        const float side = (i & 1u) ? -inside : inside;
+        const float scale = 17.0f + (float)(i % 3u);
+        add_city_asset_at_distance(
+            lb_asset_low_building_wide_a,
+            LB_ASSET_LOW_BUILDING_WIDE_A_VERTEX_COUNT,
+            distance, side * (95.0f + (float)(i % 2u) * 28.0f),
+            scale);
+    }
+
+    add_city_asset_at_distance(
+        lb_asset_low_building_a, LB_ASSET_LOW_BUILDING_A_VERTEX_COUNT,
+        1020.0f, inside * 82.0f, 9.0f);
+    add_city_asset_at_distance(
+        lb_asset_low_building_f, LB_ASSET_LOW_BUILDING_F_VERTEX_COUNT,
+        1880.0f, -inside * 88.0f, 9.0f);
+}
+
 /* Compact period-inspired waterfront and downtown skyline for the provisional
    Long Beach layout. Repeated box meshes keep the 3DS vertex budget bounded. */
 static void build_long_beach_cityscape(void)
 {
-    const float road_edge = track_get_road_width() * 0.5f;
-    const float length = track_get_length();
-
-    for (unsigned i = 0; i < 28u; i++)
-    {
-        const float distance = 95.0f + (length - 190.0f) *
-            (float)i / 28.0f;
-        TrackPose pose;
-        if (!track_sample(distance, 0.0f, &pose))
-            continue;
-
-        const float side = (i & 1u) ? -1.0f : 1.0f;
-        const float height_a = 14.0f + (float)((i * 7u) % 23u);
-        const float height_b = 20.0f + (float)((i * 11u) % 31u);
-        const float offset_a = side * (road_edge + 24.0f);
-        const float offset_b = -side * (road_edge + 58.0f);
-
-        add_box(&pose, offset_a, 0.0f, 10.0f, 16.0f, height_a,
-                0.58f, 0.60f, 0.59f);
-        add_box(&pose, offset_b, 4.0f, 15.0f, 21.0f, height_b,
-                0.68f, 0.66f, 0.60f);
-
-        /* Dark window bands suggest the period office / hotel facades. */
-        add_box(&pose, offset_a, 0.0f, 10.04f, 16.1f, height_a * 0.72f,
-                0.20f, 0.29f, 0.34f);
-        add_box(&pose, offset_b, 4.0f, 15.04f, 21.1f, height_b * 0.68f,
-                0.22f, 0.31f, 0.36f);
-    }
-
-    /* Low waterfront structures, piers and marina-side blocks. */
-    for (unsigned i = 0; i < 10u; i++)
-    {
-        TrackPose pose;
-        const float distance = length * (0.52f + 0.035f * (float)i);
-        if (!track_sample(distance, 0.0f, &pose))
-            continue;
-        add_box(&pose, track_get_interior_side() *
-                (road_edge + 92.0f), 0.0f, 24.0f, 30.0f, 5.0f,
-                0.72f, 0.68f, 0.55f);
-    }
+    build_long_beach_asset_buildings();
 }
 
 bool environment_init(void)
