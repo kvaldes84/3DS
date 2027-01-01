@@ -10,9 +10,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   generate-assets:
-    name: Generate Blender vehicle assets
+    name: Convert supplied NSX Blender master
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -21,30 +25,51 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy libegl1 libgl1-mesa-dri
+          sudo apt-get install -y blender libegl1 libgl1-mesa-dri
           blender --version
-          blender --background --python-expr "import numpy; print('NumPy:', numpy.__version__)"
 
-      - name: Build editable NSX source and Citro3D mesh
+      - name: Render untouched NSX source inspection views
         run: |
-          mkdir -p build/assets
+          mkdir -p build/nsx-source-preview
           LIBGL_ALWAYS_SOFTWARE=1 blender --background --factory-startup \
-            --python tools/blender/build_nsx.py -- \
-            --output-dir build/assets --header source/nsx_asset.h
-          test -s source/nsx_asset.h
-          test -s build/assets/NSX_1991.blend
-          test -s build/assets/NSX_1991.glb
-          test -s build/assets/NSX_preview_rear_three_quarter.png
+            --python tools/asset_pipeline/preview_nsx_source.py -- \
+            --source assets/source/vehicles/nsx/nsx.blend \
+            --output-dir build/nsx-source-preview
+          test -s build/nsx-source-preview/NSX_source_front_three_quarter.png
+          test -s build/nsx-source-preview/NSX_source_side.png
 
-      - name: Upload generated Blender and game assets
+      - name: Convert supplied NSX master to Citro3D mesh
+        run: |
+          mkdir -p build/nsx-conversion
+          LIBGL_ALWAYS_SOFTWARE=1 blender --background --factory-startup \
+            --python tools/asset_pipeline/convert_nsx_source.py -- \
+            --source assets/source/vehicles/nsx/nsx.blend \
+            --header source/nsx_asset.h \
+            --preview-dir build/nsx-conversion \
+            --report build/nsx-conversion/nsx-conversion.json
+          test -s source/nsx_asset.h
+          test -s build/nsx-conversion/nsx-conversion.json
+          test -s build/nsx-conversion/NSX_3DS_front_three_quarter.png
+          grep -q "NSX_PAINT_VERTEX_COUNT" source/nsx_asset.h
+
+      - name: Upload untouched NSX source inspection views
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nsx-blender-assets
+          name: nsx-source-inspection
+          path: build/nsx-source-preview/NSX_source_*.png
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload converted NSX runtime mesh and previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsx-runtime-assets
           path: |
             source/nsx_asset.h
-            build/assets/NSX_1991.blend
-            build/assets/NSX_1991.glb
-            build/assets/NSX_preview_*.png
+            build/nsx-conversion/nsx-conversion.json
+            build/nsx-conversion/NSX_3DS_*.png
+            build/nsx-source-preview/NSX_source_*.png
           if-no-files-found: error
           retention-days: 14
 
@@ -62,11 +87,16 @@ jobs:
       - name: Download generated Citro3D mesh
         uses: actions/download-artifact@v4
         with:
-          name: nsx-blender-assets
+          name: nsx-runtime-assets
           path: .
 
+      - name: Keep generated mesh header from being rebuilt in the devkitPro container
+        run: |
+          test -s source/nsx_asset.h
+          touch source/nsx_asset.h
+
       - name: Build application
-        run: make -j"$(nproc)"
+        run: make -j2
 
       - name: Verify required build outputs
         run: |

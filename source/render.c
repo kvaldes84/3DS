@@ -12,7 +12,7 @@
 #include "nsx_asset.h"
 
 #define CLEAR_COLOR 0x68B0D8FF
-#define MAX_SCENE_VERTICES 49152
+#define MAX_SCENE_VERTICES 81920
 #define MAX_EFFECT_VERTICES 128
 
 #define DISPLAY_TRANSFER_FLAGS \
@@ -707,7 +707,7 @@ bool render_init(void)
     C3D_TexSetFilter(&paint_texture, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&paint_texture, GPU_REPEAT, GPU_REPEAT);
 
-    build_scene();
+    build_player_car();
     if (scene_vertex_count == 0)
         return false;
 

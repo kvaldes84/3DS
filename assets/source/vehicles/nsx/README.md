@@ -1,15 +1,15 @@
 # NSX source model
 
-Place the original downloaded model files in this directory, unchanged:
+The original supplied model files are preserved unchanged in this directory:
 
-- `model.blend` — editable Blender project/master, if provided.
-- `model.glb` — glTF binary interchange copy.
-- `model.fbx` — FBX interchange/fallback copy.
-- `model.obj` — OBJ geometry fallback, with its matching MTL file if supplied.
-- `asset.json` — source and license metadata.
-- `LICENSE.md` — full license text or the exact license terms and attribution requirements.
-- `textures/` — every supplied texture and sidecar resource, preserving filenames.
+- `nsx.blend` — editable Blender master and primary conversion source.
+- `.glb.glb` — GLB interchange copy.
+- `fbx.fbx` — FBX interchange copy; the current Blender audit importer reported an error, so this is retained as a fallback.
+- `obj.obj` — OBJ fallback stored through Git LFS.
+- `asset.json` — recorded filenames, rights confirmation and conversion metadata.
+- `LICENSE.md` — owner-confirmed usage rights and provenance note.
+- `textures/` — location for external source textures if any are later found.
 
-The filenames above are the target naming convention. Rename the downloaded model files to these names only if doing so does not break references inside the Blender project or material files; otherwise keep the original names and record them in `asset.json`.
+The Blender master contains a packed 1024×512 image used by a source material, so that image does not currently require a separate file in the textures directory.
 
-Do not put optimized game exports here. Do not edit or replace the original files during conversion. Keep the source model and textures intact so future LODs or re-exports can be generated.
+Do not put optimized game exports here. Do not edit or replace the original files during conversion. The conversion script opens the Blender master and generates runtime data separately.

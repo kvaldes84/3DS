@@ -1,13 +1,15 @@
 # Asset pipeline tools
 
-Place general-purpose source validation and runtime conversion tools here.
+## Supplied NSX conversion
 
-Planned responsibilities:
+- `audit_nsx.py` — read-only Blender audit of the supplied BLEND, GLB, FBX and OBJ files. Reports object counts, world transforms, mesh/triangle counts, material assignments, UV layers, material properties and packed images.
+- `preview_nsx_source.py` — renders inspection views of the original Blender master without saving or modifying it.
+- `convert_nsx_source.py` — the active runtime converter. Opens `assets/source/vehicles/nsx/nsx.blend`, adds non-destructive geometry-reduction modifiers, converts source coordinates and normals to the game's coordinate system, samples source material colors/textures, and writes the C vertex arrays in `source/nsx_asset.h`. It also writes a JSON report and three converted-model preview images.
 
-- Inspect Blender/GLB/FBX/OBJ source assets and report mesh, material, UV, transform, and texture information.
-- Validate `assets/source/**/asset.json` and license-record completeness.
-- Generate optimized mesh data and LODs without modifying source files.
-- Convert/bake materials and textures for PICA200/Citro3D.
-- Export only runtime-ready resources into `romfs/models/` and `romfs/textures/`.
+The source master is never overwritten. The Makefile and GitHub Actions use the converter to generate the player-car mesh. The devkitPro build job consumes the generated header; it does not need Blender or the large source files.
 
-The existing NSX authoring script remains in `tools/blender/build_nsx.py`. Do not duplicate or replace that working path until a new converter is implemented and validated.
+## Current limits
+
+The converter targets the existing Citro3D renderer's position/normal/color vertex format. It groups paint, glass and matte surfaces. It does not yet export a separate runtime texture or animate wheel meshes independently. These are later refinements; they are not prerequisites for rendering the converted NSX.
+
+Future work may add additional LODs, optimized indexed mesh formats, runtime texture resources, and validation for other vehicle source assets. Keep all source assets unchanged and place generated outputs outside the source directory.
