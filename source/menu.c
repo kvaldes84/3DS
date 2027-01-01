@@ -21,7 +21,7 @@ static void draw_text(C2D_TextBuf buffer, const char* value,
                      scale, scale, color);
 }
 
-static void draw_menu(C2D_RenderTarget* target, C2D_TextBuf buffer,
+static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
                       bool circuit_page, unsigned selected)
 {
     const u32 background = C2D_Color32(8, 15, 25, 255);
@@ -84,7 +84,7 @@ bool menu_run(char* selected_track, size_t selected_track_size)
 
     bool citro3d_started = false;
     bool citro2d_started = false;
-    C2D_RenderTarget* target = NULL;
+    C3D_RenderTarget* target = NULL;
     C2D_TextBuf text_buffer = NULL;
     bool result = false;
 
