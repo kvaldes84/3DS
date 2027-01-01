@@ -283,10 +283,11 @@ static void update_player_car_transform(void)
         z += part->pivot[2];
 
         world->position[0] = pose.position[0] +
-            pose.right[0] * x + pose.forward[0] * z;
-        world->position[1] = pose.position[1] + y;
+            pose.right[0] * x + pose.up[0] * y + pose.forward[0] * z;
+        world->position[1] = pose.position[1] +
+            pose.right[1] * x + pose.up[1] * y + pose.forward[1] * z;
         world->position[2] = pose.position[2] +
-            pose.right[2] * x + pose.forward[2] * z;
+            pose.right[2] * x + pose.up[2] * y + pose.forward[2] * z;
 
         float brightness = 1.0f;
         if (part_index == NSX_TAILLAMP)
