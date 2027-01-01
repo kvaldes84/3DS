@@ -18,8 +18,8 @@ from mathutils import Vector
 
 PAINT_MATERIAL_NAMES = {"material.011"}
 GLASS_MATERIAL_NAMES = {"material.006", "material.007", "material.019"}
-TARGET_TRIANGLES = 6500
-MIN_OBJECT_TRIANGLES = 48
+TARGET_TRIANGLES = 10000
+MIN_OBJECT_TRIANGLES = 200
 PAINT = "paint"
 MATTE = "matte"
 GLASS = "glass"
@@ -232,9 +232,9 @@ def export_header(objects, depsgraph, bounds, header_path, report):
     total_vertices = sum(len(vertices) for vertices in groups.values())
     if total_vertices == 0:
         raise RuntimeError("Conversion produced no vertex data.")
-    if total_vertices > 36000:
+    if total_vertices > 45000:
         raise RuntimeError(
-            "Converted model exceeds safe initial budget (36,000 vertices): {}".format(
+            "Converted model exceeds safe initial budget (45,000 vertices): {}".format(
                 total_vertices))
 
     os.makedirs(os.path.dirname(os.path.abspath(header_path)), exist_ok=True)
