@@ -16,7 +16,6 @@ static void draw_text(C2D_TextBuf buffer, const char* value,
                       float x, float y, float scale, u32 color)
 {
     C2D_Text text;
-    C2D_TextBufClear(buffer);
     if (C2D_TextParse(&text, buffer, value) != NULL)
         C2D_DrawText(&text, C2D_WithColor, x, y, 0.3f,
                      scale, scale, color);
@@ -33,6 +32,7 @@ static void draw_menu(C2D_RenderTarget* target, C2D_TextBuf buffer,
     const u32 gold = C2D_Color32(239, 164, 54, 255);
     const u32 selected_panel = C2D_Color32(57, 48, 34, 255);
 
+    C2D_TextBufClear(buffer);
     C2D_TargetClear(target, background);
     C2D_SceneBegin(target);
 
@@ -102,9 +102,11 @@ bool menu_run(char* selected_track, size_t selected_track_size)
     if (target == NULL || text_buffer == NULL)
         goto cleanup;
 
-    while (aptMainLoop() && hidKeysHeld() != 0u)
+    while (aptMainLoop())
     {
         hidScanInput();
+        if (hidKeysHeld() == 0u)
+            break;
         gspWaitForVBlank();
     }
 
