@@ -18,6 +18,46 @@ void app_run(void)
     osSetSpeedupEnable(true);
     gfxSet3D(true);
 
+    consoleInit(GFX_BOTTOM, NULL);
+    int selected_track = 0;
+    bool start_game = false;
+
+    while (aptMainLoop() && !start_game)
+    {
+        hidScanInput();
+        const u32 down = hidKeysDown();
+        if ((down & KEY_START) != 0)
+            break;
+        if ((down & KEY_UP) != 0 || (down & KEY_LEFT) != 0)
+            selected_track = 0;
+        if ((down & KEY_DOWN) != 0 || (down & KEY_RIGHT) != 0)
+            selected_track = 1;
+        if ((down & KEY_A) != 0)
+            start_game = true;
+
+        consoleClear();
+        printf("ARCADE RACER\\n\\n");
+        printf("SELECT CIRCUIT\\n\\n");
+        printf("%s North Ridge Circuit\\n",
+               selected_track == 0 ? ">" : " ");
+        printf("%s Long Beach 1983\\n\\n",
+               selected_track == 1 ? ">" : " ");
+        printf("D-PAD: SELECT\\n");
+        printf("A: START RACE\\n");
+        printf("START: QUIT\\n");
+        gspWaitForVBlank();
+    }
+
+    consoleExit(GFX_BOTTOM, NULL);
+    if (!start_game ||
+        !track_select(selected_track == 0 ?
+                      "north_ridge_circuit" : "long_beach_1983"))
+    {
+        gfxExit();
+        osSetSpeedupEnable(false);
+        return;
+    }
+
     if (!render_init())
     {
         render_exit();
