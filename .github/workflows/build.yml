@@ -53,7 +53,6 @@ jobs:
       - name: Convert supplied NSX master to Citro3D mesh
         id: convert-nsx
         continue-on-error: true
-        continue-on-error: true
         run: |
           mkdir -p build/nsx-conversion
           LIBGL_ALWAYS_SOFTWARE=1 blender --background --factory-startup \
@@ -90,6 +89,7 @@ jobs:
           retention-days: 14
 
       - name: Upload converted NSX runtime mesh and previews
+        if: steps.convert-nsx.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: nsx-runtime-assets
@@ -112,7 +112,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Download generated Citro3D mesh
+      - name: Download generated Citro3D mesh when conversion succeeds
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: nsx-runtime-assets
