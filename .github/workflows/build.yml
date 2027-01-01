@@ -27,13 +27,12 @@ jobs:
           python3 - <<'PY'
           import pathlib
           import re
-          import sys
 
           path = pathlib.Path("assets/source/vehicles/nsx/nsx_model.h")
           source = path.read_text(encoding="utf-8")
 
           def define(name):
-              match = re.search(r"^#define\\s+" + re.escape(name) + r"\\s+(\\d+)", source, re.M)
+              match = re.search(r"^#define\s+" + re.escape(name) + r"\s+(\d+)", source, re.M)
               if not match:
                   raise SystemExit(f"Missing {name}")
               return int(match.group(1))
@@ -42,25 +41,25 @@ jobs:
           index_count = define("NSX_INDEX_COUNT")
 
           vertex_match = re.search(
-              r"static const NsxVertex nsx_vertices\\[NSX_VERTEX_COUNT\\] = \\{(.*?)^\\};",
+              r"static const NsxVertex nsx_vertices\[NSX_VERTEX_COUNT\] = \{(.*?)^\};",
               source, re.S | re.M)
           index_match = re.search(
-              r"static const uint16_t nsx_indices\\[NSX_INDEX_COUNT\\] = \\{(.*?)^\\};",
+              r"static const uint16_t nsx_indices\[NSX_INDEX_COUNT\] = \{(.*?)^\};",
               source, re.S | re.M)
           parts_match = re.search(
-              r"static const NsxPart nsx_parts\\[NSX_PART_COUNT\\] = \\{(.*?)^\\};",
+              r"static const NsxPart nsx_parts\[NSX_PART_COUNT\] = \{(.*?)^\};",
               source, re.S | re.M)
           if not (vertex_match and index_match and parts_match):
               raise SystemExit("Could not parse all NSX data arrays")
 
           vertices = re.findall(
-              r"^\\s*\\{\\{[^{}]+\\},\\{[^{}]+\\},\\{[^{}]+\\}\\},?\\s*$",
+              r"^\s*\{\{[^{}]+\},\{[^{}]+\},\{[^{}]+\}\},?\s*$",
               vertex_match.group(1), re.M)
-          indices = [int(value) for value in re.findall(r"\\d+", index_match.group(1))]
+          indices = [int(value) for value in re.findall(r"\d+", index_match.group(1))]
           parts = [
               (int(first), int(count))
               for first, count in re.findall(
-                  r"\\{\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*\\{[^}]+\\}\\s*\\}",
+                  r"\{\s*(\d+)\s*,\s*(\d+)\s*,\s*\{[^}]+\}\s*\}",
                   parts_match.group(1))
           ]
 
