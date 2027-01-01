@@ -131,15 +131,17 @@ static void build_inland_terrain(void)
     }
 
     /* Low, layered ridges sit beyond the circuit parkland. */
-    for (unsigned ridge = 0; ridge < 4u; ridge++)
+    for (unsigned ridge = 0; ridge < 2u; ridge++)
     {
-        const float z = -570.0f + (float)ridge * 370.0f;
+        const float z = ridge == 0u ? -610.0f : 610.0f;
         for (unsigned segment = 0; segment < 18u; segment++)
         {
             const float x0 = -760.0f + (float)segment * 84.0f;
             const float x1 = x0 + 84.0f;
             const float peak_x = (x0 + x1) * 0.5f;
-            const float peak_z = z + 25.0f + (float)((segment + ridge) % 3u) * 14.0f;
+            const float ridge_direction = ridge == 0u ? -1.0f : 1.0f;
+            const float peak_z = z + ridge_direction *
+                (25.0f + (float)((segment + ridge) % 3u) * 14.0f);
             float a[3], b[3], peak[3];
             terrain_point(x0, z, 0.0f, a);
             terrain_point(x1, z, 0.0f, b);
@@ -219,6 +221,8 @@ static void build_gravel_runoff(void)
         point_on_pose(&pose_a, outside * outer, 0.0f, 0.0f, b);
         point_on_pose(&pose_b, outside * outer, 0.0f, 0.0f, c);
         point_on_pose(&pose_b, outside * inner, 0.07f, 0.0f, d);
+        b[1] = track_ground_height(b[0], b[2]) + 0.04f;
+        c[1] = track_ground_height(c[0], c[2]) + 0.04f;
 
         const float gravel = ((i / 3u) & 1u) ? 0.49f : 0.43f;
         add_quad(a, b, c, d, gravel, gravel * 0.91f, gravel * 0.79f);
@@ -236,8 +240,8 @@ static void add_barrier_post(const TrackPose* pose, float lateral)
     {
         const float side = (i == 0u || i == 3u) ? -half : half;
         const float forward = (i < 2u) ? -half : half;
-        point_on_pose(pose, lateral + side, 0.05f, forward, base[i]);
-        point_on_pose(pose, lateral + side, height, forward, top[i]);
+        point_on_ground_pose(pose, lateral + side, 0.05f, forward, base[i]);
+        point_on_ground_pose(pose, lateral + side, height, forward, top[i]);
     }
 
     for (unsigned i = 0; i < 4u; i++)
@@ -271,10 +275,10 @@ static void build_safety_barriers(void)
         const float lateral = outside * (road_half + 29.0f);
         float lower_a[3], upper_a[3], lower_b[3], upper_b[3];
 
-        point_on_pose(&pose_a, lateral, 0.55f, 0.0f, lower_a);
-        point_on_pose(&pose_a, lateral, 0.88f, 0.0f, upper_a);
-        point_on_pose(&pose_b, lateral, 0.88f, 0.0f, upper_b);
-        point_on_pose(&pose_b, lateral, 0.55f, 0.0f, lower_b);
+        point_on_ground_pose(&pose_a, lateral, 0.55f, 0.0f, lower_a);
+        point_on_ground_pose(&pose_a, lateral, 0.88f, 0.0f, upper_a);
+        point_on_ground_pose(&pose_b, lateral, 0.88f, 0.0f, upper_b);
+        point_on_ground_pose(&pose_b, lateral, 0.55f, 0.0f, lower_b);
         add_quad(lower_a, upper_a, upper_b, lower_b,
                  0.63f, 0.68f, 0.70f);
 
