@@ -62,26 +62,28 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Build editable NSX source and Citro3D mesh
+      - name: Convert supplied NSX master to Citro3D mesh
         run: |
-          mkdir -p build/assets
+          mkdir -p build/nsx-conversion
           LIBGL_ALWAYS_SOFTWARE=1 blender --background --factory-startup \
-            --python tools/blender/build_nsx.py -- \
-            --output-dir build/assets --header source/nsx_asset.h
+            --python tools/asset_pipeline/convert_nsx_source.py -- \
+            --source assets/source/vehicles/nsx/nsx.blend \
+            --header source/nsx_asset.h \
+            --preview-dir build/nsx-conversion \
+            --report build/nsx-conversion/nsx-conversion.json
           test -s source/nsx_asset.h
-          test -s build/assets/NSX_1991.blend
-          test -s build/assets/NSX_1991.glb
-          test -s build/assets/NSX_preview_rear_three_quarter.png
+          test -s build/nsx-conversion/nsx-conversion.json
+          test -s build/nsx-conversion/NSX_3DS_front_three_quarter.png
+          grep -q "NSX_PAINT_VERTEX_COUNT" source/nsx_asset.h
 
-      - name: Upload generated Blender and game assets
+      - name: Upload converted NSX runtime mesh and previews
         uses: actions/upload-artifact@v4
         with:
-          name: nsx-blender-assets
+          name: nsx-runtime-assets
           path: |
             source/nsx_asset.h
-            build/assets/NSX_1991.blend
-            build/assets/NSX_1991.glb
-            build/assets/NSX_preview_*.png
+            build/nsx-conversion/nsx-conversion.json
+            build/nsx-conversion/NSX_3DS_*.png
           if-no-files-found: error
           retention-days: 14
 
@@ -99,7 +101,7 @@ jobs:
       - name: Download generated Citro3D mesh
         uses: actions/download-artifact@v4
         with:
-          name: nsx-blender-assets
+          name: nsx-runtime-assets
           path: .
 
       - name: Build application
