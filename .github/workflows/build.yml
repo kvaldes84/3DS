@@ -96,6 +96,9 @@ jobs:
       - name: Validate provisional Long Beach 1983 route geometry
         run: python3 tools/long_beach_route_audit.py data/tracks/long-beach-1983-route.json
 
+      - name: Validate 1987 Laguna Seca route geometry
+        run: python3 tools/laguna_seca_route_audit.py source/track.c
+
   build:
     name: Build .3dsx and Homebrew Launcher package
     needs: audit-nsx
