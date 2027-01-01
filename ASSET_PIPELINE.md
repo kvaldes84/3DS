@@ -16,7 +16,7 @@ The source filenames are preserved as uploaded: `nsx.blend`, `.glb.glb`, `fbx.fb
 1. Open the original `nsx.blend` without saving over it.
 2. Evaluate object transforms and modifiers and reduce source geometry with material-boundary-aware decimation.
 3. Convert source coordinates to the game's X-right, Y-up, Z-forward convention. The source car faces Blender -Y.
-4. Normalize the car to a 1.8 m width while preserving its proportions and ground contact.
+4. Normalize the car to the 1991 NSX factory dimensions: 1.810 m wide, 1.170 m high and 4.405 m long. The axis-specific correction is small and keeps the supplied model aligned with the vehicle scale used by the game.
 5. Export triangle positions, transformed normals and per-corner material colors into `source/nsx_asset.h`. The converter samples connected source image textures where the material graph exposes a direct image-to-base-color connection.
 6. Group body paint, glass and remaining parts so the existing renderer can apply its paint/glass response and matte pass.
 7. Generate converted-model preview images and a JSON conversion report as CI artifacts.
