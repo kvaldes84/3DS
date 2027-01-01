@@ -28,6 +28,16 @@ jobs:
           sudo apt-get install -y blender libegl1 libgl1-mesa-dri
           blender --version
 
+      - name: Render untouched NSX source inspection views
+        run: |
+          mkdir -p build/nsx-source-preview
+          LIBGL_ALWAYS_SOFTWARE=1 blender --background --factory-startup \\
+            --python tools/asset_pipeline/preview_nsx_source.py -- \\
+            --source assets/source/vehicles/nsx/nsx.blend \\
+            --output-dir build/nsx-source-preview
+          test -s build/nsx-source-preview/NSX_source_front_three_quarter.png
+          test -s build/nsx-source-preview/NSX_source_side.png
+
       - name: Convert supplied NSX master to Citro3D mesh
         run: |
           mkdir -p build/nsx-conversion
@@ -50,6 +60,7 @@ jobs:
             source/nsx_asset.h
             build/nsx-conversion/nsx-conversion.json
             build/nsx-conversion/NSX_3DS_*.png
+            build/nsx-source-preview/NSX_source_*.png
           if-no-files-found: error
           retention-days: 14
 
