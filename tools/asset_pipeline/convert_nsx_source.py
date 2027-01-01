@@ -246,8 +246,11 @@ def export_header(objects, depsgraph, bounds, header_path, report):
             vertices = groups[category]
             output.write("static const NsxAssetVertex nsx_{}_vertices[] = {{\n".format(category))
             for position, normal, color in vertices:
-                values = (*position, *normal, *color[:3])
-                output.write("{" + ",".join("{:.6f}f".format(value) for value in values) + "},\n")
+                position_values = ",".join("{:.6f}f".format(value) for value in position)
+                normal_values = ",".join("{:.6f}f".format(value) for value in normal)
+                color_values = ",".join("{:.6f}f".format(value) for value in color[:3])
+                output.write("{{{" + position_values + "},{" + normal_values +
+                             "},{" + color_values + "}},\n")
             output.write("};\n")
             output.write("#define NSX_{}_VERTEX_COUNT {}u\n".format(
                 category.upper(), len(vertices)))
