@@ -85,6 +85,7 @@ static const TrackDefinition north_ridge_circuit =
 static const TrackControlPoint long_beach_control_points[] =
 {
     { 0.000f, 0.0f, 0.000f },
+    { 204.932f, 0.0f, 0.000f },
     { 409.864f, 0.0f, 0.000f },
     { 510.053f, 0.0f, -22.770f },
     { 592.026f, 0.0f, -91.081f },
