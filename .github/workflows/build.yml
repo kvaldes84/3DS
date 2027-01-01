@@ -63,8 +63,9 @@ jobs:
         run: |
           mkdir -p build/nsx-conversion
           LIBGL_ALWAYS_SOFTWARE=1 blender --background --factory-startup \
-            --python tools/asset_pipeline/convert_nsx_source.py -- \
-            --source assets/source/vehicles/nsx/nsx.blend \
+            --python tools/asset_pipeline/convert_nsx_obj.py -- \
+            --source-obj assets/source/vehicles/nsx/nsx_lowpoly.obj \
+            --source-blend assets/source/vehicles/nsx/nsx.blend \
             --header source/nsx_asset.h \
             --preview-dir build/nsx-conversion \
             --report build/nsx-conversion/nsx-conversion.json
