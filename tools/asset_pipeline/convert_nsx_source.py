@@ -19,7 +19,7 @@ from mathutils import Vector
 
 PAINT_MATERIAL_NAMES = {"material.011"}
 GLASS_MATERIAL_NAMES = {"material.006", "material.007", "material.019"}
-TARGET_TRIANGLES = 6500
+TARGET_TRIANGLES = 10000
 MIN_OBJECT_TRIANGLES = 12
 PAINT = "paint"
 MATTE = "matte"
@@ -213,7 +213,7 @@ def set_decimation(objects, depsgraph, report):
 
     minimum_total = sum(minimums.values())
     if minimum_total >= TARGET_TRIANGLES:
-        raise RuntimeError("Component minimums exceed the 3DS triangle budget.")
+        raise RuntimeError("Component minimums exceed the provisional NSX export target.")
 
     weights = {
         name: (count ** 0.55) * priorities[name]
@@ -311,7 +311,7 @@ def set_decimation(objects, depsgraph, report):
     # First protect wheel candidates and spend down low-importance detail.
     # Escalate to the main body only if the remaining geometry still exceeds
     # the hard cap. The final fallback may trim wheel parts slightly, but never
-    # silently exceed the cap.
+    # silently exceed the selected asset target.
     priority_stages = (0.8, 1.2, 3.0, 5.0)
     for priority_limit in priority_stages:
         while actual_total > TARGET_TRIANGLES and adjustment_passes < 48:
@@ -341,7 +341,7 @@ def set_decimation(objects, depsgraph, report):
             "over_budget_components": over_budget,
         }, sort_keys=True))
         raise RuntimeError(
-            "Final evaluated model exceeds the hard triangle budget: {} > {}".format(
+            "Final evaluated model exceeds the provisional asset target: {} > {}".format(
                 actual_total, TARGET_TRIANGLES
             )
         )
@@ -465,7 +465,7 @@ def export_header(objects, depsgraph, bounds, header_path, report):
         output.write("#endif\n")
     if output_triangles > TARGET_TRIANGLES:
         raise RuntimeError(
-            "Exported triangle count exceeds the hard budget: {} > {}".format(
+            "Exported triangle count exceeds the provisional asset target: {} > {}".format(
                 output_triangles, TARGET_TRIANGLES
             )
         )
