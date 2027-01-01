@@ -38,6 +38,7 @@ typedef struct
     size_t samples_per_span;
 } TrackDefinition;
 
+bool track_select(const char* track_id);
 bool track_init(void);
 void track_exit(void);
 const TrackVertex* track_get_vertices(void);

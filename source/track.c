@@ -2,12 +2,13 @@
 
 #include <math.h>
 #include <stdint.h>
+#include <string.h>
 
-#define TRACK_MAX_SAMPLES 1344u
-#define TRACK_MAX_VERTICES 49152u
+#define TRACK_MAX_SAMPLES 1536u
+#define TRACK_MAX_VERTICES 65536u
 #define TRACK_ROAD_WIDTH 12.0f
 #define TRACK_SHOULDER_WIDTH 1.5f
-#define TRACK_SAMPLES_PER_SPAN 40u
+#define TRACK_SAMPLES_PER_SPAN 44u
 #define TRACK_MINIMUM_RACING_LINE_METRES 3218.688f
 #define TRACK_PI 3.14159265359f
 
@@ -74,6 +75,63 @@ static const TrackDefinition north_ridge_circuit =
     TRACK_SAMPLES_PER_SPAN
 };
 
+
+/*
+ * Provisional 1983 Long Beach street circuit.
+ * This is deliberately an arcade-oriented approximation, not a surveyed
+ * historical trace. The route sequence follows the documented Shoreline /
+ * Toyota / central garage / Seaside / return topology. Coordinates are metres.
+ */
+static const TrackControlPoint long_beach_control_points[] =
+{
+    { 0.000f, 0.0f, 0.000f },
+    { 204.932f, 0.0f, 0.000f },
+    { 409.864f, 0.0f, 0.000f },
+    { 510.053f, 0.0f, -22.770f },
+    { 592.026f, 0.0f, -91.081f },
+    { 628.459f, 0.0f, -200.378f },
+    { 610.242f, 0.0f, -300.567f },
+    { 546.486f, 0.0f, -355.216f },
+    { 473.621f, 0.0f, -373.432f },
+    { 409.864f, 0.0f, -364.324f },
+    { 373.432f, 0.0f, -318.783f },
+    { 355.216f, 0.0f, -245.919f },
+    { 318.783f, 0.0f, -209.486f },
+    { 255.027f, 0.0f, -200.378f },
+    { 209.486f, 0.0f, -227.702f },
+    { 182.162f, 0.0f, -300.567f },
+    { 109.297f, 0.0f, -355.216f },
+    { 36.432f, 0.0f, -373.432f },
+    { -72.865f, 0.0f, -364.324f },
+    { -163.946f, 0.0f, -337.000f },
+    { -236.811f, 0.0f, -273.243f },
+    { -273.243f, 0.0f, -182.162f },
+    { -282.351f, 0.0f, -72.865f },
+    { -273.243f, 0.0f, 72.865f },
+    { -245.919f, 0.0f, 163.946f },
+    { -191.270f, 0.0f, 227.702f },
+    { -118.405f, 0.0f, 255.027f },
+    { -36.432f, 0.0f, 255.027f },
+    { 45.540f, 0.0f, 236.811f },
+    { 118.405f, 0.0f, 209.486f },
+    { 182.162f, 0.0f, 163.946f },
+    { 227.702f, 0.0f, 91.081f },
+    { 245.919f, 0.0f, 36.432f }
+};
+
+static const TrackDefinition long_beach_circuit =
+{
+    "long_beach_1983",
+    "Long Beach 1983",
+    long_beach_control_points,
+    sizeof(long_beach_control_points) / sizeof(long_beach_control_points[0]),
+    12.0f,
+    2.0f,
+    TRACK_SAMPLES_PER_SPAN
+};
+
+static const TrackDefinition* active_track = &north_ridge_circuit;
+
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
 static TrackSample track_samples[TRACK_MAX_SAMPLES];
 static float sample_distances[TRACK_MAX_SAMPLES];
@@ -118,6 +176,10 @@ static float catmull_rom_second_derivative(float p0, float p1,
 /* Shared inland terrain height field; the track and environment use it. */
 float track_ground_height(float x, float z)
 {
+    if (active_track != NULL &&
+        strcmp(active_track->id, "long_beach_1983") == 0)
+        return 0.0f;
+
     return 5.0f * sinf(x * 0.0017f) +
            4.0f * cosf(z * 0.0021f) +
            2.2f * sinf((x + z) * 0.0011f);
@@ -195,13 +257,13 @@ static TrackSample offset_sample(const TrackSample* center,
 
 static bool determine_interior_side(void)
 {
-    const size_t count = north_ridge_circuit.control_point_count;
+    const size_t count = active_track->control_point_count;
     float twice_area = 0.0f;
 
     for (size_t i = 0; i < count; i++)
     {
-        const TrackControlPoint* a = &track_control_points[i];
-        const TrackControlPoint* b = &track_control_points[(i + 1u) % count];
+        const TrackControlPoint* a = &active_track->control_points[i];
+        const TrackControlPoint* b = &active_track->control_points[(i + 1u) % count];
         twice_area += a->x * b->z - b->x * a->z;
     }
 
@@ -215,30 +277,30 @@ static bool determine_interior_side(void)
 
 static bool build_samples(void)
 {
-    const size_t point_count = north_ridge_circuit.control_point_count;
+    const size_t point_count = active_track->control_point_count;
     const size_t sample_count =
-        point_count * north_ridge_circuit.samples_per_span;
+        point_count * active_track->samples_per_span;
 
     if (point_count < 4u ||
-        north_ridge_circuit.samples_per_span < 2u ||
+        active_track->samples_per_span < 2u ||
         sample_count > TRACK_MAX_SAMPLES)
         return false;
 
     for (size_t i = 0; i < sample_count; i++)
     {
-        const size_t span = i / north_ridge_circuit.samples_per_span;
-        const size_t step = i % north_ridge_circuit.samples_per_span;
+        const size_t span = i / active_track->samples_per_span;
+        const size_t step = i % active_track->samples_per_span;
         const float t = (float)step /
-                        (float)north_ridge_circuit.samples_per_span;
+                        (float)active_track->samples_per_span;
         const size_t count = point_count;
 
         const TrackControlPoint* p0 =
-            &track_control_points[(span + count - 1u) % count];
-        const TrackControlPoint* p1 = &track_control_points[span % count];
+            &active_track->control_points[(span + count - 1u) % count];
+        const TrackControlPoint* p1 = &active_track->control_points[span % count];
         const TrackControlPoint* p2 =
-            &track_control_points[(span + 1u) % count];
+            &active_track->control_points[(span + 1u) % count];
         const TrackControlPoint* p3 =
-            &track_control_points[(span + 2u) % count];
+            &active_track->control_points[(span + 2u) % count];
 
         TrackSample* sample = &track_samples[i];
         sample->x = catmull_rom(p0->x, p1->x, p2->x, p3->x, t);
@@ -270,8 +332,8 @@ static bool build_samples(void)
 static void build_distance_table(void)
 {
     const size_t sample_count =
-        north_ridge_circuit.control_point_count *
-        north_ridge_circuit.samples_per_span;
+        active_track->control_point_count *
+        active_track->samples_per_span;
 
     sample_distances[0] = 0.0f;
     for (size_t i = 1; i < sample_count; i++)
@@ -299,10 +361,10 @@ static void build_distance_table(void)
 static bool build_mesh(void)
 {
     const size_t sample_count =
-        north_ridge_circuit.control_point_count *
-        north_ridge_circuit.samples_per_span;
-    const float half_width = TRACK_ROAD_WIDTH * 0.5f;
-    const float outer_width = half_width + TRACK_SHOULDER_WIDTH;
+        active_track->control_point_count *
+        active_track->samples_per_span;
+    const float half_width = active_track->road_width * 0.5f;
+    const float outer_width = half_width + active_track->shoulder_width;
 
     track_vertex_count = 0;
 
@@ -409,6 +471,21 @@ static bool build_mesh(void)
     return track_vertex_count > 0u;
 }
 
+bool track_select(const char* track_id)
+{
+    if (track_ready || track_id == NULL)
+        return false;
+
+    if (strcmp(track_id, "north_ridge_circuit") == 0)
+        active_track = &north_ridge_circuit;
+    else if (strcmp(track_id, "long_beach_1983") == 0)
+        active_track = &long_beach_circuit;
+    else
+        return false;
+
+    return true;
+}
+
 bool track_init(void)
 {
     track_ready = false;
@@ -452,12 +529,12 @@ size_t track_get_vertex_count(void)
 
 const char* track_get_id(void)
 {
-    return north_ridge_circuit.id;
+    return active_track->id;
 }
 
 const char* track_get_name(void)
 {
-    return north_ridge_circuit.name;
+    return active_track->name;
 }
 
 float track_get_length(void)
@@ -467,7 +544,7 @@ float track_get_length(void)
 
 float track_get_road_width(void)
 {
-    return TRACK_ROAD_WIDTH;
+    return active_track->road_width;
 }
 
 float track_get_interior_side(void)
@@ -485,8 +562,8 @@ bool track_sample(float distance, float lateral_offset, TrackPose* pose)
         wrapped_distance += track_length;
 
     const size_t sample_count =
-        north_ridge_circuit.control_point_count *
-        north_ridge_circuit.samples_per_span;
+        active_track->control_point_count *
+        active_track->samples_per_span;
 
     size_t low = 0u;
     size_t high = sample_count - 1u;

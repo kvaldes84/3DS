@@ -5,6 +5,7 @@
 #include "input.h"
 #include "render.h"
 #include "hud.h"
+#include "menu.h"
 #include "vehicle.h"
 #include "camera.h"
 #include "track.h"
@@ -16,6 +17,18 @@ void app_run(void)
 {
     gfxInitDefault();
     osSetSpeedupEnable(true);
+
+    /* The graphical menu uses the top screen in 2D mode. */
+    gfxSet3D(false);
+    char selected_track[32] = {0};
+    if (!menu_run(selected_track, sizeof(selected_track)) ||
+        !track_select(selected_track))
+    {
+        gfxExit();
+        osSetSpeedupEnable(false);
+        return;
+    }
+
     gfxSet3D(true);
 
     if (!render_init())
@@ -31,6 +44,7 @@ void app_run(void)
         hud_exit();
         render_exit();
         gfxExit();
+        osSetSpeedupEnable(false);
         return;
     }
 
