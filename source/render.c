@@ -676,6 +676,8 @@ bool render_init(void)
         return false;
 
     memcpy(vertex_buffer, scene_vertices, scene_vertex_count * sizeof(RenderVertex));
+    GSPGPU_FlushDataCache(
+        vertex_buffer, (u32)(scene_vertex_count * sizeof(RenderVertex)));
 
     nsx_index_buffer = (uint16_t*)linearAlloc(
         NSX_INDEX_COUNT * sizeof(uint16_t));
