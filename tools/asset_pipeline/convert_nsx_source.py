@@ -381,7 +381,7 @@ def export_header(objects, depsgraph, bounds, header_path, report):
             output.write("};\n")
             output.write("#define NSX_{}_VERTEX_COUNT {}u\n".format(
                 category.upper(), len(vertices)))
-        output.write("#endif\\n")
+        output.write("#endif\n")
     if output_triangles > TARGET_TRIANGLES:
         raise RuntimeError(
             "Exported triangle count exceeds the hard budget: {} > {}".format(
