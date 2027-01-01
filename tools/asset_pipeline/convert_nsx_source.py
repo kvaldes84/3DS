@@ -132,12 +132,11 @@ def world_bounds(objects, depsgraph):
 
 
 def set_decimation(objects, depsgraph, report):
-    """Reduce by component importance, preserving wheel and body contours.
+    """Reduce geometry in two measured stages, then enforce the final budget.
 
-    A light planar dissolve removes redundant coplanar tessellation first.
-    Collapse budgets are then allocated by source complexity and component
-    priority. A final evaluated-mesh count is authoritative; ratios are
-    reduced until the exported triangle count is within the hard limit.
+    Planar cleanup is deliberately conservative and preserves UV seams,
+    material borders, and sharp edges. Component collapse ratios are computed
+    from the post-cleanup triangle counts, not the original counts.
     """
     source_counts = {}
     priorities = {}
@@ -158,26 +157,24 @@ def set_decimation(objects, depsgraph, report):
         source_counts[obj.name] = count
         total += count
         dimensions = sorted(float(value) for value in obj.dimensions)
-        thin = dimensions[0]
-        middle = dimensions[1]
-        long_axis = dimensions[2]
+        thin, middle, long_axis = dimensions
         wheel_like = (
             count >= 500 and middle > 0.12 and long_axis < 0.65 and
             long_axis / max(middle, 0.0001) < 1.28 and
             middle / max(thin, 0.0001) > 1.65
         )
         if wheel_like:
-            priorities[obj.name] = 2.8
+            priorities[obj.name] = 2.4
             minimums[obj.name] = 180
         elif count >= 100000:
-            priorities[obj.name] = 1.8
-            minimums[obj.name] = 900
+            priorities[obj.name] = 2.8
+            minimums[obj.name] = 1000
         elif count >= 10000:
             priorities[obj.name] = 1.35
-            minimums[obj.name] = 90
+            minimums[obj.name] = 80
         else:
-            priorities[obj.name] = 0.85
-            minimums[obj.name] = min(36, count)
+            priorities[obj.name] = 0.65
+            minimums[obj.name] = min(24, count)
 
     if total == 0:
         raise RuntimeError("No source triangles were found.")
@@ -210,29 +207,44 @@ def set_decimation(objects, depsgraph, report):
             targets[name] += 1
             remainder -= 1
 
-    modifiers = {}
+    planar_modifiers = {}
     for obj in objects:
         if obj.name not in source_counts:
             continue
-
-        # Preserve planar body panels and hard material/UV boundaries before
-        # applying collapse reduction. Both modifiers remain non-destructive.
-        planar = obj.modifiers.new("3DS planar cleanup", "DECIMATE")
+        planar = obj.modifiers.new("3DS conservative planar cleanup", "DECIMATE")
         planar.decimate_type = "DISSOLVE"
-        planar.angle_limit = math.radians(1.5)
-        planar.delimit = {"MATERIAL", "SEAM", "SHARP"}
+        planar.angle_limit = math.radians(0.25)
+        planar.delimit = {"MATERIAL", "SEAM", "SHARP", "UV"}
+        planar_modifiers[obj.name] = planar
 
-        collapse = obj.modifiers.new("3DS component budget", "DECIMATE")
+    bpy.context.view_layer.update()
+    planar_depsgraph = bpy.context.evaluated_depsgraph_get()
+    planar_counts = {}
+    for obj in objects:
+        if obj.name not in source_counts:
+            continue
+        evaluated = obj.evaluated_get(planar_depsgraph)
+        mesh = evaluated.to_mesh()
+        mesh.calc_loop_triangles()
+        planar_counts[obj.name] = len(mesh.loop_triangles)
+        evaluated.to_mesh_clear()
+
+    collapse_modifiers = {}
+    for obj in objects:
+        if obj.name not in source_counts:
+            continue
+        available_triangles = planar_counts[obj.name]
+        collapse = obj.modifiers.new("3DS weighted component budget", "DECIMATE")
         collapse.decimate_type = "COLLAPSE"
-        collapse.ratio = max(
-            0.0001,
-            min(1.0, targets[obj.name] / float(source_counts[obj.name]))
+        collapse.ratio = (
+            1.0 if available_triangles <= targets[obj.name]
+            else max(0.0001, targets[obj.name] / float(available_triangles))
         )
         collapse.use_collapse_triangulate = True
-        collapse.delimit = {"MATERIAL", "SEAM", "SHARP"}
-        modifiers[obj.name] = collapse
+        collapse.delimit = {"MATERIAL", "SEAM", "SHARP", "UV"}
+        collapse_modifiers[obj.name] = collapse
 
-    def evaluated_triangle_total():
+    def evaluated_triangle_counts():
         bpy.context.view_layer.update()
         current_depsgraph = bpy.context.evaluated_depsgraph_get()
         counts = {}
@@ -246,13 +258,13 @@ def set_decimation(objects, depsgraph, report):
             evaluated.to_mesh_clear()
         return counts, sum(counts.values())
 
-    actual_counts, actual_total = evaluated_triangle_total()
+    actual_counts, actual_total = evaluated_triangle_counts()
     adjustment_passes = 0
     while actual_total > TARGET_TRIANGLES and adjustment_passes < 16:
-        factor = min(0.94, (TARGET_TRIANGLES / float(actual_total)) * 0.985)
-        for modifier in modifiers.values():
+        factor = min(0.96, (TARGET_TRIANGLES / float(actual_total)) * 0.985)
+        for modifier in collapse_modifiers.values():
             modifier.ratio = max(0.0001, modifier.ratio * factor)
-        actual_counts, actual_total = evaluated_triangle_total()
+        actual_counts, actual_total = evaluated_triangle_counts()
         adjustment_passes += 1
 
     if actual_total > TARGET_TRIANGLES:
@@ -267,6 +279,7 @@ def set_decimation(objects, depsgraph, report):
             continue
         report["objects"][obj.name] = {
             "source_triangles": source_counts[obj.name],
+            "planar_triangles": planar_counts[obj.name],
             "allocated_triangles": targets[obj.name],
             "evaluated_triangles": actual_counts[obj.name],
             "component_priority": priorities[obj.name],
@@ -284,8 +297,8 @@ def set_decimation(objects, depsgraph, report):
     report["evaluated_triangle_count"] = actual_total
     report["budget_adjustment_passes"] = adjustment_passes
     report["reduction_method"] = (
-        "1.5-degree planar dissolve with material/seam/sharp boundaries, "
-        "then weighted component collapse and strict evaluated-mesh budget check"
+        "0.25-degree planar dissolve preserving material, seam, sharp and UV "
+        "boundaries; weighted collapse ratios calculated from post-planar counts"
     )
 
 
