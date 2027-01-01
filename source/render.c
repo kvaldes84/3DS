@@ -39,6 +39,8 @@ static size_t player_shadow_vertex_start = 0;
 static size_t player_shadow_vertex_count = 0;
 static RenderVertex* track_vertex_buffer = NULL;
 static size_t track_vertex_count = 0;
+static RenderVertex* environment_vertex_buffer = NULL;
+static size_t environment_vertex_count = 0;
 static C3D_Tex asphalt_texture;
 static bool asphalt_texture_ready = false;
 
@@ -516,9 +518,16 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count);
 
-    /* Environment stays vertex-colored. */
+    /* Permanent circuit terrain, facilities and trackside assets. */
     C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers, environment_vertex_buffer,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count);
+
+    /* Player shadow and car remain in their own compact vertex buffer. */
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, vertex_buffer,
                 sizeof(RenderVertex), 3, 0x210);
@@ -608,6 +617,29 @@ bool render_init(void)
         return false;
     if (!environment_init())
         return false;
+
+    const EnvironmentVertex* environment_mesh = environment_get_vertices();
+    environment_vertex_count = environment_get_vertex_count();
+    if (environment_mesh == NULL || environment_vertex_count == 0)
+        return false;
+
+    environment_vertex_buffer = (RenderVertex*)linearAlloc(
+        environment_vertex_count * sizeof(RenderVertex));
+    if (environment_vertex_buffer == NULL)
+        return false;
+
+    for (size_t i = 0; i < environment_vertex_count; i++)
+    {
+        memcpy(environment_vertex_buffer[i].position,
+               environment_mesh[i].position, sizeof(environment_mesh[i].position));
+        memcpy(environment_vertex_buffer[i].color,
+               environment_mesh[i].color, sizeof(environment_mesh[i].color));
+        environment_vertex_buffer[i].texcoord[0] = 0.0f;
+        environment_vertex_buffer[i].texcoord[1] = 0.0f;
+    }
+    GSPGPU_FlushDataCache(
+        environment_vertex_buffer,
+        (u32)(environment_vertex_count * sizeof(RenderVertex)));
 
     const TrackVertex* track_mesh = track_get_vertices();
     track_vertex_count = track_get_vertex_count();
@@ -727,6 +759,13 @@ void render_exit(void)
 {
     environment_exit();
     track_exit();
+
+    if (environment_vertex_buffer != NULL)
+    {
+        linearFree(environment_vertex_buffer);
+        environment_vertex_buffer = NULL;
+        environment_vertex_count = 0;
+    }
 
     if (track_vertex_buffer != NULL)
     {
