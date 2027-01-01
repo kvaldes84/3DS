@@ -6,7 +6,7 @@ The Long Beach 1983 route is a map-traced arcade approximation. The source map i
 
 - Separate selectable circuit ID: `long_beach_1983`; North Ridge remains available.
 - Graphical title screen with a **Circuit** option and a separate circuit list.
-- Long Beach route now follows the 1983 map's distinctive shape: lower Shoreline Drive sweep, west-end hairpin, Pine Avenue/Michelob section, long Seaside Way straight, east-end hairpin and return.
+- Long Beach route now follows the 1983 sequence: Shoreline Drive start/finish, early Shoreline chicane, Linden kink bypassing the old west hairpin, Pine Avenue/Michelob section, Hyatt garage, Convention Center underpass, Seaside Way straight, Le Gasomet hairpin and Bridgestone return.
 - Route uses 36 control points, clockwise, scaled to the documented 3,275 m centreline target.
 - Route JSON records approximate landmark distances and the source map URL.
 - Continuous urban land mesh covers the route and surrounding city blocks; street grid, sidewalks, waterfront apron, seawall, harbor water, piers, palms and small craft are included.
