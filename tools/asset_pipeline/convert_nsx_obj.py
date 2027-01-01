@@ -39,6 +39,58 @@ def canonical_name(name):
     return match.group(1) if match else name
 
 
+def parse_obj_material_usage(path):
+    """Read original OBJ material labels and their per-object face usage."""
+    objects = []
+    current = {"name": "default", "materials": {}, "material_order": []}
+    active = None
+    with open(path, "r", encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            fields = line.strip().split()
+            if not fields:
+                continue
+            if fields[0] in ("o", "g"):
+                name = " ".join(fields[1:]).strip() or "default"
+                if current["materials"] or current["material_order"]:
+                    objects.append(current)
+                current = {"name": name, "materials": {}, "material_order": []}
+            elif fields[0] == "usemtl":
+                active = " ".join(fields[1:]).strip() or "(empty)"
+                if active not in current["material_order"]:
+                    current["material_order"].append(active)
+                current["materials"].setdefault(active, 0)
+            elif fields[0] == "f" and active is not None:
+                current["materials"][active] += 1
+    if current["materials"] or current["material_order"]:
+        objects.append(current)
+    for item in objects:
+        item["face_counts"] = dict(item.pop("materials"))
+    return {
+        "object_count": len(objects),
+        "objects": objects,
+        "unique_material_order": list(dict.fromkeys(
+            material for item in objects for material in item["material_order"])),
+    }
+
+
+def material_node_graph(material):
+    if not material.use_nodes or not material.node_tree:
+        return []
+    result = []
+    for node in material.node_tree.nodes:
+        item = {"name": node.name, "type": node.type, "label": node.label}
+        if node.type == "TEX_IMAGE":
+            item["image"] = node.image.name if node.image else None
+            item["image_size"] = list(node.image.size) if node.image else None
+        item["inputs"] = [
+            {"name": socket.name, "linked": bool(socket.is_linked),
+             "default": list(socket.default_value) if hasattr(socket.default_value, "__len__")
+                        else (float(socket.default_value) if hasattr(socket, "default_value") else None)}
+            for socket in node.inputs if hasattr(socket, "default_value")
+        ]
+        result.append(item)
+    return result
+
 def material_color(material):
     if material is None:
         return (0.42, 0.45, 0.50, 1.0)
@@ -345,19 +397,24 @@ def main():
         "source_material_count": len(source_materials),
     }
     imported_names = sorted({slot.material.name for obj in objects for slot in obj.material_slots if slot.material})
+    obj_material_usage = parse_obj_material_usage(obj_path)
     report["diagnostic_material_inventory"] = {
         "obj_material_names": imported_names,
-        "blend_material_names": sorted(mat.name for mat in bpy.data.materials if mat.name.lower() in source_materials),
+        "obj_source_usage": obj_material_usage,
+        "blender_material_names": sorted(mat.name for mat in bpy.data.materials
+                                         if mat.name.lower() in source_materials),
         "packed_images": [
-            {"name": image.name, "size": list(image.size), "packed": bool(image.packed_file),
-             "filepath": image.filepath}
+            {"name": image.name, "size": list(image.size),
+             "packed": bool(image.packed_file), "filepath": image.filepath,
+             "users": image.users}
             for image in bpy.data.images
         ],
         "blend_material_details": [
             {"name": mat.name, "diffuse_color": list(mat.diffuse_color),
              "image": material_image(mat).name if material_image(mat) else None,
-             "image_size": list(material_image(mat).size) if material_image(mat) else None}
-            for mat in bpy.data.materials
+             "image_size": list(material_image(mat).size) if material_image(mat) else None,
+             "node_graph": material_node_graph(mat)}
+            for mat in bpy.data.materials if mat.name.lower() in source_materials
         ],
         "obj_slot_usage": [
             {"object": obj.name, "slots": [
