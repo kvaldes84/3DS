@@ -4,8 +4,9 @@
 #include <string.h>
 
 #include "track.h"
+#include "long_beach_city_assets.h"
 
-#define ENVIRONMENT_MAX_VERTICES 32768u
+#define ENVIRONMENT_MAX_VERTICES 81920u
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
 static size_t environment_vertex_count;
 static bool environment_ready;
@@ -653,50 +654,819 @@ static void build_marshal_posts_and_signage(void)
 }
 
 
-/* Compact period-inspired waterfront and downtown skyline for the provisional
-   Long Beach layout. Repeated box meshes keep the 3DS vertex budget bounded. */
-static void build_long_beach_cityscape(void)
+/* Long Beach is a coastal city circuit: unlike North Ridge it needs a
+   continuous urban ground plane and a visible waterfront beyond the road. */
+static void add_world_quad(float x0, float z0, float x1, float z1,
+                           float y, float red, float green, float blue)
 {
-    const float road_edge = track_get_road_width() * 0.5f;
-    const float length = track_get_length();
+    float a[3] = { x0, y, z0 };
+    float b[3] = { x1, y, z0 };
+    float c[3] = { x1, y, z1 };
+    float d[3] = { x0, y, z1 };
+    add_quad(a, b, c, d, red, green, blue);
+}
 
-    for (unsigned i = 0; i < 28u; i++)
+static void add_world_box(float x0, float y0, float z0,
+                           float x1, float y1, float z1,
+                           float red, float green, float blue);
+
+static void build_long_beach_ground(void)
+{
+    /* A continuous city parcel surface now fills the entire circuit footprint.
+       The subtle parcel variation keeps the ground readable without a costly
+       terrain height field or a high-frequency texture. */
+    const float min_x = -1650.0f;
+    const float max_x = 1050.0f;
+    const float min_z = -350.0f;
+    const float max_z = 1050.0f;
+    const unsigned columns = 31u;
+    const unsigned rows = 25u;
+
+    for (unsigned row = 0; row + 1u < rows; row++)
     {
-        const float distance = 95.0f + (length - 190.0f) *
-            (float)i / 28.0f;
-        TrackPose pose;
-        if (!track_sample(distance, 0.0f, &pose))
-            continue;
-
-        const float side = (i & 1u) ? -1.0f : 1.0f;
-        const float height_a = 14.0f + (float)((i * 7u) % 23u);
-        const float height_b = 20.0f + (float)((i * 11u) % 31u);
-        const float offset_a = side * (road_edge + 24.0f);
-        const float offset_b = -side * (road_edge + 58.0f);
-
-        add_box(&pose, offset_a, 0.0f, 10.0f, 16.0f, height_a,
-                0.58f, 0.60f, 0.59f);
-        add_box(&pose, offset_b, 4.0f, 15.0f, 21.0f, height_b,
-                0.68f, 0.66f, 0.60f);
-
-        /* Dark window bands suggest the period office / hotel facades. */
-        add_box(&pose, offset_a, 0.0f, 10.04f, 16.1f, height_a * 0.72f,
-                0.20f, 0.29f, 0.34f);
-        add_box(&pose, offset_b, 4.0f, 15.04f, 21.1f, height_b * 0.68f,
-                0.22f, 0.31f, 0.36f);
+        for (unsigned column = 0; column + 1u < columns; column++)
+        {
+            const float x0 = min_x + (max_x - min_x) *
+                (float)column / (float)(columns - 1u);
+            const float x1 = min_x + (max_x - min_x) *
+                (float)(column + 1u) / (float)(columns - 1u);
+            const float z0 = min_z + (max_z - min_z) *
+                (float)row / (float)(rows - 1u);
+            const float z1 = min_z + (max_z - min_z) *
+                (float)(row + 1u) / (float)(rows - 1u);
+            const float variation = (float)((row * 7u + column * 3u) % 5u);
+            const float tint = 0.96f + variation * 0.012f;
+            add_world_quad(x0, z0, x1, z1, -0.035f,
+                           0.48f * tint, 0.47f * tint, 0.43f * tint);
+        }
     }
 
-    /* Low waterfront structures, piers and marina-side blocks. */
+    /* Downtown street grid: broad dark asphalt lanes with concrete sidewalks.
+       This gives the circuit a city context instead of a floating road island. */
+    for (unsigned road = 0; road < 9u; road++)
+    {
+        const float x = -1500.0f + (float)road * 300.0f;
+        add_world_quad(x - 9.0f, min_z, x + 9.0f, max_z,
+                       -0.005f, 0.24f, 0.25f, 0.25f);
+        add_world_quad(x - 13.0f, min_z, x - 9.0f, max_z,
+                       0.002f, 0.63f, 0.61f, 0.56f);
+        add_world_quad(x + 9.0f, min_z, x + 13.0f, max_z,
+                       0.002f, 0.63f, 0.61f, 0.56f);
+    }
+
+    for (unsigned road = 0; road < 6u; road++)
+    {
+        const float z = -250.0f + (float)road * 250.0f;
+        add_world_quad(min_x, z - 8.0f, max_x, z + 8.0f,
+                       -0.004f, 0.25f, 0.26f, 0.26f);
+        add_world_quad(min_x, z - 12.0f, max_x, z - 8.0f,
+                       0.003f, 0.65f, 0.63f, 0.58f);
+        add_world_quad(min_x, z + 8.0f, max_x, z + 12.0f,
+                       0.003f, 0.65f, 0.63f, 0.58f);
+    }
+
+    /* Open concrete apron near the waterfront and a continuous seawall. */
+    add_world_quad(-1650.0f, -370.0f, 1050.0f, -350.0f,
+                   0.012f, 0.58f, 0.56f, 0.50f);
+    add_world_quad(-1650.0f, -350.0f, 1050.0f, -345.0f,
+                   0.12f, 0.43f, 0.45f, 0.45f);
+    add_world_box(-1650.0f, 0.0f, -351.0f,
+                  1050.0f, 1.15f, -345.0f,
+                  0.40f, 0.43f, 0.44f);
+}
+
+static void add_city_asset_world(const LongBeachAssetVertex* vertices,
+                                  size_t vertex_count,
+                                  float center_x, float center_z,
+                                  float scale, float yaw)
+{
+    if (vertices == NULL || (vertex_count % 3u) != 0u)
+        return;
+
+    const float cosine = cosf(yaw);
+    const float sine = sinf(yaw);
+    for (size_t i = 0; i + 2u < vertex_count; i += 3u)
+    {
+        float world[3][3];
+        float red = 0.0f, green = 0.0f, blue = 0.0f;
+        for (unsigned corner = 0; corner < 3u; corner++)
+        {
+            const LongBeachAssetVertex* source = &vertices[i + corner];
+            world[corner][0] = center_x +
+                (source->x * cosine + source->z * sine) * scale;
+            world[corner][2] = center_z +
+                (-source->x * sine + source->z * cosine) * scale;
+            world[corner][1] = track_ground_height(
+                world[corner][0], world[corner][2]) +
+                source->y * scale + 0.035f;
+            red += source->r;
+            green += source->g;
+            blue += source->b;
+        }
+        add_triangle(world[0], world[1], world[2],
+                     red / 3.0f, green / 3.0f, blue / 3.0f);
+    }
+}
+
+static void add_long_beach_palm(float x, float z, float height, float lean)
+{
+    const float scale = height / 1.5146f;
+    add_city_asset_world(lb_asset_palm_tree,
+                         LB_ASSET_PALM_TREE_VERTEX_COUNT,
+                         x, z, scale, lean * 0.08f);
+}
+
+static void build_long_beach_waterfront(void)
+{
+    /* Water lies beyond the south-side seawall; the flat plane is deliberately
+       simple and can later be replaced with a low-cost animated harbor shader. */
+    add_world_quad(-1800.0f, -1500.0f, 1200.0f, -350.0f,
+                   -0.24f, 0.08f, 0.31f, 0.43f);
+    add_world_quad(-1800.0f, -720.0f, 1200.0f, -714.0f,
+                   -0.22f, 0.10f, 0.34f, 0.46f);
+
+    /* Four simple finger piers and crosswalks into the marina basin. */
+    for (unsigned pier = 0; pier < 4u; pier++)
+    {
+        const float x = -1200.0f + (float)pier * 800.0f;
+        add_world_quad(x - 8.0f, -350.0f, x + 8.0f, -610.0f,
+                       0.025f, 0.43f, 0.34f, 0.23f);
+        add_world_quad(x - 10.0f, -350.0f, x + 10.0f, -365.0f,
+                       0.045f, 0.55f, 0.46f, 0.32f);
+    }
+
+    /* Palm-lined public waterfront promenade. */
+    for (unsigned palm = 0; palm < 16u; palm++)
+    {
+        const float x = -1500.0f + (float)palm * 165.0f;
+        add_long_beach_palm(x, -315.0f, 10.0f + (float)(palm % 3u),
+                            (palm & 1u) ? 0.65f : -0.45f);
+    }
+
+    /* CC0 speedboat meshes are placed in the harbor after the shared
+       asset transform helper is defined. */
+
+}
+
+static void add_city_asset_mesh(const LongBeachAssetVertex* vertices,
+                                size_t vertex_count,
+                                const TrackPose* pose,
+                                float lateral, float scale)
+{
+    if (vertices == NULL || pose == NULL || (vertex_count % 3u) != 0u)
+        return;
+
+    for (size_t i = 0; i + 2u < vertex_count; i += 3u)
+    {
+        float world[3][3];
+        float red = 0.0f, green = 0.0f, blue = 0.0f;
+
+        for (unsigned corner = 0; corner < 3u; corner++)
+        {
+            const LongBeachAssetVertex* source = &vertices[i + corner];
+            const float local_lateral = lateral + source->x * scale;
+            const float local_forward = source->z * scale;
+            world[corner][0] = pose->position[0] +
+                pose->right[0] * local_lateral +
+                pose->forward[0] * local_forward;
+            world[corner][2] = pose->position[2] +
+                pose->right[2] * local_lateral +
+                pose->forward[2] * local_forward;
+            world[corner][1] = track_ground_height(
+                world[corner][0], world[corner][2]) +
+                source->y * scale + 0.035f;
+            red += source->r;
+            green += source->g;
+            blue += source->b;
+        }
+
+        add_triangle(world[0], world[1], world[2],
+                     red / 3.0f, green / 3.0f, blue / 3.0f);
+    }
+}
+
+static void add_city_asset_at_distance(const LongBeachAssetVertex* vertices,
+                                       size_t vertex_count,
+                                       float distance, float lateral,
+                                       float scale)
+{
+    TrackPose pose;
+    if (track_sample(distance, 0.0f, &pose))
+    {
+        const float north_side = pose.right[2] >= 0.0f ? 1.0f : -1.0f;
+        add_city_asset_mesh(vertices, vertex_count, &pose,
+                            north_side * lateral, scale);
+    }
+}
+
+static void add_city_asset_at_distance_side(
+    const LongBeachAssetVertex* vertices, size_t vertex_count,
+    float distance, float lateral, float scale, float side)
+{
+    TrackPose pose;
+    if (track_sample(distance, 0.0f, &pose))
+        add_city_asset_mesh(vertices, vertex_count, &pose,
+                            side * lateral, scale);
+}
+
+static void build_long_beach_asset_buildings(void)
+{
+    add_city_asset_at_distance(
+        lb_asset_building_a, LB_ASSET_BUILDING_A_VERTEX_COUNT,
+        1510.0f, 105.0f, 24.0f);
+    add_city_asset_at_distance(
+        lb_asset_building_f, LB_ASSET_BUILDING_F_VERTEX_COUNT,
+        1760.0f, 112.0f, 26.0f);
+    add_city_asset_at_distance(
+        lb_asset_skyscraper_a, LB_ASSET_SKYSCRAPER_A_VERTEX_COUNT,
+        2200.0f, 145.0f, 20.0f);
+
     for (unsigned i = 0; i < 10u; i++)
     {
-        TrackPose pose;
-        const float distance = length * (0.52f + 0.035f * (float)i);
-        if (!track_sample(distance, 0.0f, &pose))
-            continue;
-        add_box(&pose, track_get_interior_side() *
-                (road_edge + 92.0f), 0.0f, 24.0f, 30.0f, 5.0f,
-                0.72f, 0.68f, 0.55f);
+        const float distance = 180.0f + (float)i * 292.0f;
+        const float scale = 17.0f + (float)(i % 3u);
+        add_city_asset_at_distance(
+            lb_asset_low_building_wide_a,
+            LB_ASSET_LOW_BUILDING_WIDE_A_VERTEX_COUNT,
+            distance, 95.0f + (float)(i % 2u) * 28.0f,
+            scale);
     }
+
+    add_city_asset_at_distance(
+        lb_asset_low_building_a, LB_ASSET_LOW_BUILDING_A_VERTEX_COUNT,
+        1240.0f, 82.0f, 9.0f);
+    add_city_asset_at_distance(
+        lb_asset_low_building_f, LB_ASSET_LOW_BUILDING_F_VERTEX_COUNT,
+        2650.0f, 88.0f, 9.0f);
+
+    /* Fill both sides of the downtown street grid with additional CC0
+       low-detail architecture. These are distant block masses, not trackside
+       hero buildings, so the low-triangle variants are used deliberately. */
+    for (unsigned i = 0; i < 8u; i++)
+    {
+        const float distance = 420.0f + (float)i * 365.0f;
+        const float lateral = 112.0f + (float)(i % 3u) * 18.0f;
+        add_city_asset_at_distance_side(
+            lb_asset_low_building_wide_a,
+            LB_ASSET_LOW_BUILDING_WIDE_A_VERTEX_COUNT,
+            distance, lateral, 15.0f + (float)(i % 2u), -1.0f);
+    }
+
+    /* Period street furniture is reused at a modest density along the course. */
+    for (unsigned i = 0; i < 6u; i++)
+    {
+        const float distance = 320.0f + (float)i * 510.0f;
+        add_city_asset_at_distance(
+            lb_asset_street_light, LB_ASSET_STREET_LIGHT_VERTEX_COUNT,
+            distance, 11.0f, 7.0f);
+        add_city_asset_at_distance(
+            lb_asset_street_light, LB_ASSET_STREET_LIGHT_VERTEX_COUNT,
+            distance, -11.0f, 7.0f);
+    }
+
+    add_city_asset_at_distance(
+        lb_asset_traffic_light, LB_ASSET_TRAFFIC_LIGHT_VERTEX_COUNT,
+        1420.0f, 17.0f, 7.0f);
+    add_city_asset_at_distance(
+        lb_asset_traffic_light, LB_ASSET_TRAFFIC_LIGHT_VERTEX_COUNT,
+        1780.0f, -17.0f, 7.0f);
+    add_city_asset_at_distance(
+        lb_asset_traffic_light, LB_ASSET_TRAFFIC_LIGHT_VERTEX_COUNT,
+        2200.0f, 17.0f, 7.0f);
+
+    /* Four source-model speedboats sit at varied moorings beyond the seawall. */
+    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
+                         -930.0f, -285.0f, 10.0f, 0.35f);
+    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
+                         -430.0f, -390.0f, 10.0f, -0.15f);
+    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
+                         90.0f, -300.0f, 10.0f, 0.55f);
+    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
+                         590.0f, -410.0f, 10.0f, -0.35f);
+}
+
+/* Long Beach building silhouettes use baked CC0 architectural meshes rather
+   than repeated box-only placeholders. */
+static void build_long_beach_underpass(float distance, float length,
+                                          float half_width, float height,
+                                          float concrete)
+{
+    const unsigned segments = 6u;
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float da = distance + length * (float)i / (float)segments;
+        const float db = distance + length * (float)(i + 1u) / (float)segments;
+        TrackPose pa, pb;
+        if (!track_sample(da, 0.0f, &pa) ||
+            !track_sample(db, 0.0f, &pb))
+            continue;
+
+        float left_a[3], left_b[3], left_top_a[3], left_top_b[3];
+        float right_a[3], right_b[3], right_top_a[3], right_top_b[3];
+        point_on_ground_pose(&pa, -half_width, 0.0f, 0.0f, left_a);
+        point_on_ground_pose(&pb, -half_width, 0.0f, 0.0f, left_b);
+        point_on_ground_pose(&pa, -half_width, height, 0.0f, left_top_a);
+        point_on_ground_pose(&pb, -half_width, height, 0.0f, left_top_b);
+        point_on_ground_pose(&pa, half_width, 0.0f, 0.0f, right_a);
+        point_on_ground_pose(&pb, half_width, 0.0f, 0.0f, right_b);
+        point_on_ground_pose(&pa, half_width, height, 0.0f, right_top_a);
+        point_on_ground_pose(&pb, half_width, height, 0.0f, right_top_b);
+
+        add_quad(left_a, left_b, left_top_b, left_top_a,
+                 concrete, concrete * 1.02f, concrete * 1.04f);
+        add_quad(right_b, right_a, right_top_a, right_top_b,
+                 concrete, concrete * 1.02f, concrete * 1.04f);
+
+        float roof_a[3], roof_b[3], roof_c[3], roof_d[3];
+        point_on_ground_pose(&pa, -half_width, height, 0.0f, roof_a);
+        point_on_ground_pose(&pb, -half_width, height, 0.0f, roof_b);
+        point_on_ground_pose(&pb, half_width, height, 0.0f, roof_c);
+        point_on_ground_pose(&pa, half_width, height, 0.0f, roof_d);
+        add_quad(roof_a, roof_b, roof_c, roof_d,
+                 concrete * 0.90f, concrete * 0.92f, concrete * 0.94f);
+
+        /* Continuous dark window bands make the garage/underpass read as
+           occupied architecture rather than two blank retaining walls. */
+        float glass_la[3], glass_lb[3], glass_lc[3], glass_ld[3];
+        float glass_ra[3], glass_rb[3], glass_rc[3], glass_rd[3];
+        point_on_ground_pose(&pa, -half_width - 0.015f, 2.8f, 0.0f, glass_la);
+        point_on_ground_pose(&pb, -half_width - 0.015f, 2.8f, 0.0f, glass_lb);
+        point_on_ground_pose(&pb, -half_width - 0.015f, 6.4f, 0.0f, glass_lc);
+        point_on_ground_pose(&pa, -half_width - 0.015f, 6.4f, 0.0f, glass_ld);
+        point_on_ground_pose(&pa, half_width + 0.015f, 2.8f, 0.0f, glass_ra);
+        point_on_ground_pose(&pb, half_width + 0.015f, 2.8f, 0.0f, glass_rb);
+        point_on_ground_pose(&pb, half_width + 0.015f, 6.4f, 0.0f, glass_rc);
+        point_on_ground_pose(&pa, half_width + 0.015f, 6.4f, 0.0f, glass_rd);
+        add_quad(glass_la, glass_lb, glass_lc, glass_ld,
+                 0.12f, 0.20f, 0.24f);
+        add_quad(glass_rb, glass_ra, glass_rd, glass_rc,
+                 0.12f, 0.20f, 0.24f);
+
+        /* Small ceiling light panels help the player read the covered section. */
+        float light_a[3], light_b[3], light_c[3], light_d[3];
+        point_on_ground_pose(&pa, -1.0f, height - 0.08f, 0.0f, light_a);
+        point_on_ground_pose(&pb, -1.0f, height - 0.08f, 0.0f, light_b);
+        point_on_ground_pose(&pb, 1.0f, height - 0.08f, 0.0f, light_c);
+        point_on_ground_pose(&pa, 1.0f, height - 0.08f, 0.0f, light_d);
+        add_quad(light_a, light_b, light_c, light_d,
+                 0.78f, 0.76f, 0.64f);
+    }
+
+    /* Portal fascia at each end. */
+    for (unsigned end = 0; end < 2u; end++)
+    {
+        TrackPose pose;
+        if (!track_sample(distance + (end ? length : 0.0f), 0.0f, &pose))
+            continue;
+        float a[3], b[3], c[3], d[3];
+        point_on_ground_pose(&pose, -half_width, height - 0.8f, 0.0f, a);
+        point_on_ground_pose(&pose, half_width, height - 0.8f, 0.0f, b);
+        point_on_ground_pose(&pose, half_width, height, 0.0f, c);
+        point_on_ground_pose(&pose, -half_width, height, 0.0f, d);
+        add_quad(a, b, c, d, 0.78f, 0.69f, 0.50f);
+    }
+}
+
+static void build_long_beach_bridge(float distance, float span,
+                                    float height, float fascia_red,
+                                    float fascia_green, float fascia_blue)
+{
+    TrackPose pa, pb;
+    if (!track_sample(distance - span * 0.5f, 0.0f, &pa) ||
+        !track_sample(distance + span * 0.5f, 0.0f, &pb))
+        return;
+
+    const float half_width = 14.0f;
+    float deck_a[3], deck_b[3], deck_c[3], deck_d[3];
+    point_on_ground_pose(&pa, -half_width, height, 0.0f, deck_a);
+    point_on_ground_pose(&pb, -half_width, height, 0.0f, deck_b);
+    point_on_ground_pose(&pb, half_width, height, 0.0f, deck_c);
+    point_on_ground_pose(&pa, half_width, height, 0.0f, deck_d);
+    add_quad(deck_a, deck_b, deck_c, deck_d,
+             0.56f, 0.57f, 0.55f);
+
+    /* Side parapets and a coloured event fascia across the bridge front. */
+    for (int side = -1; side <= 1; side += 2)
+    {
+        float a[3], b[3], c[3], d[3];
+        point_on_ground_pose(&pa, (float)side * half_width, height, 0.0f, a);
+        point_on_ground_pose(&pb, (float)side * half_width, height, 0.0f, b);
+        point_on_ground_pose(&pb, (float)side * half_width, height + 1.2f, 0.0f, c);
+        point_on_ground_pose(&pa, (float)side * half_width, height + 1.2f, 0.0f, d);
+        add_quad(a, b, c, d, 0.38f, 0.42f, 0.43f);
+    }
+
+    float fascia_a[3], fascia_b[3], fascia_c[3], fascia_d[3];
+    point_on_ground_pose(&pa, -half_width, height + 0.2f, 0.0f, fascia_a);
+    point_on_ground_pose(&pa, half_width, height + 0.2f, 0.0f, fascia_b);
+    point_on_ground_pose(&pa, half_width, height + 1.4f, 0.0f, fascia_c);
+    point_on_ground_pose(&pa, -half_width, height + 1.4f, 0.0f, fascia_d);
+    add_quad(fascia_a, fascia_b, fascia_c, fascia_d,
+             fascia_red, fascia_green, fascia_blue);
+
+    /* Concrete supports stand outside the racing surface. */
+    for (int side = -1; side <= 1; side += 2)
+    {
+        const float lateral = (float)side * 13.0f;
+        float base_a[3], base_b[3], top_a[3], top_b[3];
+        point_on_ground_pose(&pa, lateral - 0.65f, 0.0f, 0.0f, base_a);
+        point_on_ground_pose(&pb, lateral - 0.65f, 0.0f, 0.0f, base_b);
+        point_on_ground_pose(&pb, lateral - 0.65f, height, 0.0f, top_b);
+        point_on_ground_pose(&pa, lateral - 0.65f, height, 0.0f, top_a);
+        add_quad(base_a, base_b, top_b, top_a,
+                 0.52f, 0.53f, 0.52f);
+        point_on_ground_pose(&pa, lateral + 0.65f, 0.0f, 0.0f, base_a);
+        point_on_ground_pose(&pb, lateral + 0.65f, 0.0f, 0.0f, base_b);
+        point_on_ground_pose(&pb, lateral + 0.65f, height, 0.0f, top_b);
+        point_on_ground_pose(&pa, lateral + 0.65f, height, 0.0f, top_a);
+        add_quad(base_b, base_a, top_a, top_b,
+                 0.52f, 0.53f, 0.52f);
+    }
+}
+
+static void add_world_box(float x0, float y0, float z0,
+                           float x1, float y1, float z1,
+                           float red, float green, float blue)
+{
+    float p000[3] = { x0, y0, z0 };
+    float p100[3] = { x1, y0, z0 };
+    float p110[3] = { x1, y0, z1 };
+    float p010[3] = { x0, y0, z1 };
+    float p001[3] = { x0, y1, z0 };
+    float p101[3] = { x1, y1, z0 };
+    float p111[3] = { x1, y1, z1 };
+    float p011[3] = { x0, y1, z1 };
+    add_quad(p000, p100, p110, p010, red, green, blue);
+    add_quad(p001, p011, p111, p101, red * 1.04f, green * 1.04f, blue * 1.04f);
+    add_quad(p000, p010, p011, p001, red * 0.88f, green * 0.88f, blue * 0.88f);
+    add_quad(p100, p101, p111, p110, red * 0.92f, green * 0.92f, blue * 0.92f);
+    add_quad(p000, p001, p101, p100, red * 0.95f, green * 0.95f, blue * 0.95f);
+    add_quad(p010, p110, p111, p011, red * 0.90f, green * 0.90f, blue * 0.90f);
+}
+
+static void add_vertical_window_x(float x, float y0, float y1,
+                                  float z0, float z1,
+                                  float red, float green, float blue)
+{
+    float a[3] = { x, y0, z0 };
+    float b[3] = { x, y0, z1 };
+    float c[3] = { x, y1, z1 };
+    float d[3] = { x, y1, z0 };
+    add_quad(a, b, c, d, red, green, blue);
+}
+
+static void add_vertical_window_z(float z, float y0, float y1,
+                                  float x0, float x1,
+                                  float red, float green, float blue)
+{
+    float a[3] = { x0, y0, z };
+    float b[3] = { x1, y0, z };
+    float c[3] = { x1, y1, z };
+    float d[3] = { x0, y1, z };
+    add_quad(a, b, c, d, red, green, blue);
+}
+
+static void build_long_beach_hyatt_regency(void)
+{
+    /* Approximate 1983 hotel tower and podium, positioned west of the Arena
+       and north-west of the lagoon as shown on the 1981 site plan. */
+    add_world_box(-680.0f, 0.0f, 255.0f,
+                  -520.0f, 11.0f, 385.0f,
+                  0.62f, 0.60f, 0.55f);
+    add_world_box(-645.0f, 11.0f, 282.0f,
+                  -555.0f, 64.0f, 358.0f,
+                  0.69f, 0.68f, 0.63f);
+
+    for (unsigned floor = 0; floor < 17u; floor++)
+    {
+        const float y0 = 13.0f + (float)floor * 2.85f;
+        const float y1 = y0 + 1.75f;
+        for (unsigned bay = 0; bay < 10u; bay++)
+        {
+            const float x0 = -641.0f + (float)bay * 8.2f;
+            const float x1 = x0 + 5.4f;
+            add_vertical_window_z(281.96f, y0, y1, x0, x1,
+                                  0.15f, 0.25f, 0.31f);
+            add_vertical_window_z(358.04f, y0, y1, x0, x1,
+                                  0.15f, 0.25f, 0.31f);
+        }
+        for (unsigned bay = 0; bay < 8u; bay++)
+        {
+            const float z0 = 286.0f + (float)bay * 8.8f;
+            const float z1 = z0 + 5.7f;
+            add_vertical_window_x(-645.04f, y0, y1, z0, z1,
+                                  0.14f, 0.23f, 0.29f);
+            add_vertical_window_x(-554.96f, y0, y1, z0, z1,
+                                  0.14f, 0.23f, 0.29f);
+        }
+    }
+
+    /* Rooftop plant, podium entrance and a projecting porte-cochere. */
+    add_world_box(-625.0f, 64.0f, 300.0f,
+                  -575.0f, 68.0f, 340.0f,
+                  0.43f, 0.44f, 0.42f);
+    add_world_box(-615.0f, 11.0f, 245.0f,
+                  -585.0f, 14.0f, 282.0f,
+                  0.72f, 0.69f, 0.59f);
+}
+
+static void build_long_beach_convention_center(void)
+{
+    /* Low-span exhibition hall and separate auditorium volume. */
+    add_world_box(-485.0f, 0.0f, 185.0f,
+                  -270.0f, 14.0f, 275.0f,
+                  0.60f, 0.59f, 0.54f);
+    add_world_box(-475.0f, 0.0f, 315.0f,
+                  -345.0f, 16.0f, 395.0f,
+                  0.57f, 0.57f, 0.53f);
+
+    for (unsigned bay = 0; bay < 22u; bay++)
+    {
+        const float x0 = -480.0f + (float)bay * 9.0f;
+        const float x1 = x0 + 6.0f;
+        add_vertical_window_z(184.96f, 3.0f, 9.5f, x0, x1,
+                              0.14f, 0.23f, 0.27f);
+        add_vertical_window_z(275.04f, 3.0f, 9.5f, x0, x1,
+                              0.14f, 0.23f, 0.27f);
+    }
+    for (unsigned bay = 0; bay < 13u; bay++)
+    {
+        const float x0 = -472.0f + (float)bay * 9.0f;
+        const float x1 = x0 + 5.5f;
+        add_vertical_window_z(314.96f, 3.5f, 11.0f, x0, x1,
+                              0.15f, 0.23f, 0.27f);
+        add_vertical_window_z(395.04f, 3.5f, 11.0f, x0, x1,
+                              0.15f, 0.23f, 0.27f);
+    }
+
+    /* Roof parapets and mechanical plant boxes. */
+    add_world_box(-495.0f, 14.0f, 175.0f,
+                  -260.0f, 16.0f, 285.0f,
+                  0.48f, 0.49f, 0.47f);
+    add_world_box(-460.0f, 16.0f, 340.0f,
+                  -425.0f, 20.0f, 370.0f,
+                  0.43f, 0.44f, 0.42f);
+    add_world_box(-390.0f, 16.0f, 330.0f,
+                  -360.0f, 19.0f, 365.0f,
+                  0.43f, 0.44f, 0.42f);
+}
+
+static void build_long_beach_arena(void)
+{
+    /* The 1981 plan depicts the Arena as a circular building with a segmented
+       projecting perimeter. A 32-sided ellipse keeps the shape inexpensive. */
+    const float center_x = -205.0f;
+    const float center_z = 245.0f;
+    const float radius_x = 62.0f;
+    const float radius_z = 47.0f;
+    const unsigned segments = 32u;
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float a0 = (float)i * 6.28318530718f / (float)segments;
+        const float a1 = (float)(i + 1u) * 6.28318530718f / (float)segments;
+        float p0[3] = { center_x + cosf(a0) * radius_x, 0.0f,
+                        center_z + sinf(a0) * radius_z };
+        float p1[3] = { center_x + cosf(a1) * radius_x, 0.0f,
+                        center_z + sinf(a1) * radius_z };
+        float p2[3] = { center_x + cosf(a1) * radius_x, 5.0f,
+                        center_z + sinf(a1) * radius_z };
+        float p3[3] = { center_x + cosf(a0) * radius_x, 5.0f,
+                        center_z + sinf(a0) * radius_z };
+        float p4[3] = { p2[0], 14.5f, p2[2] };
+        float p5[3] = { p3[0], 14.5f, p3[2] };
+        float p6[3] = { p4[0], 17.0f, p4[2] };
+        float p7[3] = { p5[0], 17.0f, p5[2] };
+        add_quad(p0, p1, p2, p3, 0.55f, 0.55f, 0.51f);
+        add_quad(p3, p2, p4, p5, 0.15f, 0.23f, 0.27f);
+        add_quad(p5, p4, p6, p7, 0.60f, 0.59f, 0.54f);
+        float roof_center[3] = { center_x, 17.0f, center_z };
+        add_triangle(roof_center, p6, p7, 0.48f, 0.49f, 0.47f);
+    }
+
+    /* Repeated projecting stair/equipment bays around the perimeter. */
+    for (unsigned tower = 0; tower < 12u; tower++)
+    {
+        const float angle = (float)tower * 6.28318530718f / 12.0f;
+        const float x = center_x + cosf(angle) * 62.0f;
+        const float z = center_z + sinf(angle) * 47.0f;
+        add_world_box(x - 4.0f, 0.0f, z - 5.0f,
+                      x + 4.0f, 18.0f, z + 5.0f,
+                      0.63f, 0.62f, 0.57f);
+        add_world_box(x - 4.3f, 6.0f, z - 5.3f,
+                      x + 4.3f, 12.5f, z + 5.3f,
+                      0.14f, 0.22f, 0.26f);
+    }
+}
+
+static void build_long_beach_lagoon_and_boardwalk(void)
+{
+    const float center_x = -205.0f;
+    const float center_z = 112.0f;
+    const float radius_x = 92.0f;
+    const float radius_z = 36.0f;
+    const unsigned segments = 32u;
+    float center[3] = { center_x, 0.025f, center_z };
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float a0 = (float)i * 6.28318530718f / (float)segments;
+        const float a1 = (float)(i + 1u) * 6.28318530718f / (float)segments;
+        float a[3] = { center_x + cosf(a0) * radius_x, 0.025f,
+                       center_z + sinf(a0) * radius_z };
+        float b[3] = { center_x + cosf(a1) * radius_x, 0.025f,
+                       center_z + sinf(a1) * radius_z };
+        add_triangle(center, a, b, 0.10f, 0.34f, 0.43f);
+    }
+
+    /* Small planted island and boardwalk bridge across the lagoon. */
+    add_world_quad(-226.0f, 104.0f, -184.0f, 120.0f,
+                   0.06f, 0.22f, 0.38f, 0.20f);
+    add_world_quad(-315.0f, 104.0f, -95.0f, 120.0f,
+                   1.35f, 0.48f, 0.38f, 0.27f);
+    add_world_quad(-315.0f, 102.0f, -95.0f, 104.0f,
+                   2.0f, 0.54f, 0.46f, 0.34f);
+
+    /* Pedestrian bridge from the hotel/boardwalk side toward the Arena. */
+    add_world_quad(-212.0f, 148.0f, -198.0f, 213.0f,
+                   2.1f, 0.55f, 0.47f, 0.35f);
+    add_world_quad(-214.0f, 148.0f, -212.0f, 213.0f,
+                   3.2f, 0.38f, 0.42f, 0.42f);
+    add_world_quad(-198.0f, 148.0f, -196.0f, 213.0f,
+                   3.2f, 0.38f, 0.42f, 0.42f);
+
+    /* Five low stepped terraces and the service/chiller building. */
+    for (unsigned step = 0; step < 5u; step++)
+    {
+        const float z = 58.0f + (float)step * 5.0f;
+        add_world_quad(-285.0f, z, -125.0f, z + 5.0f,
+                       0.12f + (float)step * 0.12f,
+                       0.55f, 0.53f, 0.48f);
+    }
+    add_world_box(-500.0f, 0.0f, 390.0f,
+                  -470.0f, 8.0f, 410.0f,
+                  0.46f, 0.47f, 0.44f);
+}
+
+static void build_long_beach_parking_lot(void)
+{
+    /* Service parking and access drive shown on the 1981 hotel/boardwalk plan. */
+    add_world_quad(-565.0f, 62.0f, -410.0f, 150.0f,
+                   0.015f, 0.22f, 0.23f, 0.23f);
+    add_world_quad(-580.0f, 50.0f, -395.0f, 62.0f,
+                   0.018f, 0.27f, 0.28f, 0.28f);
+
+    for (unsigned stall = 0; stall < 11u; stall++)
+    {
+        const float x = -555.0f + (float)stall * 13.0f;
+        add_world_quad(x, 72.0f, x + 0.18f, 140.0f,
+                       0.035f, 0.84f, 0.82f, 0.74f);
+    }
+    add_world_quad(-555.0f, 72.0f, -415.0f, 72.18f,
+                   0.035f, 0.84f, 0.82f, 0.74f);
+    add_world_quad(-555.0f, 139.8f, -415.0f, 140.0f,
+                   0.035f, 0.84f, 0.82f, 0.74f);
+}
+
+static void build_long_beach_civic_complex(void)
+{
+    build_long_beach_hyatt_regency();
+    build_long_beach_convention_center();
+    build_long_beach_arena();
+    build_long_beach_lagoon_and_boardwalk();
+    build_long_beach_parking_lot();
+}
+
+static void build_long_beach_track_landmarks(void)
+{
+    /* Period bridges named in the 1983 circuit descriptions. */
+    build_long_beach_bridge(300.0f, 9.0f, 7.0f, 0.72f, 0.66f, 0.48f);
+    build_long_beach_bridge(1320.0f, 9.0f, 7.0f, 0.72f, 0.66f, 0.48f);
+    build_long_beach_bridge(2550.0f, 9.0f, 7.0f, 0.72f, 0.66f, 0.48f);
+    build_long_beach_bridge(3150.0f, 9.0f, 7.0f, 0.72f, 0.66f, 0.48f);
+
+    /* The 1983 route passes through the Hyatt garage and Convention Center
+       underpass before emerging onto Seaside Way. */
+    build_long_beach_underpass(1480.0f, 58.0f, 11.5f, 8.0f, 0.48f);
+    build_long_beach_underpass(1605.0f, 48.0f, 12.0f, 7.5f, 0.55f);
+}
+
+static void build_long_beach_street_markings(void)
+{
+    /* Fine lane lines make the downtown grid read as paved streets rather
+       than a collection of unmarked dark rectangles. */
+    for (unsigned road = 0; road < 9u; road++)
+    {
+        const float x = -1500.0f + (float)road * 300.0f;
+        for (unsigned dash = 0; dash < 28u; dash++)
+        {
+            const float z0 = -330.0f + (float)dash * 48.0f;
+            add_world_quad(x - 0.10f, z0, x + 0.10f, z0 + 18.0f,
+                           0.006f, 0.78f, 0.75f, 0.66f);
+        }
+    }
+
+    for (unsigned road = 0; road < 6u; road++)
+    {
+        const float z = -250.0f + (float)road * 250.0f;
+        for (unsigned dash = 0; dash < 42u; dash++)
+        {
+            const float x0 = -1630.0f + (float)dash * 64.0f;
+            add_world_quad(x0, z - 0.10f, x0 + 24.0f, z + 0.10f,
+                           0.006f, 0.78f, 0.75f, 0.66f);
+        }
+    }
+
+    /* Three prominent downtown intersections receive zebra crossings. */
+    for (unsigned crossing = 0; crossing < 3u; crossing++)
+    {
+        const float x = -900.0f + (float)crossing * 900.0f;
+        const float z = 0.0f;
+        for (unsigned stripe = 0; stripe < 7u; stripe++)
+        {
+            const float x0 = x - 12.0f + (float)stripe * 3.5f;
+            add_world_quad(x0, z - 8.0f, x0 + 1.8f, z + 8.0f,
+                           0.009f, 0.82f, 0.81f, 0.74f);
+        }
+    }
+}
+
+static void build_long_beach_catch_fence_section(float start, float end,
+                                                  float side)
+{
+    const float lateral = side *
+        (track_get_road_width() * 0.5f + 10.0f);
+    const unsigned segments = (unsigned)((end - start) / 18.0f);
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float da = start + (end - start) *
+            (float)i / (float)segments;
+        const float db = start + (end - start) *
+            (float)(i + 1u) / (float)segments;
+        TrackPose pa, pb;
+        if (!track_sample(da, 0.0f, &pa) ||
+            !track_sample(db, 0.0f, &pb))
+            continue;
+
+        /* Low concrete wall beneath the temporary steel catch fence. */
+        float wall_a[3], wall_b[3], wall_c[3], wall_d[3];
+        point_on_ground_pose(&pa, lateral - 0.18f, 0.08f, 0.0f, wall_a);
+        point_on_ground_pose(&pa, lateral + 0.18f, 0.08f, 0.0f, wall_b);
+        point_on_ground_pose(&pb, lateral + 0.18f, 0.08f, 0.0f, wall_c);
+        point_on_ground_pose(&pb, lateral - 0.18f, 0.08f, 0.0f, wall_d);
+        add_quad(wall_a, wall_b, wall_c, wall_d,
+                 0.54f, 0.55f, 0.54f);
+        point_on_ground_pose(&pa, lateral - 0.18f, 0.82f, 0.0f, wall_a);
+        point_on_ground_pose(&pa, lateral + 0.18f, 0.82f, 0.0f, wall_b);
+        point_on_ground_pose(&pb, lateral + 0.18f, 0.82f, 0.0f, wall_c);
+        point_on_ground_pose(&pb, lateral - 0.18f, 0.82f, 0.0f, wall_d);
+        add_quad(wall_a, wall_b, wall_c, wall_d,
+                 0.54f, 0.55f, 0.54f);
+
+        /* Three continuous mesh rails and regularly spaced steel uprights. */
+        for (unsigned rail = 0; rail < 3u; rail++)
+        {
+            const float y = 1.05f + (float)rail * 0.88f;
+            float a[3], b[3], c[3], d[3];
+            point_on_ground_pose(&pa, lateral, y, 0.0f, a);
+            point_on_ground_pose(&pa, lateral, y + 0.055f, 0.0f, b);
+            point_on_ground_pose(&pb, lateral, y + 0.055f, 0.0f, c);
+            point_on_ground_pose(&pb, lateral, y, 0.0f, d);
+            add_quad(a, b, c, d, 0.28f, 0.34f, 0.36f);
+        }
+
+        add_box(&pa, lateral, 0.0f, 0.075f, 0.075f, 3.0f,
+                0.31f, 0.36f, 0.38f);
+    }
+}
+
+static void build_long_beach_catch_fencing(void)
+{
+    /* Temporary race fencing is concentrated around Shoreline Drive and
+       the long Seaside Way straight, where spectators and run-off are close. */
+    const float zones[2][2] =
+    {
+        { 80.0f, 420.0f },
+        { 1740.0f, 2460.0f }
+    };
+
+    for (unsigned zone = 0; zone < 2u; zone++)
+    {
+        build_long_beach_catch_fence_section(
+            zones[zone][0], zones[zone][1], -1.0f);
+        build_long_beach_catch_fence_section(
+            zones[zone][0], zones[zone][1], 1.0f);
+    }
+}
+
+static void build_long_beach_cityscape(void)
+{
+    build_long_beach_asset_buildings();
+    build_long_beach_civic_complex();
+    build_long_beach_track_landmarks();
+    build_long_beach_street_markings();
+    build_long_beach_catch_fencing();
 }
 
 bool environment_init(void)
@@ -712,6 +1482,8 @@ bool environment_init(void)
 
     if (long_beach)
     {
+        build_long_beach_ground();
+        build_long_beach_waterfront();
         build_grass_verges();
         build_gravel_runoff();
         build_safety_barriers();

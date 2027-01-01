@@ -4,139 +4,194 @@
   "length_tolerance_m": 35,
   "direction": "clockwise",
   "coordinate_convention": "x-east-z-north",
-  "status": "provisional gameplay geometry; not a surveyed or historically exact trace",
+  "status": "map-traced arcade approximation; includes the 1983 Shoreline chicane and Linden kink, bypasses the old west hairpin, schematic map rather than surveyed trace",
+  "source_map": "https://www.racingcircuits.info/assets/images/maps/North%20America/USA/Long%20Beach/LongBeach-83.png",
   "control_points": [
     [
       0,
       0
     ],
     [
-      204.932,
-      0
+      -87.449,
+      -27.045
     ],
     [
-      409.864,
-      0
+      -177.13,
+      -45.026
     ],
     [
-      510.053,
-      -22.77
+      -268.416,
+      -49.059
     ],
     [
-      592.026,
-      -91.081
+      -359.18,
+      -38.573
     ],
     [
-      628.459,
-      -200.378
+      -434.025,
+      13.221
     ],
     [
-      610.242,
-      -300.567
+      -516.717,
+      -8.29
     ],
     [
-      546.486,
-      -355.216
+      -587.489,
+      -57.304
     ],
     [
-      473.621,
-      -373.432
+      -671.239,
+      -22.638
     ],
     [
-      409.864,
-      -364.324
+      -750.204,
+      23.611
     ],
     [
-      373.432,
-      -318.783
+      -828.062,
+      71.743
     ],
     [
-      355.216,
-      -245.919
+      -907.333,
+      117.459
     ],
     [
-      318.783,
-      -209.486
+      -966.534,
+      182.094
     ],
     [
-      255.027,
-      -200.378
+      -974.252,
+      272.333
     ],
     [
-      209.486,
-      -227.702
+      -934.152,
+      350.216
     ],
     [
-      182.162,
-      -300.567
+      -845.789,
+      371.103
     ],
     [
-      109.297,
-      -355.216
+      -765.23,
+      414.505
     ],
     [
-      36.432,
-      -373.432
+      -683.543,
+      455.018
     ],
     [
-      -72.865,
-      -364.324
+      -594.946,
+      468.203
     ],
     [
-      -163.946,
-      -337
+      -503.509,
+      466.567
     ],
     [
-      -236.811,
-      -273.243
+      -411.996,
+      468.563
     ],
     [
-      -273.243,
-      -182.162
+      -320.469,
+      469.633
     ],
     [
-      -282.351,
-      -72.865
+      -228.935,
+      470.169
     ],
     [
-      -273.243,
-      72.865
+      -137.4,
+      470.334
     ],
     [
-      -245.919,
-      163.946
+      -45.865,
+      470.376
     ],
     [
-      -191.27,
-      227.702
+      45.669,
+      470.894
     ],
     [
-      -118.405,
-      255.027
+      137.2,
+      471.671
     ],
     [
-      -36.432,
-      255.027
+      228.708,
+      473.907
     ],
     [
-      45.54,
-      236.811
+      319.479,
+      467.582
     ],
     [
-      118.405,
-      209.486
+      390.894,
+      414.986
     ],
     [
-      182.162,
-      163.946
+      415.02,
+      329.449
     ],
     [
-      227.702,
-      91.081
+      379.596,
+      246.948
     ],
     [
-      245.919,
-      36.432
+      299.535,
+      207.293
+    ],
+    [
+      220.767,
+      162.984
+    ],
+    [
+      148.243,
+      107.141
+    ],
+    [
+      75.876,
+      51.101
     ]
+  ],
+  "landmarks": [
+    {
+      "name": "Start / Finish — Shoreline Drive",
+      "distance_m_approx": 0
+    },
+    {
+      "name": "Camus Bridge / Toyota Corner / first four corners",
+      "distance_m_approx": 300
+    },
+    {
+      "name": "Shoreline Drive right-left-right chicane and Linden kink",
+      "distance_m_approx": 650
+    },
+    {
+      "name": "Michelob Corner and Michelob Bridge",
+      "distance_m_approx": 1320
+    },
+    {
+      "name": "Turn 5 — Pine Avenue",
+      "distance_m_approx": 1480
+    },
+    {
+      "name": "Turn 6 — Hyatt Hotel garage",
+      "distance_m_approx": 1530
+    },
+    {
+      "name": "Turns 7–8 — Convention Center underpass",
+      "distance_m_approx": 1620
+    },
+    {
+      "name": "Seaside Way back straight",
+      "distance_m_approx": 1700
+    },
+    {
+      "name": "Turn 9 / Marlboro Bridge",
+      "distance_m_approx": 2550
+    },
+    {
+      "name": "Turns 10–12 / Le Gasomet hairpin / Bridgestone Bridge",
+      "distance_m_approx": 2800
+    }
   ]
 }
