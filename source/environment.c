@@ -1054,6 +1054,238 @@ static void build_long_beach_bridge(float distance, float span,
     }
 }
 
+static void add_world_box(float x0, float y0, float z0,
+                           float x1, float y1, float z1,
+                           float red, float green, float blue)
+{
+    float p000[3] = { x0, y0, z0 };
+    float p100[3] = { x1, y0, z0 };
+    float p110[3] = { x1, y0, z1 };
+    float p010[3] = { x0, y0, z1 };
+    float p001[3] = { x0, y1, z0 };
+    float p101[3] = { x1, y1, z0 };
+    float p111[3] = { x1, y1, z1 };
+    float p011[3] = { x0, y1, z1 };
+    add_quad(p000, p100, p110, p010, red, green, blue);
+    add_quad(p001, p011, p111, p101, red * 1.04f, green * 1.04f, blue * 1.04f);
+    add_quad(p000, p010, p011, p001, red * 0.88f, green * 0.88f, blue * 0.88f);
+    add_quad(p100, p101, p111, p110, red * 0.92f, green * 0.92f, blue * 0.92f);
+    add_quad(p000, p001, p101, p100, red * 0.95f, green * 0.95f, blue * 0.95f);
+    add_quad(p010, p110, p111, p011, red * 0.90f, green * 0.90f, blue * 0.90f);
+}
+
+static void add_vertical_window_x(float x, float y0, float y1,
+                                  float z0, float z1,
+                                  float red, float green, float blue)
+{
+    float a[3] = { x, y0, z0 };
+    float b[3] = { x, y0, z1 };
+    float c[3] = { x, y1, z1 };
+    float d[3] = { x, y1, z0 };
+    add_quad(a, b, c, d, red, green, blue);
+}
+
+static void add_vertical_window_z(float z, float y0, float y1,
+                                  float x0, float x1,
+                                  float red, float green, float blue)
+{
+    float a[3] = { x0, y0, z };
+    float b[3] = { x1, y0, z };
+    float c[3] = { x1, y1, z };
+    float d[3] = { x0, y1, z };
+    add_quad(a, b, c, d, red, green, blue);
+}
+
+static void build_long_beach_hyatt_regency(void)
+{
+    /* Approximate 1983 hotel tower and podium, positioned west of the Arena
+       and north-west of the lagoon as shown on the 1981 site plan. */
+    add_world_box(-680.0f, 0.0f, 255.0f,
+                  -520.0f, 11.0f, 385.0f,
+                  0.62f, 0.60f, 0.55f);
+    add_world_box(-645.0f, 11.0f, 282.0f,
+                  -555.0f, 64.0f, 358.0f,
+                  0.69f, 0.68f, 0.63f);
+
+    for (unsigned floor = 0; floor < 17u; floor++)
+    {
+        const float y0 = 13.0f + (float)floor * 2.85f;
+        const float y1 = y0 + 1.75f;
+        for (unsigned bay = 0; bay < 10u; bay++)
+        {
+            const float x0 = -641.0f + (float)bay * 8.2f;
+            const float x1 = x0 + 5.4f;
+            add_vertical_window_z(281.96f, y0, y1, x0, x1,
+                                  0.15f, 0.25f, 0.31f);
+            add_vertical_window_z(358.04f, y0, y1, x0, x1,
+                                  0.15f, 0.25f, 0.31f);
+        }
+        for (unsigned bay = 0; bay < 8u; bay++)
+        {
+            const float z0 = 286.0f + (float)bay * 8.8f;
+            const float z1 = z0 + 5.7f;
+            add_vertical_window_x(-645.04f, y0, y1, z0, z1,
+                                  0.14f, 0.23f, 0.29f);
+            add_vertical_window_x(-554.96f, y0, y1, z0, z1,
+                                  0.14f, 0.23f, 0.29f);
+        }
+    }
+
+    /* Rooftop plant, podium entrance and a projecting porte-cochere. */
+    add_world_box(-625.0f, 64.0f, 300.0f,
+                  -575.0f, 68.0f, 340.0f,
+                  0.43f, 0.44f, 0.42f);
+    add_world_box(-615.0f, 11.0f, 245.0f,
+                  -585.0f, 14.0f, 282.0f,
+                  0.72f, 0.69f, 0.59f);
+}
+
+static void build_long_beach_convention_center(void)
+{
+    /* Low-span exhibition hall and separate auditorium volume. */
+    add_world_box(-485.0f, 0.0f, 185.0f,
+                  -270.0f, 14.0f, 275.0f,
+                  0.60f, 0.59f, 0.54f);
+    add_world_box(-475.0f, 0.0f, 315.0f,
+                  -345.0f, 16.0f, 395.0f,
+                  0.57f, 0.57f, 0.53f);
+
+    for (unsigned bay = 0; bay < 22u; bay++)
+    {
+        const float x0 = -480.0f + (float)bay * 9.0f;
+        const float x1 = x0 + 6.0f;
+        add_vertical_window_z(184.96f, 3.0f, 9.5f, x0, x1,
+                              0.14f, 0.23f, 0.27f);
+        add_vertical_window_z(275.04f, 3.0f, 9.5f, x0, x1,
+                              0.14f, 0.23f, 0.27f);
+    }
+    for (unsigned bay = 0; bay < 13u; bay++)
+    {
+        const float x0 = -472.0f + (float)bay * 9.0f;
+        const float x1 = x0 + 5.5f;
+        add_vertical_window_z(314.96f, 3.5f, 11.0f, x0, x1,
+                              0.15f, 0.23f, 0.27f);
+        add_vertical_window_z(395.04f, 3.5f, 11.0f, x0, x1,
+                              0.15f, 0.23f, 0.27f);
+    }
+
+    /* Roof parapets and mechanical plant boxes. */
+    add_world_box(-495.0f, 14.0f, 175.0f,
+                  -260.0f, 16.0f, 285.0f,
+                  0.48f, 0.49f, 0.47f);
+    add_world_box(-460.0f, 16.0f, 340.0f,
+                  -425.0f, 20.0f, 370.0f,
+                  0.43f, 0.44f, 0.42f);
+    add_world_box(-390.0f, 16.0f, 330.0f,
+                  -360.0f, 19.0f, 365.0f,
+                  0.43f, 0.44f, 0.42f);
+}
+
+static void build_long_beach_arena(void)
+{
+    /* The 1981 plan depicts the Arena as a circular building with a segmented
+       projecting perimeter. A 32-sided ellipse keeps the shape inexpensive. */
+    const float center_x = -205.0f;
+    const float center_z = 245.0f;
+    const float radius_x = 62.0f;
+    const float radius_z = 47.0f;
+    const unsigned segments = 32u;
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float a0 = (float)i * 6.28318530718f / (float)segments;
+        const float a1 = (float)(i + 1u) * 6.28318530718f / (float)segments;
+        float p0[3] = { center_x + cosf(a0) * radius_x, 0.0f,
+                        center_z + sinf(a0) * radius_z };
+        float p1[3] = { center_x + cosf(a1) * radius_x, 0.0f,
+                        center_z + sinf(a1) * radius_z };
+        float p2[3] = { center_x + cosf(a1) * radius_x, 5.0f,
+                        center_z + sinf(a1) * radius_z };
+        float p3[3] = { center_x + cosf(a0) * radius_x, 5.0f,
+                        center_z + sinf(a0) * radius_z };
+        float p4[3] = { p2[0], 14.5f, p2[2] };
+        float p5[3] = { p3[0], 14.5f, p3[2] };
+        float p6[3] = { p4[0], 17.0f, p4[2] };
+        float p7[3] = { p5[0], 17.0f, p5[2] };
+        add_quad(p0, p1, p2, p3, 0.55f, 0.55f, 0.51f);
+        add_quad(p3, p2, p4, p5, 0.15f, 0.23f, 0.27f);
+        add_quad(p5, p4, p6, p7, 0.60f, 0.59f, 0.54f);
+        float roof_center[3] = { center_x, 17.0f, center_z };
+        add_triangle(roof_center, p6, p7, 0.48f, 0.49f, 0.47f);
+    }
+
+    /* Repeated projecting stair/equipment bays around the perimeter. */
+    for (unsigned tower = 0; tower < 12u; tower++)
+    {
+        const float angle = (float)tower * 6.28318530718f / 12.0f;
+        const float x = center_x + cosf(angle) * 62.0f;
+        const float z = center_z + sinf(angle) * 47.0f;
+        add_world_box(x - 4.0f, 0.0f, z - 5.0f,
+                      x + 4.0f, 18.0f, z + 5.0f,
+                      0.63f, 0.62f, 0.57f);
+        add_world_box(x - 4.3f, 6.0f, z - 5.3f,
+                      x + 4.3f, 12.5f, z + 5.3f,
+                      0.14f, 0.22f, 0.26f);
+    }
+}
+
+static void build_long_beach_lagoon_and_boardwalk(void)
+{
+    const float center_x = -205.0f;
+    const float center_z = 112.0f;
+    const float radius_x = 92.0f;
+    const float radius_z = 36.0f;
+    const unsigned segments = 32u;
+    float center[3] = { center_x, 0.025f, center_z };
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float a0 = (float)i * 6.28318530718f / (float)segments;
+        const float a1 = (float)(i + 1u) * 6.28318530718f / (float)segments;
+        float a[3] = { center_x + cosf(a0) * radius_x, 0.025f,
+                       center_z + sinf(a0) * radius_z };
+        float b[3] = { center_x + cosf(a1) * radius_x, 0.025f,
+                       center_z + sinf(a1) * radius_z };
+        add_triangle(center, a, b, 0.10f, 0.34f, 0.43f);
+    }
+
+    /* Small planted island and boardwalk bridge across the lagoon. */
+    add_world_quad(-226.0f, 104.0f, -184.0f, 120.0f,
+                   0.06f, 0.22f, 0.38f, 0.20f);
+    add_world_quad(-315.0f, 104.0f, -95.0f, 120.0f,
+                   1.35f, 0.48f, 0.38f, 0.27f);
+    add_world_quad(-315.0f, 102.0f, -95.0f, 104.0f,
+                   2.0f, 0.54f, 0.46f, 0.34f);
+
+    /* Pedestrian bridge from the hotel/boardwalk side toward the Arena. */
+    add_world_quad(-212.0f, 148.0f, -198.0f, 213.0f,
+                   2.1f, 0.55f, 0.47f, 0.35f);
+    add_world_quad(-214.0f, 148.0f, -212.0f, 213.0f,
+                   3.2f, 0.38f, 0.42f, 0.42f);
+    add_world_quad(-198.0f, 148.0f, -196.0f, 213.0f,
+                   3.2f, 0.38f, 0.42f, 0.42f);
+
+    /* Five low stepped terraces and the service/chiller building. */
+    for (unsigned step = 0; step < 5u; step++)
+    {
+        const float z = 58.0f + (float)step * 5.0f;
+        add_world_quad(-285.0f, z, -125.0f, z + 5.0f,
+                       0.12f + (float)step * 0.12f,
+                       0.55f, 0.53f, 0.48f);
+    }
+    add_world_box(-500.0f, 0.0f, 390.0f,
+                  -470.0f, 8.0f, 410.0f,
+                  0.46f, 0.47f, 0.44f);
+}
+
+static void build_long_beach_civic_complex(void)
+{
+    build_long_beach_hyatt_regency();
+    build_long_beach_convention_center();
+    build_long_beach_arena();
+    build_long_beach_lagoon_and_boardwalk();
+}
+
 static void build_long_beach_track_landmarks(void)
 {
     /* Period bridges named in the 1983 circuit descriptions. */
@@ -1071,6 +1303,7 @@ static void build_long_beach_track_landmarks(void)
 static void build_long_beach_cityscape(void)
 {
     build_long_beach_asset_buildings();
+    build_long_beach_civic_complex();
     build_long_beach_track_landmarks();
 }
 
