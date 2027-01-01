@@ -134,4 +134,4 @@ Any integrated asset must retain its source and license record, be converted to 
 - Environment uses ten converted CC0 Kenney source models plus custom period-inspired Hyatt Regency, Convention Center, Arena, lagoon, bridges and underpasses. Conversion is offline; runtime meshes use vertex colours.
 - Route is a 36-control-point, clockwise 3,275 m map-traced approximation using the 1983 event map, contemporary race report, official Grand Prix media guide, FIA historical overview, circuit archive and 1981 California State Lands Commission site plan.
 - CI validates source mesh, track geometry, route geometry, compilation and package output. It does not validate environment vertex count at runtime, 3DS frame pacing or visual quality.
-- Latest street-marking/catch-fence build is pending. No Azahar test of the expanded city scene has been reported; top-screen corruption and scene visibility remain runtime acceptance checks.
+- Latest street-marking/catch-fence build #274 passed; Azahar visual validation remains outstanding. No Azahar test of the expanded city scene has been reported; top-screen corruption and scene visibility remain runtime acceptance checks.
