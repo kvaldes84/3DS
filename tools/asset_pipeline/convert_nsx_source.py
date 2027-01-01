@@ -191,8 +191,8 @@ def set_decimation(objects, depsgraph, report):
         )
         wheel_flags[obj.name] = wheel_like
         if wheel_like:
-            priorities[obj.name] = 4.2
-            minimums[obj.name] = min(300, count)
+            priorities[obj.name] = 3.8
+            minimums[obj.name] = min(240, count)
         elif count >= 100000:
             priorities[obj.name] = 2.1
             minimums[obj.name] = 900
@@ -287,19 +287,27 @@ def set_decimation(objects, depsgraph, report):
 
     actual_counts, actual_total = evaluated_triangle_counts()
     adjustment_passes = 0
-    while actual_total > TARGET_TRIANGLES and adjustment_passes < 24:
-        changed = False
-        for name, modifier in collapse_modifiers.items():
-            current = actual_counts[name]
-            target = targets[name]
-            if current > target and current > 0:
-                factor = max(0.55, (target / float(current)) * 0.975)
-                modifier.ratio = max(0.0001, modifier.ratio * factor)
-                changed = True
-        if not changed:
+    # First protect wheel candidates and spend down low-importance detail.
+    # Escalate to the main body only if the remaining geometry still exceeds
+    # the hard cap. The final fallback may trim wheel parts slightly, but never
+    # silently exceed the cap.
+    priority_stages = (0.8, 1.2, 3.0, 5.0)
+    for priority_limit in priority_stages:
+        while actual_total > TARGET_TRIANGLES and adjustment_passes < 48:
+            candidates = [
+                name for name in source_counts
+                if priorities[name] <= priority_limit and actual_counts[name] > 0
+                and (not wheel_flags[name] or priority_limit >= 5.0)
+            ]
+            if not candidates:
+                break
+            for name in candidates:
+                modifier = collapse_modifiers[name]
+                modifier.ratio = max(0.0001, modifier.ratio * 0.88)
+            actual_counts, actual_total = evaluated_triangle_counts()
+            adjustment_passes += 1
+        if actual_total <= TARGET_TRIANGLES:
             break
-        actual_counts, actual_total = evaluated_triangle_counts()
-        adjustment_passes += 1
 
     if actual_total > TARGET_TRIANGLES:
         raise RuntimeError(
