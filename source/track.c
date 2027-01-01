@@ -8,6 +8,8 @@
 #define TRACK_ROAD_WIDTH 12.0f
 #define TRACK_SHOULDER_WIDTH 1.5f
 #define TRACK_SAMPLES_PER_SPAN 40u
+#define TRACK_MINIMUM_RACING_LINE_METRES 3218.688f
+#define TRACK_PI 3.14159265359f
 
 typedef struct
 {
@@ -420,7 +422,8 @@ bool track_init(void)
 
     /* A centreline shorter than this would violate the requested 2-mile lap
        even before allowing for the shorter racing trajectory. */
-    if (track_length < 3300.0f)
+    if (track_length - TRACK_PI * TRACK_ROAD_WIDTH <
+        TRACK_MINIMUM_RACING_LINE_METRES)
         return false;
 
     if (!build_mesh())
