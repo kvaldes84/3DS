@@ -24,7 +24,7 @@ import math
 import pathlib
 import sys
 
-SAMPLES_PER_SPAN = 40
+SAMPLES_PER_SPAN = 44
 MIN_POINTS = 8
 
 
