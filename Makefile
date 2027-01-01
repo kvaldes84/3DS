@@ -116,10 +116,10 @@ endif
 all: $(ASSET_HEADER) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
-$(ASSET_HEADER): tools/asset_pipeline/convert_nsx_source.py assets/source/vehicles/nsx/nsx.blend
-	@command -v blender >/dev/null 2>&1 || { echo "Blender is required to convert the supplied NSX source. Install Blender or restore the generated header from CI."; exit 1; }
+$(ASSET_HEADER): tools/asset_pipeline/convert_nsx_obj.py assets/source/vehicles/nsx/nsx_lowpoly.obj assets/source/vehicles/nsx/nsx.blend
+	@command -v blender >/dev/null 2>&1 || { echo "Blender is required to convert the supplied NSX OBJ. Install Blender or restore the generated header from CI."; exit 1; }
 	@mkdir -p $(BUILD)/nsx-conversion
-	blender --background --factory-startup --python tools/asset_pipeline/convert_nsx_source.py -- --source assets/source/vehicles/nsx/nsx.blend --header $(ASSET_HEADER) --preview-dir $(BUILD)/nsx-conversion --report $(BUILD)/nsx-conversion/nsx-conversion.json
+	blender --background --factory-startup --python tools/asset_pipeline/convert_nsx_obj.py -- --source-obj assets/source/vehicles/nsx/nsx_lowpoly.obj --source-blend assets/source/vehicles/nsx/nsx.blend --header $(ASSET_HEADER) --preview-dir $(BUILD)/nsx-conversion --report $(BUILD)/nsx-conversion/nsx-conversion.json
 
 $(BUILD):
 	@mkdir -p $@
