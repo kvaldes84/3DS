@@ -154,36 +154,44 @@ static const TrackDefinition long_beach_circuit =
 
 /*
  * Laguna Seca, 1987-era original nine-turn course.
- * The 1988 infield extension is intentionally omitted. This map-led arcade
- * reconstruction is scaled to the documented original 1.9-mile course.
- * Elevation offsets climb to the Corkscrew crest, then fall 33 m through
- * the Corkscrew/exit section. Coordinates and elevation are metres.
+ * The 1988 infield extension is omitted: the old course ran directly from
+ * the former Turn 2 to the old Turn 3. This 24-point arcade reconstruction
+ * is shaped around the long front straight, fast sweepers, uphill approach,
+ * left-right Corkscrew and descending final sector. Its 3,061 m sampled
+ * centreline approximates the documented 3,058 m / 1.9-mile layout.
+ *
+ * Elevation is an arcade profile, not surveyed topography. The Corkscrew
+ * drops 18 m across its left-right sequence; the following descent reaches
+ * 33 m below the entry crest by the old Turn 9 / final sector.
+ * Coordinates and elevation are metres.
  */
 static const TrackControlPoint laguna_seca_control_points[] =
 {
-    { 0.000f, 0.00f, -483.461f },
-    { -241.730f, 0.00f, -483.461f },
-    { -338.422f, 1.00f, -410.942f },
-    { -398.855f, 3.00f, -314.249f },
-    { -435.115f, 5.00f, -193.384f },
-    { -459.288f, 8.00f, -72.519f },
-    { -483.461f, 12.00f, 48.346f },
-    { -471.374f, 18.00f, 169.211f },
-    { -410.942f, 25.00f, 265.903f },
-    { -314.249f, 33.00f, 326.336f },
-    { -181.298f, 40.00f, 338.422f },
-    { -36.260f, 22.00f, 302.163f },
-    { 108.779f, 14.00f, 229.644f },
-    { 253.817f, 8.00f, 132.952f },
-    { 362.596f, 7.00f, 24.173f },
-    { 423.028f, 6.00f, -108.779f },
-    { 410.942f, 5.00f, -253.817f },
-    { 338.422f, 4.00f, -374.682f },
-    { 229.644f, 3.00f, -459.288f },
-    { 108.779f, 2.00f, -483.461f },
-    { 241.730f, 0.00f, -483.461f }
+    {    0.000,  0.00, -539.983 } /* Start/finish straight */,
+    { -212.416,  0.00, -539.983 },
+    { -368.933,  0.00, -531.040 },
+    { -458.371,  1.00, -469.551 },
+    { -519.860,  2.00, -368.933 } /* Turn 1 */,
+    { -525.450,  3.00, -257.135 },
+    { -469.551,  5.00, -167.697 },
+    { -380.113,  7.00, -128.567 } /* Turn 2 hairpin exit */,
+    { -279.494, 10.00,  -78.258 },
+    { -229.185, 14.00,   22.360 },
+    { -206.826, 20.00,  162.107 },
+    { -145.337, 28.00,  301.854 },
+    {  -44.719, 38.00,  396.882 } /* Turn 4 / uphill crest */,
+    {   83.848, 40.00,  430.422 },
+    {  218.006, 36.00,  402.472 },
+    {  335.393, 30.00,  335.393 },
+    {  408.062, 22.00,  245.955 } /* Turn 5: Corkscrew entry */,
+    {  385.702, 14.00,  167.697 } /* Turn 6: Corkscrew exit */,
+    {  430.422,  4.00,   95.028 } /* Turn 7: downhill sweep */,
+    {  391.292, -2.00,    5.590 },
+    {  301.854, -11.00,  -89.438 } /* Turn 8: final sector */,
+    {  190.056, -5.00, -201.236 },
+    {  100.618, -2.00, -335.393 },
+    {   33.539,  0.00, -458.371 }
 };
-
 static const TrackDefinition laguna_seca_circuit =
 {
     "laguna_seca_1987",
