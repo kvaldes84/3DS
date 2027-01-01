@@ -31,7 +31,7 @@ Research and source links are recorded in `docs/tracks/long-beach-1983-environme
 - The expanded converter now handles ten source models across four CC0 Kenney packs; the expanded asset build is pending.
 - The updated 36-point route, aligned terrain and added city/waterfront props require a fresh CI build.
 - The owner's Azahar test confirmed the previous menu and bottom HUD work, but showed top-screen corruption on the earlier Long Beach scene. The cache flush fix has compiled but still needs a fresh Azahar test.
-- The new ground, asset-based buildings, and corrected route have not yet been visually validated in Azahar.
+- The new ground, asset-based buildings, Hyatt/Convention Center/Arena complex, lagoon, bridges, underpasses and corrected route have not yet been visually validated in Azahar.
 - Physical New Nintendo 3DS XL testing and full-scene frame pacing remain outstanding.
 
 ## Remaining environment work
