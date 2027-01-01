@@ -250,10 +250,12 @@ def set_decimation(objects, depsgraph, report):
         )
         # UV seams are only hard constraints on objects whose source image is
         # actually baked. Untextured geometry keeps material and sharp borders.
-        planar.delimit = (
-            {"MATERIAL", "SEAM", "SHARP", "UV"}
-            if texture_sensitive[obj.name] else {"MATERIAL", "SHARP"}
-        )
+        if texture_sensitive[obj.name]:
+            planar.delimit = {"MATERIAL", "SEAM", "SHARP", "UV"}
+        elif wheel_flags[obj.name] or source_counts[obj.name] >= 100000:
+            planar.delimit = {"MATERIAL", "SHARP"}
+        else:
+            planar.delimit = {"MATERIAL"}
         planar_modifiers[obj.name] = planar
 
     bpy.context.view_layer.update()
@@ -280,10 +282,14 @@ def set_decimation(objects, depsgraph, report):
             else max(0.0001, targets[obj.name] / float(available_triangles))
         )
         collapse.use_collapse_triangulate = True
-        collapse.delimit = (
-            {"MATERIAL", "SEAM", "SHARP", "UV"}
-            if texture_sensitive[obj.name] else {"MATERIAL", "SHARP"}
-        )
+        if texture_sensitive[obj.name]:
+            collapse.delimit = {"MATERIAL", "SEAM", "SHARP", "UV"}
+        elif wheel_flags[obj.name] or source_counts[obj.name] >= 100000:
+            collapse.delimit = {"MATERIAL", "SHARP"}
+        else:
+            # Non-hero details may collapse across sharp flags; material
+            # borders remain locked so separate finishes do not bleed together.
+            collapse.delimit = {"MATERIAL"}
         collapse_modifiers[obj.name] = collapse
 
     def evaluated_triangle_counts():
