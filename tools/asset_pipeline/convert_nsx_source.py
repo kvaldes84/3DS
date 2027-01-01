@@ -17,6 +17,7 @@ import bpy
 from mathutils import Vector
 
 PAINT_MATERIAL_NAMES = {"material.011"}
+GLASS_MATERIAL_NAMES = {"material.006", "material.007", "material.019"}
 TARGET_TRIANGLES = 6500
 MIN_OBJECT_TRIANGLES = 48
 PAINT = "paint"
@@ -85,9 +86,9 @@ def classify_material(material):
             alpha_socket = principled.inputs.get("Alpha")
             if alpha_socket is not None:
                 alpha = min(alpha, float(alpha_socket.default_value))
-    if any(token in name for token in ("glass", "window", "windshield", "glazing")):
+    if name in GLASS_MATERIAL_NAMES or any(\n            token in name for token in ("glass", "window", "windshield", "glazing")):
         return GLASS
-    if alpha < 0.96 or transmission > 0.05:
+    if alpha < 0.96:
         return GLASS
     if name in PAINT_MATERIAL_NAMES or any(
             token in name for token in ("carpaint", "body_paint", "paint_body")):
