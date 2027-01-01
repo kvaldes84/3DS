@@ -158,12 +158,12 @@
       "distance_m_approx": 0
     },
     {
-      "name": "Camus Bridge / Toyota Corner / early Shoreline turns",
+      "name": "Camus Bridge / Toyota Corner / first four corners",
       "distance_m_approx": 300
     },
     {
-      "name": "Linden Avenue kink and Pine Avenue transition",
-      "distance_m_approx": 1050
+      "name": "Shoreline Drive right-left-right chicane and Linden kink",
+      "distance_m_approx": 650
     },
     {
       "name": "Michelob Corner and Michelob Bridge",
@@ -174,24 +174,24 @@
       "distance_m_approx": 1480
     },
     {
-      "name": "Turn 6–8 — Hyatt Hotel garage",
-      "distance_m_approx": 1650
+      "name": "Turn 6 — Hyatt Hotel garage",
+      "distance_m_approx": 1530
     },
     {
-      "name": "Convention Center underpass and Seaside Way",
-      "distance_m_approx": 1850
+      "name": "Turns 7–8 — Convention Center underpass",
+      "distance_m_approx": 1620
+    },
+    {
+      "name": "Seaside Way back straight",
+      "distance_m_approx": 1700
     },
     {
       "name": "Turn 9 / Marlboro Bridge",
       "distance_m_approx": 2550
     },
     {
-      "name": "Le Gasomet hairpin and turns 10–12",
+      "name": "Turns 10–12 / Le Gasomet hairpin / Bridgestone Bridge",
       "distance_m_approx": 2800
-    },
-    {
-      "name": "Bridgestone Bridge / Shoreline return",
-      "distance_m_approx": 3150
     }
   ]
 }
