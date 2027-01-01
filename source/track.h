@@ -23,6 +23,7 @@ typedef struct
     float position[3];
     float forward[3];
     float right[3];
+    float up[3];
     float distance;
     float curvature;
 } TrackPose;
