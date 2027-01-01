@@ -49,7 +49,6 @@ void app_run(void)
         gspWaitForVBlank();
     }
 
-    consoleExit(GFX_BOTTOM, NULL);
     if (!start_game ||
         !track_select(selected_track == 0 ?
                       "north_ridge_circuit" : "long_beach_1983"))
