@@ -16,8 +16,10 @@ concurrency:
 
 jobs:
   generate-assets:
-    name: Convert supplied NSX Blender master
+    name: Inspect and convert NSX assets
     runs-on: ubuntu-latest
+    outputs:
+      runtime_assets_ready: ${{ steps.convert-nsx.outcome == 'success' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -109,6 +111,7 @@ jobs:
   build:
     name: Build .3dsx and Homebrew Launcher package
     needs: generate-assets
+    if: needs.generate-assets.outputs.runtime_assets_ready == 'true'
     runs-on: ubuntu-latest
     container:
       image: devkitpro/devkitarm:latest
@@ -117,8 +120,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Download generated Citro3D mesh when conversion succeeds
-        continue-on-error: true
+      - name: Download generated Citro3D mesh
         uses: actions/download-artifact@v4
         with:
           name: nsx-runtime-assets
