@@ -344,6 +344,32 @@ def main():
         "imported_uv_mesh_count": sum(1 for o in objects if o.data.uv_layers),
         "source_material_count": len(source_materials),
     }
+    imported_names = sorted({slot.material.name for obj in objects for slot in obj.material_slots if slot.material})
+    report["diagnostic_material_inventory"] = {
+        "obj_material_names": imported_names,
+        "blend_material_names": sorted(mat.name for mat in bpy.data.materials if mat.name.lower() in source_materials),
+        "packed_images": [
+            {"name": image.name, "size": list(image.size), "packed": bool(image.packed_file),
+             "filepath": image.filepath}
+            for image in bpy.data.images
+        ],
+        "blend_material_details": [
+            {"name": mat.name, "diffuse_color": list(mat.diffuse_color),
+             "image": material_image(mat).name if material_image(mat) else None,
+             "image_size": list(material_image(mat).size) if material_image(mat) else None}
+            for mat in bpy.data.materials
+        ],
+        "obj_slot_usage": [
+            {"object": obj.name, "slots": [
+                {"name": slot.material.name if slot.material else None,
+                 "triangles": sum(1 for poly in obj.data.polygons
+                                  if poly.material_index == index)}
+                for index, slot in enumerate(obj.material_slots)
+            ]}
+            for obj in objects
+        ],
+    }
+    print("NSX MATERIAL DIAGNOSTICS:", json.dumps(report["diagnostic_material_inventory"], sort_keys=True))
     restore_source_materials(objects, source_materials, report)
     bounds = world_bounds(objects)
     report["source_bounds_min"] = [round(float(v), 6) for v in bounds[0]]
