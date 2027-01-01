@@ -300,8 +300,6 @@ def render_preview(scene, bounds, output_dir):
         ("front_three_quarter", Vector((1.0, -1.0, 0.52))),
         ("rear_three_quarter", Vector((1.0, 1.0, 0.52))),
         ("side", Vector((1.0, 0.0, 0.20))),
-        ("front", Vector((0.0, -1.0, 0.20))),
-        ("top", Vector((0.0, 0.0, 1.0))),
     ]
     for name, direction in views:
         camera.location = center + direction.normalized() * radius
