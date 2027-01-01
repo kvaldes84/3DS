@@ -170,8 +170,10 @@ def cleanup_source_meshes(objects, report):
         if obj.type != "MESH" or obj.hide_render:
             continue
         mesh = obj.data
+        mesh.calc_loop_triangles()
         before_vertices = len(mesh.vertices)
         before_polygons = len(mesh.polygons)
+        before_triangles = len(mesh.loop_triangles)
         bm = bmesh.new()
         try:
             bm.from_mesh(mesh)
@@ -189,11 +191,26 @@ def cleanup_source_meshes(objects, report):
             loose_verts = [vert for vert in bm.verts if not vert.link_edges]
             if loose_verts:
                 bmesh.ops.delete(bm, geom=loose_verts, context="VERTS")
+            # Dissolve near-coplanar surface regions and collinear edges while
+            # locking material, UV, seam, and authored-sharp boundaries.
+            if bm.verts and bm.edges:
+                bmesh.ops.dissolve_limit(
+                    bm,
+                    angle_limit=math.radians(0.35),
+                    use_dissolve_boundaries=False,
+                    verts=list(bm.verts),
+                    edges=list(bm.edges),
+                    delimit={"MATERIAL", "SEAM", "SHARP", "UV"},
+                )
             bm.to_mesh(mesh)
             mesh.update()
         finally:
             bm.free()
+        mesh.calc_loop_triangles()
         cleanup[obj.name] = {
+            "triangles_before": before_triangles,
+            "triangles_after": len(mesh.loop_triangles),
+            "triangles_removed": before_triangles - len(mesh.loop_triangles),
             "vertices_before": before_vertices,
             "vertices_after": len(mesh.vertices),
             "polygons_before": before_polygons,
@@ -204,8 +221,9 @@ def cleanup_source_meshes(objects, report):
     report["topology_cleanup"] = cleanup
     report["topology_cleanup_method"] = (
         "BMesh merge-by-distance at 0.000001 m; dissolve degenerate geometry "
-        "at 0.0000001 m; remove loose edges and vertices; source .blend is "
-        "never saved"
+        "at 0.0000001 m; remove loose edges and vertices; 0.35-degree limited "
+        "dissolve with material, seam, sharp, and UV boundaries locked; "
+        "source .blend is never saved"
     )
 
 
@@ -295,51 +313,16 @@ def set_decimation(objects, depsgraph, report):
             targets[name] += 1
             remainder -= 1
 
-    planar_modifiers = {}
-    for obj in objects:
-        if obj.name not in source_counts:
-            continue
-        # Decimate requires more than three input faces. Tiny source pieces
-        # are already below any useful reduction threshold; leave them intact.
-        if source_counts[obj.name] <= 3:
-            continue
-        planar = obj.modifiers.new("3DS conservative planar cleanup", "DECIMATE")
-        planar.decimate_type = "DISSOLVE"
-        planar.angle_limit = math.radians(
-            0.75 if wheel_flags[obj.name] else 0.25
-        )
-        # UV seams are only hard constraints on objects whose source image is
-        # actually baked. Untextured geometry keeps material and sharp borders.
-        if texture_sensitive[obj.name]:
-            planar.delimit = {"MATERIAL", "SEAM", "SHARP", "UV"}
-        elif material_boundaries[obj.name]:
-            planar.delimit = {"MATERIAL", "SHARP"}
-        elif wheel_flags[obj.name] or source_counts[obj.name] >= 100000:
-            planar.delimit = {"SHARP"}
-        else:
-            # A single-material, untextured object has no material boundary
-            # to protect; allowing dissolve across coplanar edges is safe.
-            planar.delimit = set()
-        planar_modifiers[obj.name] = planar
-
-    bpy.context.view_layer.update()
-    planar_depsgraph = bpy.context.evaluated_depsgraph_get()
-    planar_counts = {}
-    for obj in objects:
-        if obj.name not in source_counts:
-            continue
-        evaluated = obj.evaluated_get(planar_depsgraph)
-        mesh = evaluated.to_mesh()
-        mesh.calc_loop_triangles()
-        planar_counts[obj.name] = len(mesh.loop_triangles)
-        evaluated.to_mesh_clear()
+    # Planar simplification is performed with BMesh limited dissolve
+    # during topology cleanup. The remaining reduction stage is edge collapse.
+    planar_counts = dict(source_counts)
 
     collapse_modifiers = {}
     for obj in objects:
         if obj.name not in source_counts:
             continue
         available_triangles = planar_counts[obj.name]
-        if source_counts[obj.name] <= 3:
+        if len(obj.data.polygons) <= 3:
             continue
         collapse = obj.modifiers.new("3DS weighted component budget", "DECIMATE")
         collapse.decimate_type = "COLLAPSE"
