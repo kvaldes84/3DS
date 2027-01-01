@@ -72,12 +72,19 @@ jobs:
           if len(indices) % 3:
               raise SystemExit("Index count is not divisible by three")
           cursor = 0
+          referenced_vertices = set()
           for first, count in parts:
               if first != cursor or count % 3:
                   raise SystemExit("Part ranges are not contiguous triangle ranges")
+              part_vertices = set(indices[first:first + count])
+              if referenced_vertices.intersection(part_vertices):
+                  raise SystemExit("A vertex is shared by independently animated parts")
+              referenced_vertices.update(part_vertices)
               cursor += count
           if cursor != index_count or len(parts) != 10:
               raise SystemExit("Part ranges do not cover the complete 10-part index buffer")
+          if len(referenced_vertices) != vertex_count:
+              raise SystemExit("Every model vertex must belong to exactly one animated part")
 
           print(f"NSX mesh audit passed: {vertex_count} vertices, "
                 f"{index_count // 3} triangles per eye, {len(parts)} animated parts.")
