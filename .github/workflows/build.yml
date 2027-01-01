@@ -44,6 +44,24 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Render supplied NSX source model
+        run: |
+          mkdir -p build/nsx-source-preview
+          blender --background --factory-startup \
+            --python tools/asset_pipeline/preview_nsx_source.py -- \
+            --source assets/source/vehicles/nsx/nsx.blend \
+            --output-dir build/nsx-source-preview
+          test -s build/nsx-source-preview/NSX_source_front_three_quarter.png
+          test -s build/nsx-source-preview/NSX_source_rear_three_quarter.png
+
+      - name: Upload supplied NSX source previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsx-source-preview
+          path: build/nsx-source-preview/*.png
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Build editable NSX source and Citro3D mesh
         run: |
           mkdir -p build/assets
