@@ -728,48 +728,45 @@ static void build_long_beach_ground(void)
                    0.12f, 0.43f, 0.45f, 0.45f);
 }
 
+static void add_city_asset_world(const LongBeachAssetVertex* vertices,
+                                  size_t vertex_count,
+                                  float center_x, float center_z,
+                                  float scale, float yaw)
+{
+    if (vertices == NULL || (vertex_count % 3u) != 0u)
+        return;
+
+    const float cosine = cosf(yaw);
+    const float sine = sinf(yaw);
+    for (size_t i = 0; i + 2u < vertex_count; i += 3u)
+    {
+        float world[3][3];
+        float red = 0.0f, green = 0.0f, blue = 0.0f;
+        for (unsigned corner = 0; corner < 3u; corner++)
+        {
+            const LongBeachAssetVertex* source = &vertices[i + corner];
+            world[corner][0] = center_x +
+                (source->x * cosine + source->z * sine) * scale;
+            world[corner][2] = center_z +
+                (-source->x * sine + source->z * cosine) * scale;
+            world[corner][1] = track_ground_height(
+                world[corner][0], world[corner][2]) +
+                source->y * scale + 0.035f;
+            red += source->r;
+            green += source->g;
+            blue += source->b;
+        }
+        add_triangle(world[0], world[1], world[2],
+                     red / 3.0f, green / 3.0f, blue / 3.0f);
+    }
+}
+
 static void add_long_beach_palm(float x, float z, float height, float lean)
 {
-    const float ground = 0.02f;
-    const float trunk_radius = 0.34f;
-    float base[4][3];
-    float crown[4][3];
-
-    for (unsigned i = 0; i < 4u; i++)
-    {
-        const float angle = (float)i * 1.57079632679f;
-        const float dx = cosf(angle) * trunk_radius;
-        const float dz = sinf(angle) * trunk_radius;
-        base[i][0] = x + dx;
-        base[i][1] = ground;
-        base[i][2] = z + dz;
-        crown[i][0] = x + lean + dx * 0.55f;
-        crown[i][1] = ground + height;
-        crown[i][2] = z + dz * 0.55f;
-    }
-
-    for (unsigned i = 0; i < 4u; i++)
-        add_quad(base[i], base[(i + 1u) & 3u],
-                 crown[(i + 1u) & 3u], crown[i],
-                 0.42f, 0.30f, 0.17f);
-
-    const float crown_x = x + lean;
-    const float crown_y = ground + height;
-    for (unsigned leaf = 0; leaf < 8u; leaf++)
-    {
-        const float angle = (float)leaf * 0.78539816339f;
-        const float dx = cosf(angle);
-        const float dz = sinf(angle);
-        float a[3] = { crown_x - dx * 0.35f, crown_y, z - dz * 0.35f };
-        float b[3] = { crown_x + dx * 4.5f, crown_y - 1.65f,
-                       z + dz * 4.5f };
-        float c[3] = { crown_x + dx * 2.1f - dz * 0.75f,
-                       crown_y - 0.25f, z + dz * 2.1f + dx * 0.75f };
-        add_triangle(a, b, c, 0.10f, 0.31f, 0.15f);
-        float d[3] = { crown_x + dx * 2.1f + dz * 0.75f,
-                       crown_y - 0.25f, z + dz * 2.1f - dx * 0.75f };
-        add_triangle(a, c, d, 0.13f, 0.36f, 0.17f);
-    }
+    const float scale = height / 1.5146f;
+    add_city_asset_world(lb_asset_palm_tree,
+                         LB_ASSET_PALM_TREE_VERTEX_COUNT,
+                         x, z, scale, lean * 0.08f);
 }
 
 static void build_long_beach_waterfront(void)
@@ -799,27 +796,9 @@ static void build_long_beach_waterfront(void)
                             (palm & 1u) ? 0.65f : -0.45f);
     }
 
-    /* Small moored craft provide scale and a readable harbor silhouette. */
-    for (unsigned boat = 0; boat < 6u; boat++)
-    {
-        const float x = -1050.0f + (float)boat * 320.0f;
-        const float z = -285.0f - (float)(boat % 2u) * 115.0f;
-        float a[3] = { x - 5.5f, -0.12f, z - 2.0f };
-        float b[3] = { x + 5.5f, -0.12f, z - 2.0f };
-        float c[3] = { x + 3.6f, -0.12f, z + 5.5f };
-        float d[3] = { x - 3.6f, -0.12f, z + 5.5f };
-        add_quad(a, b, c, d, 0.82f, 0.81f, 0.73f);
-        float bow[3] = { x, -0.12f, z + 8.0f };
-        add_triangle(c, bow, d, 0.76f, 0.77f, 0.72f);
-        float mast_base[3] = { x, -0.08f, z + 1.0f };
-        float mast_top[3] = { x, 5.5f, z + 1.0f };
-        float sail_a[3] = { x, 5.3f, z + 1.0f };
-        float sail_b[3] = { x + 3.0f, 0.3f, z + 1.0f };
-        add_triangle(mast_base, mast_top, sail_b,
-                     0.84f, 0.84f, 0.78f);
-        add_triangle(mast_base, sail_b, sail_a,
-                     0.90f, 0.89f, 0.82f);
-    }
+    /* CC0 speedboat meshes are placed in the harbor after the shared
+       asset transform helper is defined. */
+
 }
 
 static void add_city_asset_mesh(const LongBeachAssetVertex* vertices,
@@ -902,6 +881,38 @@ static void build_long_beach_asset_buildings(void)
     add_city_asset_at_distance(
         lb_asset_low_building_f, LB_ASSET_LOW_BUILDING_F_VERTEX_COUNT,
         2650.0f, 88.0f, 9.0f);
+
+    /* Period street furniture is reused at a modest density along the course. */
+    for (unsigned i = 0; i < 6u; i++)
+    {
+        const float distance = 320.0f + (float)i * 510.0f;
+        add_city_asset_at_distance(
+            lb_asset_street_light, LB_ASSET_STREET_LIGHT_VERTEX_COUNT,
+            distance, 11.0f, 7.0f);
+        add_city_asset_at_distance(
+            lb_asset_street_light, LB_ASSET_STREET_LIGHT_VERTEX_COUNT,
+            distance, -11.0f, 7.0f);
+    }
+
+    add_city_asset_at_distance(
+        lb_asset_traffic_light, LB_ASSET_TRAFFIC_LIGHT_VERTEX_COUNT,
+        1420.0f, 17.0f, 7.0f);
+    add_city_asset_at_distance(
+        lb_asset_traffic_light, LB_ASSET_TRAFFIC_LIGHT_VERTEX_COUNT,
+        1780.0f, -17.0f, 7.0f);
+    add_city_asset_at_distance(
+        lb_asset_traffic_light, LB_ASSET_TRAFFIC_LIGHT_VERTEX_COUNT,
+        2200.0f, 17.0f, 7.0f);
+
+    /* Four source-model speedboats sit at varied moorings beyond the seawall. */
+    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
+                         -930.0f, -285.0f, 10.0f, 0.35f);
+    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
+                         -430.0f, -390.0f, 10.0f, -0.15f);
+    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
+                         90.0f, -300.0f, 10.0f, 0.55f);
+    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
+                         590.0f, -410.0f, 10.0f, -0.35f);
 }
 
 /* Long Beach building silhouettes use baked CC0 architectural meshes rather
