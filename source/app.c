@@ -15,12 +15,14 @@
 void app_run(void)
 {
     gfxInitDefault();
+    osSetSpeedupEnable(true);
     gfxSet3D(true);
 
     if (!render_init())
     {
         render_exit();
         gfxExit();
+        osSetSpeedupEnable(false);
         return;
     }
 
@@ -78,4 +80,5 @@ void app_run(void)
     hud_exit();
     render_exit();
     gfxExit();
+    osSetSpeedupEnable(false);
 }
