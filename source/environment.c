@@ -1813,12 +1813,19 @@ static void build_laguna_event_signage(void)
         const float side = (i & 1u) ? 1.0f : -1.0f;
         const float lateral = side *
             (track_get_road_width() * 0.5f + 17.0f);
-        add_box(&pose, lateral, 0.0f, 0.18f, 0.18f, 3.2f,
+        add_box(&pose, lateral - 4.4f, 0.0f, 0.16f, 0.16f, 3.2f,
                 0.34f, 0.35f, 0.34f);
-        add_box(&pose, lateral, 0.0f, 4.6f, 0.20f, 1.0f,
-                (i % 3u) == 0u ? 0.72f : 0.82f,
-                (i % 2u) == 0u ? 0.18f : 0.62f,
-                (i % 3u) == 1u ? 0.16f : 0.12f);
+        add_box(&pose, lateral + 4.4f, 0.0f, 0.16f, 0.16f, 3.2f,
+                0.34f, 0.35f, 0.34f);
+        float a[3], b[3], c[3], d[3];
+        point_on_ground_pose(&pose, lateral - 4.6f, 2.2f, 0.0f, a);
+        point_on_ground_pose(&pose, lateral + 4.6f, 2.2f, 0.0f, b);
+        point_on_ground_pose(&pose, lateral + 4.6f, 3.2f, 0.0f, c);
+        point_on_ground_pose(&pose, lateral - 4.6f, 3.2f, 0.0f, d);
+        add_quad(a, b, c, d,
+                 (i % 3u) == 0u ? 0.72f : 0.82f,
+                 (i % 2u) == 0u ? 0.18f : 0.62f,
+                 (i % 3u) == 1u ? 0.16f : 0.12f);
     }
 }
 
