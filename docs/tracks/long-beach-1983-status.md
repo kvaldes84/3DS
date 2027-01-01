@@ -9,7 +9,9 @@ The Long Beach 1983 route is a map-traced arcade approximation. The source map i
 - Long Beach route now follows the 1983 sequence: Shoreline Drive start/finish, early Shoreline chicane, Linden kink bypassing the old west hairpin, Pine Avenue/Michelob section, Hyatt garage, Convention Center underpass, Seaside Way straight, Le Gasomet hairpin and Bridgestone return.
 - Route uses 36 control points, clockwise, scaled to the documented 3,275 m centreline target.
 - Route JSON records approximate landmark distances and the source map URL.
-- Continuous urban land mesh covers the route and surrounding city blocks; street grid, sidewalks, waterfront apron, seawall, harbor water, piers, palms and small craft are included.
+- Continuous urban land mesh now extends from x=-1,650 m to x=1,050 m and z=-350 m to z=1,050 m, with a denser parcel grid, downtown streets, sidewalks, waterfront apron, seawall, harbor water, piers and promenade palms.
+- The harbor edge was moved south to create a wider continuous urban parcel between the circuit and the waterfront; piers now run from the seawall into the harbor.
+- Eight additional CC0 low-detail commercial building instances populate the opposite side of the downtown route, improving skyline coverage without using high-detail hero meshes at distance.
 - Kenney City Kit (Commercial) CC0 building models, City Kit (Roads) streetlights/traffic signals, Nature Kit palms and Watercraft Kit speedboats are stored under `assets/source/environment/` with pack-specific license records.
 - Build-time converter handles embedded GLB colormaps and simple base-colour materials, baking all selected models to vertex colours; GLB/PBR loading is not performed at runtime.
 - Long Beach skyline and waterfront now use detailed source-backed architectural and prop meshes rather than box-only buildings and primitive boat/palm stand-ins.
@@ -28,10 +30,10 @@ Research and source links are recorded in `docs/tracks/long-beach-1983-environme
 ## Validation status
 
 - Previous graphical menu, GPU cache-flush, initial city ground and six-building asset-import build passed in GitHub Actions run #248.
-- The expanded converter now handles ten source models across four CC0 Kenney packs; the expanded asset build is pending.
-- The updated 36-point route, aligned terrain and added city/waterfront props require a fresh CI build.
+- The converter handles ten source models across four CC0 Kenney packs. Run #269 validated conversion and a clean devkitPro build before the latest land expansion.
+- The land expansion and added low-detail building instances are committed; run #271 is pending.
 - The owner's Azahar test confirmed the previous menu and bottom HUD work, but showed top-screen corruption on the earlier Long Beach scene. The cache flush fix has compiled but still needs a fresh Azahar test.
-- The new ground, asset-based buildings, Hyatt/Convention Center/Arena complex, lagoon, bridges, underpasses and corrected route have not yet been visually validated in Azahar.
+- The expanded ground, asset-based buildings, Hyatt/Convention Center/Arena complex, lagoon, bridges, underpasses and corrected route have not yet been visually validated in Azahar.
 - Physical New Nintendo 3DS XL testing and full-scene frame pacing remain outstanding.
 
 ## Remaining environment work
