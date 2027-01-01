@@ -175,6 +175,10 @@ static float catmull_rom_second_derivative(float p0, float p1,
 /* Shared inland terrain height field; the track and environment use it. */
 float track_ground_height(float x, float z)
 {
+    if (active_track != NULL &&
+        strcmp(active_track->id, "long_beach_1983") == 0)
+        return 0.0f;
+
     return 5.0f * sinf(x * 0.0017f) +
            4.0f * cosf(z * 0.0021f) +
            2.2f * sinf((x + z) * 0.0011f);
