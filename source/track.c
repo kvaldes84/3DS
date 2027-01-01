@@ -710,11 +710,9 @@ bool track_sample(float distance, float lateral_offset, TrackPose* pose)
     pose->right[0] = right_x;
     pose->right[1] = 0.0f;
     pose->right[2] = right_z;
-    pose->up[0] = -forward_x * forward_y;
-    pose->up[1] = horizontal_length > 0.0001f
-        ? right_x * forward_z - right_z * forward_x
-        : 1.0f;
-    pose->up[2] = -forward_z * forward_y;
+    pose->up[0] = -right_z * forward_y;
+    pose->up[1] = right_z * forward_x - right_x * forward_z;
+    pose->up[2] = right_x * forward_y;
     const float up_length = sqrtf(
         pose->up[0] * pose->up[0] +
         pose->up[1] * pose->up[1] +
