@@ -17,8 +17,8 @@ import bpy
 from mathutils import Vector
 
 PAINT_MATERIAL_NAMES = {"material.011"}
-TARGET_TRIANGLES = 7600
-MIN_OBJECT_TRIANGLES = 64
+TARGET_TRIANGLES = 6500
+MIN_OBJECT_TRIANGLES = 48
 PAINT = "paint"
 MATTE = "matte"
 GLASS = "glass"
@@ -37,6 +37,13 @@ def parse_args():
 def color_from_material(material):
     if material is None:
         return (0.42, 0.45, 0.50, 1.0)
+    if material.use_nodes and material.node_tree:
+        principled = next((node for node in material.node_tree.nodes
+                           if node.type == "BSDF_PRINCIPLED"), None)
+        if principled:
+            base = principled.inputs.get("Base Color")
+            if base is not None and not base.is_linked:
+                return tuple(float(value) for value in base.default_value)
     color = tuple(float(value) for value in material.diffuse_color)
     if len(color) < 4:
         color = (*color[:3], 1.0)
@@ -158,6 +165,10 @@ def set_decimation(objects, depsgraph, report):
             "source_triangles": count,
             "target_triangles": target,
             "ratio": round(modifier.ratio, 7),
+            "world_location": [round(float(value), 6)
+                               for value in obj.matrix_world.translation],
+            "source_dimensions": [round(float(value), 6)
+                                  for value in obj.dimensions],
         }
     report["source_triangle_count"] = total
 
@@ -250,6 +261,16 @@ def export_header(objects, depsgraph, bounds, header_path, report):
 def render_preview(scene, bounds, output_dir):
     os.makedirs(output_dir, exist_ok=True)
     minimum, maximum = bounds
+    # Workbench uses diffuse_color rather than the Principled base-color socket.
+    # Mirror the source's simple Principled colors for a useful converted preview.
+    for material in bpy.data.materials:
+        if material.use_nodes and material.node_tree:
+            principled = next((node for node in material.node_tree.nodes
+                               if node.type == "BSDF_PRINCIPLED"), None)
+            if principled:
+                base = principled.inputs.get("Base Color")
+                if base is not None and not base.is_linked:
+                    material.diffuse_color = base.default_value
     center = (minimum + maximum) * 0.5
     size = maximum - minimum
     scene.render.engine = "BLENDER_WORKBENCH"
