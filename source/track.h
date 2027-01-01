@@ -24,6 +24,7 @@ typedef struct
     float forward[3];
     float right[3];
     float distance;
+    float curvature;
 } TrackPose;
 
 typedef struct
@@ -46,6 +47,7 @@ const char* track_get_name(void);
 float track_get_length(void);
 float track_get_road_width(void);
 float track_get_interior_side(void);
+float track_ground_height(float x, float z);
 bool track_sample(float distance, float lateral_offset, TrackPose* pose);
 
 #endif

@@ -90,6 +90,9 @@ jobs:
                 f"{index_count // 3} triangles per eye, {len(parts)} animated parts.")
           PY
 
+      - name: Validate permanent circuit geometry and lap length
+        run: python3 tools/track_audit.py
+
   build:
     name: Build .3dsx and Homebrew Launcher package
     needs: audit-nsx

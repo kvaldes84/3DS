@@ -4,9 +4,7 @@
 
 #include "track.h"
 
-#define ENVIRONMENT_MAX_VERTICES 32768
-#define ENVIRONMENT_WATER_DIVISIONS 18
-
+#define ENVIRONMENT_MAX_VERTICES 32768u
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
 static size_t environment_vertex_count;
 static bool environment_ready;
@@ -22,14 +20,13 @@ static void add_vertex(const float position[3],
     vertex->position[0] = position[0];
     vertex->position[1] = position[1];
     vertex->position[2] = position[2];
-    /* Static contact-occlusion bake: lower surfaces and ground contacts
-       receive less ambient fill; elevated foliage keeps the warm key light. */
+
     const float ao_height = fminf(1.0f, fmaxf(0.0f,
-        (position[1] + 0.15f) * 0.22f));
-    const float ambient_occlusion = 0.82f + ao_height * 0.18f;
-    vertex->color[0] = red * ambient_occlusion;
-    vertex->color[1] = green * ambient_occlusion;
-    vertex->color[2] = blue * ambient_occlusion;
+        (position[1] + 1.0f) * 0.08f));
+    const float ambient = 0.84f + ao_height * 0.16f;
+    vertex->color[0] = red * ambient;
+    vertex->color[1] = green * ambient;
+    vertex->color[2] = blue * ambient;
     vertex->color[3] = 1.0f;
 }
 
@@ -37,10 +34,9 @@ static void add_triangle(const float a[3], const float b[3],
                          const float c[3],
                          float red, float green, float blue)
 {
-    if (environment_vertex_count + 3 > ENVIRONMENT_MAX_VERTICES)
+    if (environment_vertex_count + 3u > ENVIRONMENT_MAX_VERTICES)
         return;
 
-    /* One stylized sun direction, baked into faces at load time. */
     const float abx = b[0] - a[0];
     const float aby = b[1] - a[1];
     const float abz = b[2] - a[2];
@@ -52,17 +48,15 @@ static void add_triangle(const float a[3], const float b[3],
     const float nz = abx * acy - aby * acx;
     const float normal_length = sqrtf(nx * nx + ny * ny + nz * nz);
     float diffuse = 0.0f;
+
     if (normal_length > 0.0001f)
         diffuse = fabsf((nx * -0.36f + ny * 0.86f + nz * 0.36f) /
                         normal_length);
-    const float intensity = 0.62f + 0.38f * diffuse;
-    red = fminf(1.0f, red * intensity * 1.035f);
-    green = fminf(1.0f, green * intensity);
-    blue = fminf(1.0f, blue * intensity * 0.94f);
 
-    add_vertex(a, red, green, blue);
-    add_vertex(b, red, green, blue);
-    add_vertex(c, red, green, blue);
+    const float intensity = 0.66f + 0.34f * diffuse;
+    add_vertex(a, red * intensity, green * intensity, blue * intensity);
+    add_vertex(b, red * intensity, green * intensity, blue * intensity);
+    add_vertex(c, red * intensity, green * intensity, blue * intensity);
 }
 
 static void add_quad(const float a[3], const float b[3],
@@ -74,8 +68,7 @@ static void add_quad(const float a[3], const float b[3],
 }
 
 static void point_on_pose(const TrackPose* pose, float lateral,
-                          float height, float forward,
-                          float output[3])
+                          float height, float forward, float output[3])
 {
     output[0] = pose->position[0] +
         pose->right[0] * lateral + pose->forward[0] * forward;
@@ -84,708 +77,578 @@ static void point_on_pose(const TrackPose* pose, float lateral,
         pose->right[2] * lateral + pose->forward[2] * forward;
 }
 
-static bool get_inward_side(const TrackPose* pose, float* side)
+static void terrain_point(float x, float z, float lift, float output[3])
 {
-    (void)pose;
-    *side = track_get_interior_side();
-    return fabsf(*side) > 0.5f;
+    output[0] = x;
+    output[1] = track_ground_height(x, z) + lift;
+    output[2] = z;
 }
 
-static void build_ocean(void)
+static void point_on_ground_pose(const TrackPose* pose, float lateral,
+                                 float height, float forward, float output[3])
 {
-    /* Water follows the outside of the island instead of sitting underneath
-       its terrain. The inner edge begins beyond the foam strip; the outer
-       edge reaches the far coastal horizon. */
-    const float track_length = track_get_length();
-    const float road_half = track_get_road_width() * 0.5f;
-    const unsigned segments = 112;
-    const float inner_offset = road_half + 7.75f;
-    const float outer_offset = 74.0f;
+    point_on_pose(pose, lateral, 0.0f, forward, output);
+    output[1] = track_ground_height(output[0], output[2]) + height;
+}
 
-    for (unsigned i = 0; i < segments; i++)
+static void build_inland_terrain(void)
+{
+    /* A broad rolling parkland terrain mesh replaces the former island,
+       water plane, beach and distant coastal shelf. */
+    const unsigned columns = 33u;
+    const unsigned rows = 27u;
+    const float min_x = -800.0f;
+    const float max_x = 800.0f;
+    const float min_z = -650.0f;
+    const float max_z = 650.0f;
+
+    for (unsigned row = 0; row + 1u < rows; row++)
     {
-        const float distance_a = track_length * (float)i / (float)segments;
-        const float distance_b = track_length * (float)(i + 1u) /
-                                 (float)segments;
-        TrackPose pose_a, pose_b;
-        if (!track_sample(distance_a, 0.0f, &pose_a) ||
-            !track_sample(distance_b, 0.0f, &pose_b))
-            continue;
-
-        const float outward = -track_get_interior_side();
-        float a[3], b[3], c[3], d[3];
-        point_on_pose(&pose_a, outward * inner_offset, -0.205f, 0.0f, a);
-        point_on_pose(&pose_a, outward * outer_offset, -0.205f, 0.0f, b);
-        point_on_pose(&pose_b, outward * outer_offset, -0.205f, 0.0f, c);
-        point_on_pose(&pose_b, outward * inner_offset, -0.205f, 0.0f, d);
-
-        const float wave_a = sinf(distance_a * 0.21f) * 0.025f;
-        const float wave_b = cosf(distance_a * 0.13f) * 0.020f;
-        const float wave_c = sinf(distance_b * 0.21f) * 0.025f;
-        const float wave_d = cosf(distance_b * 0.13f) * 0.020f;
-        a[1] += wave_a;
-        b[1] += wave_b;
-        c[1] += wave_c;
-        d[1] += wave_d;
-
-        const bool alternate = (i & 1u) != 0u;
-        add_quad(a, b, c, d,
-                 alternate ? 0.035f : 0.025f,
-                 alternate ? 0.34f : 0.29f,
-                 alternate ? 0.66f : 0.58f);
-
-        /* Thin sunlight streaks sit just above the water plane. */
-        if ((i % 5u) == 1u)
+        for (unsigned column = 0; column + 1u < columns; column++)
         {
-            float glint_a[3], glint_b[3], glint_c[3], glint_d[3];
-            point_on_pose(&pose_a, outward * (inner_offset + 2.0f),
-                          -0.175f + wave_a, 0.0f, glint_a);
-            point_on_pose(&pose_a, outward * (inner_offset + 5.0f),
-                          -0.175f + wave_b, 0.0f, glint_b);
-            point_on_pose(&pose_b, outward * (inner_offset + 5.0f),
-                          -0.175f + wave_c, 0.0f, glint_c);
-            point_on_pose(&pose_b, outward * (inner_offset + 2.0f),
-                          -0.175f + wave_d, 0.0f, glint_d);
-            add_quad(glint_a, glint_b, glint_c, glint_d,
-                     0.18f, 0.52f, 0.68f);
+            const float x0 = min_x + (max_x - min_x) *
+                (float)column / (float)(columns - 1u);
+            const float x1 = min_x + (max_x - min_x) *
+                (float)(column + 1u) / (float)(columns - 1u);
+            const float z0 = min_z + (max_z - min_z) *
+                (float)row / (float)(rows - 1u);
+            const float z1 = min_z + (max_z - min_z) *
+                (float)(row + 1u) / (float)(rows - 1u);
+
+            float a[3], b[3], c[3], d[3];
+            terrain_point(x0, z0, -0.15f, a);
+            terrain_point(x1, z0, -0.15f, b);
+            terrain_point(x1, z1, -0.15f, c);
+            terrain_point(x0, z1, -0.15f, d);
+
+            const float variation =
+                0.5f + 0.5f * sinf(x0 * 0.006f + z0 * 0.004f);
+            const float green = 0.27f + variation * 0.045f;
+            const float red = 0.13f + variation * 0.025f;
+            const float blue = 0.10f + variation * 0.018f;
+            add_quad(a, b, c, d, red, green, blue);
+        }
+    }
+
+    /* Low, layered ridges sit beyond the circuit parkland. */
+    for (unsigned ridge = 0; ridge < 2u; ridge++)
+    {
+        const float z = ridge == 0u ? -610.0f : 610.0f;
+        for (unsigned segment = 0; segment < 18u; segment++)
+        {
+            const float x0 = -760.0f + (float)segment * 84.0f;
+            const float x1 = x0 + 84.0f;
+            const float peak_x = (x0 + x1) * 0.5f;
+            const float ridge_direction = ridge == 0u ? -1.0f : 1.0f;
+            const float peak_z = z + ridge_direction *
+                (25.0f + (float)((segment + ridge) % 3u) * 14.0f);
+            float a[3], b[3], peak[3];
+            terrain_point(x0, z, 0.0f, a);
+            terrain_point(x1, z, 0.0f, b);
+            terrain_point(peak_x, peak_z, 17.0f + (float)(segment % 4u) * 2.5f,
+                          peak);
+            add_triangle(a, peak, b,
+                         0.20f + ridge * 0.012f,
+                         0.29f + ridge * 0.015f,
+                         0.19f + ridge * 0.010f);
         }
     }
 }
 
-static void build_distant_mountains(void)
+static void build_grass_verges(void)
 {
-    /* The sea ends at the mainland coast. A broad, low terrain shelf behind
-       it physically anchors the mountain range instead of placing peaks on
-       an ocean plane. The range sits beyond the 112-unit water horizon. */
-    const unsigned segments = 64;
-    const float coast_radius = 103.0f;
-    const float land_radius = 154.0f;
+    const float road_half = track_get_road_width() * 0.5f;
+    const float verge_inner = road_half + 1.5f;
+    const float verge_outer = road_half + 17.0f;
+    const unsigned segments = (unsigned)(track_get_length() / 10.0f);
+
     for (unsigned i = 0; i < segments; i++)
     {
-        const float a0 = (float)i * 6.28318530718f / (float)segments;
-        const float a1 = (float)(i + 1u) * 6.28318530718f / (float)segments;
-        const float inner_a[3] =
-            { cosf(a0) * coast_radius, -1.28f, sinf(a0) * coast_radius };
-        const float inner_b[3] =
-            { cosf(a1) * coast_radius, -1.28f, sinf(a1) * coast_radius };
-        const float outer_a[3] =
-            { cosf(a0) * land_radius, -1.42f, sinf(a0) * land_radius };
-        const float outer_b[3] =
-            { cosf(a1) * land_radius, -1.42f, sinf(a1) * land_radius };
-        const float land_tone = (i & 1u) ? 0.19f : 0.22f;
-        add_triangle(inner_a, outer_a, outer_b,
-                     land_tone, land_tone * 0.91f, land_tone * 0.76f);
-        add_triangle(inner_a, outer_b, inner_b,
-                     land_tone * 1.06f, land_tone * 0.98f,
-                     land_tone * 0.80f);
-    }
+        const float distance_a = track_get_length() *
+            (float)i / (float)segments;
+        const float distance_b = track_get_length() *
+            (float)(i + 1u) / (float)segments;
+        TrackPose pose_a, pose_b;
 
-    /* Layered foothills form a continuous coastal ridge behind the sea. */
-    for (unsigned i = 0; i < 32; i++)
-    {
-        const float a0 = (float)i * 6.28318530718f / 32.0f;
-        const float a1 = (float)(i + 1u) * 6.28318530718f / 32.0f;
-        const float am = (a0 + a1) * 0.5f;
-        const float base_radius = 118.0f + (float)(i % 3u) * 1.8f;
-        const float peak_radius = 124.0f + (float)(i % 4u) * 2.0f;
-        const float height = 4.0f + (float)((i * 5u) % 4u) * 1.2f;
-        const float a[3] = { cosf(a0) * base_radius, -1.20f,
-                             sinf(a0) * base_radius };
-        const float b[3] = { cosf(a1) * base_radius, -1.20f,
-                             sinf(a1) * base_radius };
-        const float peak[3] = { cosf(am) * peak_radius, height,
-                                sinf(am) * peak_radius };
-        add_triangle(a, peak, b, 0.24f, 0.31f, 0.31f);
-    }
+        if (!track_sample(distance_a, 0.0f, &pose_a) ||
+            !track_sample(distance_b, 0.0f, &pose_b))
+            continue;
 
-    /* Main distant peaks are now part of the mainland, not freestanding
-       triangles over water. Alternating faces give a restrained retro grade. */
-    for (unsigned i = 0; i < 28; i++)
-    {
-        const float a0 = (float)i * 6.28318530718f / 28.0f;
-        const float a1 = (float)(i + 1u) * 6.28318530718f / 28.0f;
-        const float am = (a0 + a1) * 0.5f;
-        const float base_radius = 123.0f + (float)(i % 3u) * 2.0f;
-        const float peak_radius = 128.0f + (float)(i % 4u) * 2.2f;
-        const float peak_height = 8.0f + (float)((i * 7u) % 6u) * 1.45f;
-        const float a[3] = { cosf(a0) * base_radius, -1.24f,
-                             sinf(a0) * base_radius };
-        const float b[3] = { cosf(a1) * base_radius, -1.24f,
-                             sinf(a1) * base_radius };
-        const float peak[3] = { cosf(am) * peak_radius, peak_height,
-                                sinf(am) * peak_radius };
-        const bool warm_face = (i % 3u) == 0u;
-        add_triangle(a, peak, b,
-                     warm_face ? 0.36f : 0.25f,
-                     warm_face ? 0.43f : 0.35f,
-                     warm_face ? 0.43f : 0.42f);
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            float near_a[3], far_a[3], far_b[3], near_b[3];
+
+            point_on_pose(&pose_a, side * verge_inner, 0.04f, 0.0f, near_a);
+            point_on_pose(&pose_b, side * verge_inner, 0.04f, 0.0f, near_b);
+            point_on_pose(&pose_a, side * verge_outer, 0.0f, 0.0f, far_a);
+            point_on_pose(&pose_b, side * verge_outer, 0.0f, 0.0f, far_b);
+
+            far_a[1] = track_ground_height(far_a[0], far_a[2]) + 0.02f;
+            far_b[1] = track_ground_height(far_b[0], far_b[2]) + 0.02f;
+            const float tint = ((i / 4u) & 1u) ? 0.96f : 1.0f;
+            add_quad(near_a, far_a, far_b, near_b,
+                     0.22f * tint, 0.39f * tint, 0.17f * tint);
+        }
     }
 }
 
-static void build_island_interior(void)
+static void build_gravel_runoff(void)
 {
-    const float track_length = track_get_length();
     const float road_half = track_get_road_width() * 0.5f;
-    const unsigned segments = 80;
-    const float center[3] = { 0.0f, -1.24f, 0.0f };
+    const unsigned segments = (unsigned)(track_get_length() / 8.0f);
 
     for (unsigned i = 0; i < segments; i++)
     {
-        const float distance_a = track_length * (float)i /
-                                 (float)segments;
-        const float distance_b = track_length * (float)(i + 1) /
-                                 (float)segments;
-        TrackPose pose_a;
-        TrackPose pose_b;
-        float side = 1.0f;
+        const float distance_a = track_get_length() *
+            (float)i / (float)segments;
+        const float distance_b = track_get_length() *
+            (float)(i + 1u) / (float)segments;
+        TrackPose pose_a, pose_b;
 
         if (!track_sample(distance_a, 0.0f, &pose_a) ||
-            !track_sample(distance_b, 0.0f, &pose_b) ||
-            !get_inward_side(&pose_a, &side))
+            !track_sample(distance_b, 0.0f, &pose_b))
+            continue;
+        if (fabsf(pose_a.curvature) < 0.0035f)
             continue;
 
-        const float inset = road_half + 0.42f;
-        const float edge_a[3] =
-        {
-            pose_a.position[0] + pose_a.right[0] * side * inset,
-            pose_a.position[1] - 0.18f,
-            pose_a.position[2] + pose_a.right[2] * side * inset
-        };
-        const float edge_b[3] =
-        {
-            pose_b.position[0] + pose_b.right[0] * side * inset,
-            pose_b.position[1] - 0.18f,
-            pose_b.position[2] + pose_b.right[2] * side * inset
-        };
-
-        const bool alternate = (i % 3u) == 0u;
-        add_triangle(center, edge_a, edge_b,
-                     alternate ? 0.24f : 0.20f,
-                     alternate ? 0.49f : 0.43f,
-                     alternate ? 0.25f : 0.21f);
-    }
-}
-
-static void build_beaches(void)
-{
-    const float track_length = track_get_length();
-    const float road_half = track_get_road_width() * 0.5f;
-    const unsigned segments = 96;
-
-    for (unsigned i = 0; i < segments; i++)
-    {
-        const float distance_a = track_length * (float)i /
-                                 (float)segments;
-        const float distance_b = track_length * (float)(i + 1) /
-                                 (float)segments;
-        TrackPose pose_a;
-        TrackPose pose_b;
-        float inward_side = 1.0f;
-
-        if (!track_sample(distance_a, 0.0f, &pose_a) ||
-            !track_sample(distance_b, 0.0f, &pose_b) ||
-            !get_inward_side(&pose_a, &inward_side))
-            continue;
-
-        const float outer_side = -inward_side;
-        const float inner_edge = road_half + 0.90f;
-        const float beach_edge = road_half + 7.20f;
-        const float foam_edge = road_half + 7.55f;
+        const float outside = pose_a.curvature > 0.0f ? -1.0f : 1.0f;
+        const float inner = road_half + 1.7f;
+        const float outer = road_half + 25.0f;
         float a[3], b[3], c[3], d[3];
 
-        point_on_pose(&pose_a, outer_side * inner_edge, -0.17f, 0.0f, a);
-        point_on_pose(&pose_a, outer_side * beach_edge, -0.17f, 0.0f, b);
-        point_on_pose(&pose_b, outer_side * beach_edge, -0.17f, 0.0f, c);
-        point_on_pose(&pose_b, outer_side * inner_edge, -0.17f, 0.0f, d);
-        add_quad(a, b, c, d,
-                 (i % 4u) == 0u ? 0.82f : 0.76f,
-                 (i % 4u) == 0u ? 0.70f : 0.63f,
-                 (i % 4u) == 0u ? 0.48f : 0.40f);
+        point_on_pose(&pose_a, outside * inner, 0.07f, 0.0f, a);
+        point_on_pose(&pose_a, outside * outer, 0.0f, 0.0f, b);
+        point_on_pose(&pose_b, outside * outer, 0.0f, 0.0f, c);
+        point_on_pose(&pose_b, outside * inner, 0.07f, 0.0f, d);
+        b[1] = track_ground_height(b[0], b[2]) + 0.04f;
+        c[1] = track_ground_height(c[0], c[2]) + 0.04f;
 
-        point_on_pose(&pose_a, outer_side * beach_edge, -0.15f, 0.0f, a);
-        point_on_pose(&pose_a, outer_side * foam_edge, -0.15f, 0.0f, b);
-        point_on_pose(&pose_b, outer_side * foam_edge, -0.15f, 0.0f, c);
-        point_on_pose(&pose_b, outer_side * beach_edge, -0.15f, 0.0f, d);
-        add_quad(a, b, c, d, 0.55f, 0.78f, 0.78f);
+        const float gravel = ((i / 3u) & 1u) ? 0.49f : 0.43f;
+        add_quad(a, b, c, d, gravel, gravel * 0.91f, gravel * 0.79f);
+    }
+}
+
+static void add_barrier_post(const TrackPose* pose, float lateral)
+{
+    const float half = 0.16f;
+    const float height = 1.05f;
+    float base[4][3];
+    float top[4][3];
+
+    for (unsigned i = 0; i < 4u; i++)
+    {
+        const float side = (i == 0u || i == 3u) ? -half : half;
+        const float forward = (i < 2u) ? -half : half;
+        point_on_ground_pose(pose, lateral + side, 0.05f, forward, base[i]);
+        point_on_ground_pose(pose, lateral + side, height, forward, top[i]);
+    }
+
+    for (unsigned i = 0; i < 4u; i++)
+    {
+        const unsigned next = (i + 1u) & 3u;
+        add_quad(base[i], base[next], top[next], top[i],
+                 0.42f, 0.45f, 0.47f);
+    }
+}
+
+static void build_safety_barriers(void)
+{
+    const float road_half = track_get_road_width() * 0.5f;
+    const unsigned segments = (unsigned)(track_get_length() / 18.0f);
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float distance_a = track_get_length() *
+            (float)i / (float)segments;
+        const float distance_b = track_get_length() *
+            (float)(i + 1u) / (float)segments;
+        TrackPose pose_a, pose_b;
+
+        if (!track_sample(distance_a, 0.0f, &pose_a) ||
+            !track_sample(distance_b, 0.0f, &pose_b))
+            continue;
+        if (fabsf(pose_a.curvature) < 0.0035f)
+            continue;
+
+        const float outside = pose_a.curvature > 0.0f ? -1.0f : 1.0f;
+        const float lateral = outside * (road_half + 29.0f);
+        float lower_a[3], upper_a[3], lower_b[3], upper_b[3];
+
+        point_on_ground_pose(&pose_a, lateral, 0.55f, 0.0f, lower_a);
+        point_on_ground_pose(&pose_a, lateral, 0.88f, 0.0f, upper_a);
+        point_on_ground_pose(&pose_b, lateral, 0.88f, 0.0f, upper_b);
+        point_on_ground_pose(&pose_b, lateral, 0.55f, 0.0f, lower_b);
+        add_quad(lower_a, upper_a, upper_b, lower_b,
+                 0.63f, 0.68f, 0.70f);
+
+        if ((i % 2u) == 0u)
+            add_barrier_post(&pose_a, lateral);
     }
 }
 
 static void add_pine_tree(const TrackPose* pose, float height, float width)
 {
-    /* Rounded, overlapping evergreen crown clusters. Eight-sided horizontal
-       rings avoid the old four-face pyramid silhouette. */
-    const float trunk_radius = width * 0.075f;
-    float trunk_base[8][3];
-    float trunk_top[8][3];
-    for (unsigned i = 0; i < 8; i++)
-    {
-        const float angle = (float)i * 0.78539816339f;
-        const float dx = cosf(angle);
-        const float dz = sinf(angle);
-        point_on_pose(pose, dx * trunk_radius, -0.15f,
-                      dz * trunk_radius, trunk_base[i]);
-        point_on_pose(pose, dx * trunk_radius * 0.55f, height * 0.43f,
-                      dz * trunk_radius * 0.55f, trunk_top[i]);
-    }
-    for (unsigned i = 0; i < 8; i++)
-        add_quad(trunk_base[i], trunk_base[(i + 1u) & 7u],
-                 trunk_top[(i + 1u) & 7u], trunk_top[i],
-                 0.31f, 0.18f, 0.095f);
+    const float trunk = width * 0.09f;
+    float trunk_base[4][3];
+    float trunk_top[4][3];
 
-    for (unsigned cluster = 0; cluster < 3; cluster++)
+    for (unsigned i = 0; i < 4u; i++)
     {
-        const float center_height = height * (0.56f + cluster * 0.15f);
-        const float radius = width * (0.46f - cluster * 0.075f);
-        const float vertical_radius = height * (0.27f - cluster * 0.025f);
-        float rings[5][8][3];
-        for (unsigned ring = 0; ring < 5; ring++)
+        const float angle = (float)i * 1.57079632679f;
+        const float dx = cosf(angle) * trunk;
+        const float dz = sinf(angle) * trunk;
+        point_on_ground_pose(pose, dx, 0.03f, dz, trunk_base[i]);
+        point_on_ground_pose(pose, dx * 0.55f, height * 0.48f,
+                             dz * 0.55f, trunk_top[i]);
+    }
+
+    for (unsigned i = 0; i < 4u; i++)
+        add_quad(trunk_base[i], trunk_base[(i + 1u) & 3u],
+                 trunk_top[(i + 1u) & 3u], trunk_top[i],
+                 0.30f, 0.18f, 0.10f);
+
+    for (unsigned tier = 0; tier < 3u; tier++)
+    {
+        const float base_height = height * (0.38f + tier * 0.18f);
+        const float radius = width * (0.48f - tier * 0.09f);
+        float ring[8][3];
+        float apex[3];
+
+        point_on_ground_pose(pose, 0.0f, base_height + height * 0.30f,
+                             0.0f, apex);
+        for (unsigned slice = 0; slice < 8u; slice++)
         {
-            const float latitude = -1.15f + (float)ring * 0.575f;
-            const float ring_radius = radius * cosf(latitude);
-            const float y = center_height + vertical_radius * sinf(latitude);
-            for (unsigned slice = 0; slice < 8; slice++)
-            {
-                const float angle = (float)slice * 0.78539816339f;
-                point_on_pose(pose, cosf(angle) * ring_radius, y,
-                              sinf(angle) * ring_radius, rings[ring][slice]);
-            }
+            const float angle = (float)slice * 0.78539816339f;
+            point_on_ground_pose(pose, cosf(angle) * radius, base_height,
+                                 sinf(angle) * radius, ring[slice]);
         }
 
-        const float shade = 0.24f + cluster * 0.035f;
-        for (unsigned ring = 0; ring < 4; ring++)
+        const float shade = 0.23f + tier * 0.025f;
+        for (unsigned slice = 0; slice < 8u; slice++)
         {
-            for (unsigned slice = 0; slice < 8; slice++)
-            {
-                const unsigned next = (slice + 1u) & 7u;
-                const float tint = ((slice + ring) & 1u) ? 0.90f : 1.0f;
-                add_quad(rings[ring][slice], rings[ring][next],
-                         rings[ring + 1u][next], rings[ring + 1u][slice],
-                         0.035f * tint, shade * tint,
-                         0.12f * tint);
-            }
+            const unsigned next = (slice + 1u) & 7u;
+            add_triangle(ring[slice], ring[next], apex,
+                         0.045f, shade, 0.12f + tier * 0.012f);
         }
     }
 }
 
 static void add_tree_billboard(const TrackPose* pose,
-                                float height, float width)
+                               float height, float width)
 {
-    /* Crossed camera-facing-style foliage cards for distant tree LOD. */
-    const float half = width * 0.5f;
-    float left[3], right[3], top[3], base[3];
-    point_on_pose(pose, 0.0f, -0.15f, 0.0f, base);
-    point_on_pose(pose, 0.0f, height, 0.0f, top);
-    point_on_pose(pose, -half, height * 0.22f, 0.0f, left);
-    point_on_pose(pose, half, height * 0.22f, 0.0f, right);
-    add_quad(base, left, top, right, 0.025f, 0.18f, 0.095f);
-    point_on_pose(pose, 0.0f, -0.15f, 0.0f, base);
-    point_on_pose(pose, 0.0f, height, 0.0f, top);
-    point_on_pose(pose, 0.0f, height * 0.22f, -half, left);
-    point_on_pose(pose, 0.0f, height * 0.22f, half, right);
-    add_quad(base, left, top, right, 0.035f, 0.23f, 0.12f);
-    /* Small trunk silhouette. */
-    point_on_pose(pose, -width * 0.055f, -0.15f, 0.0f, left);
-    point_on_pose(pose, width * 0.055f, -0.15f, 0.0f, right);
-    float trunk_top_left[3], trunk_top_right[3];
-    point_on_pose(pose, -width * 0.035f, height * 0.42f, 0.0f,
-                  trunk_top_left);
-    point_on_pose(pose, width * 0.035f, height * 0.42f, 0.0f,
-                  trunk_top_right);
-    add_quad(left, right, trunk_top_right, trunk_top_left,
-             0.30f, 0.17f, 0.085f);
+    float base[3], top[3], left[3], right[3];
+    point_on_ground_pose(pose, 0.0f, 0.03f, 0.0f, base);
+    point_on_ground_pose(pose, 0.0f, height, 0.0f, top);
+    point_on_ground_pose(pose, -width * 0.5f, height * 0.20f, 0.0f, left);
+    point_on_ground_pose(pose, width * 0.5f, height * 0.20f, 0.0f, right);
+    add_quad(base, left, top, right, 0.035f, 0.20f, 0.10f);
+
+    point_on_ground_pose(pose, 0.0f, 0.03f, 0.0f, base);
+    point_on_ground_pose(pose, 0.0f, height, 0.0f, top);
+    point_on_ground_pose(pose, 0.0f, height * 0.20f, -width * 0.5f, left);
+    point_on_ground_pose(pose, 0.0f, height * 0.20f, width * 0.5f, right);
+    add_quad(base, left, top, right, 0.045f, 0.24f, 0.12f);
 }
 
-static void add_crowd_group(const TrackPose* pose, float lateral)
+static void build_woodland(void)
 {
-    /* Small crossed silhouette sprites provide distant spectators without
-       adding animated skeletal meshes or expensive transparent materials. */
-    for (unsigned person = 0; person < 5; person++)
-    {
-        const float offset = ((float)person - 2.0f) * 0.42f;
-        const float x = lateral + offset;
-        float a[3], b[3], c[3], d[3];
-        point_on_pose(pose, x - 0.11f, -0.12f, 0.0f, a);
-        point_on_pose(pose, x + 0.11f, -0.12f, 0.0f, b);
-        point_on_pose(pose, x + 0.10f, 0.64f, 0.0f, c);
-        point_on_pose(pose, x - 0.10f, 0.64f, 0.0f, d);
-        const float tint = 0.28f + (float)(person % 3u) * 0.10f;
-        add_quad(a, b, c, d, tint, tint * 0.78f, tint * 0.62f);
-        /* Head. */
-        float head[3], head_left[3], head_right[3], head_top[3];
-        point_on_pose(pose, x, 0.83f, 0.0f, head);
-        point_on_pose(pose, x - 0.11f, 0.83f, 0.0f, head_left);
-        point_on_pose(pose, x + 0.11f, 0.83f, 0.0f, head_right);
-        point_on_pose(pose, x, 1.05f, 0.0f, head_top);
-        add_triangle(head_left, head_right, head_top,
-                     0.72f, 0.55f, 0.39f);
-    }
-}
-
-static void add_palm_tree(const TrackPose* pose, float height, float width)
-{
-    /* Four-sided curved trunk base and a radial crown of fronds. */
-    float base[4][3];
-    float top[4][3];
-    const float trunk_radius = width * 0.075f;
-    for (unsigned i = 0; i < 4; i++)
-    {
-        const float angle = (float)i * 1.57079632679f;
-        const float lateral = cosf(angle) * trunk_radius;
-        const float forward = sinf(angle) * trunk_radius;
-        point_on_pose(pose, lateral, -0.15f, forward, base[i]);
-        point_on_pose(pose, lateral * 0.45f + width * 0.05f,
-                      height * 0.78f, forward * 0.45f, top[i]);
-    }
-    for (unsigned i = 0; i < 4; i++)
-        add_quad(base[i], base[(i + 1u) & 3u],
-                 top[(i + 1u) & 3u], top[i],
-                 0.47f, 0.30f, 0.15f);
-
-    float crown[3];
-    point_on_pose(pose, width * 0.05f, height * 0.78f, 0.0f, crown);
-    for (unsigned frond = 0; frond < 8; frond++)
-    {
-        const float angle = (float)frond * 0.78539816339f;
-        const float dx = cosf(angle);
-        const float dz = sinf(angle);
-        const float spread = width * (0.58f + (float)(frond & 1u) * 0.08f);
-        const float tip_height = height * (0.62f +
-            (float)(frond % 3u) * 0.025f);
-        float tip[3], leaf_left[3], leaf_right[3];
-        point_on_pose(pose, width * 0.05f + dx * spread,
-                      tip_height, dz * spread, tip);
-        point_on_pose(pose, width * 0.05f - dz * width * 0.13f,
-                      height * 0.80f, dx * width * 0.13f, leaf_left);
-        point_on_pose(pose, width * 0.05f + dz * width * 0.13f,
-                      height * 0.80f, -dx * width * 0.13f, leaf_right);
-        const float shade = 0.42f + (float)(frond % 3u) * 0.035f;
-        add_triangle(crown, leaf_left, tip,
-                     0.055f, shade, 0.20f);
-        add_triangle(crown, tip, leaf_right,
-                     0.09f, shade + 0.08f, 0.23f);
-    }
-}
-
-static void add_rock(const TrackPose* pose, float width, float height)
-{
-    /* Weathered, rounded shoreline boulder built as an eight-sided ellipsoid
-       with a flattened contact patch, not a four-sided pyramid. */
-    float rings[5][8][3];
-    for (unsigned ring = 0; ring < 5; ring++)
-    {
-        const float latitude = -1.25f + (float)ring * 0.625f;
-        const float radius = width * cosf(latitude);
-        const float y = -0.15f + height * 0.5f +
-                        height * 0.5f * sinf(latitude);
-        for (unsigned slice = 0; slice < 8; slice++)
-        {
-            const float angle = (float)slice * 0.78539816339f;
-            const float irregular = 1.0f + 0.07f * sinf(angle * 3.0f + ring);
-            point_on_pose(pose, cosf(angle) * radius * irregular, y,
-                          sinf(angle) * radius * irregular, rings[ring][slice]);
-        }
-    }
-    for (unsigned ring = 0; ring < 4; ring++)
-    {
-        for (unsigned slice = 0; slice < 8; slice++)
-        {
-            const unsigned next = (slice + 1u) & 7u;
-            const float shade = 0.90f + 0.10f * ((slice + ring) & 1u);
-            add_quad(rings[ring][slice], rings[ring][next],
-                     rings[ring + 1u][next], rings[ring + 1u][slice],
-                     0.40f * shade, 0.41f * shade, 0.39f * shade);
-        }
-    }
-}
-
-static void add_lighthouse(const TrackPose* pose)
-{
-    const float half = 0.72f;
-    const float base_y = -0.15f;
-    const float top_y = pose->position[1] + 4.35f;
-    float corners[4][3];
-    const float lateral[4] = { -half, half, half, -half };
-    const float forward[4] = { -half, -half, half, half };
-
-    for (unsigned i = 0; i < 4; i++)
-        point_on_pose(pose, lateral[i], base_y, forward[i], corners[i]);
-
-    for (unsigned side = 0; side < 4; side++)
-    {
-        const unsigned next = (side + 1u) & 3u;
-        float top_a[3] = { corners[side][0], top_y, corners[side][2] };
-        float top_b[3] = { corners[next][0], top_y, corners[next][2] };
-        const bool red_band = (side & 1u) != 0u;
-        add_quad(corners[side], corners[next], top_b, top_a,
-                 red_band ? 0.78f : 0.88f,
-                 red_band ? 0.19f : 0.84f,
-                 red_band ? 0.16f : 0.73f);
-
-        float band_a[3] = { corners[side][0], pose->position[1] + 3.55f, corners[side][2] };
-        float band_b[3] = { corners[next][0], pose->position[1] + 3.55f, corners[next][2] };
-        float band_top_a[3] = { corners[side][0], pose->position[1] + 3.82f, corners[side][2] };
-        float band_top_b[3] = { corners[next][0], pose->position[1] + 3.82f, corners[next][2] };
-        add_quad(band_a, band_b, band_top_b, band_top_a,
-                 0.92f, 0.24f, 0.17f);
-
-        /* Dark glazed lantern windows make the lighthouse read at distance. */
-        float glass_a[3] = { corners[side][0], pose->position[1] + 3.91f,
-                             corners[side][2] };
-        float glass_b[3] = { corners[next][0], pose->position[1] + 3.91f,
-                             corners[next][2] };
-        float glass_top_a[3] = { corners[side][0], pose->position[1] + 4.24f,
-                                 corners[side][2] };
-        float glass_top_b[3] = { corners[next][0], pose->position[1] + 4.24f,
-                                 corners[next][2] };
-        add_quad(glass_a, glass_b, glass_top_b, glass_top_a,
-                 0.055f, 0.13f, 0.18f);
-        float lamp_a[3] = { corners[side][0], pose->position[1] + 4.08f,
-                            corners[side][2] };
-        float lamp_b[3] = { corners[next][0], pose->position[1] + 4.08f,
-                            corners[next][2] };
-        add_quad(lamp_a, lamp_b, glass_top_b, glass_top_a,
-                 0.88f, 0.69f, 0.35f);
-    }
-
-    float roof_peak[3];
-    point_on_pose(pose, 0.0f, 5.05f, 0.0f, roof_peak);
-    float roof_ring[4][3];
-    for (unsigned i = 0; i < 4; i++)
-        point_on_pose(pose, lateral[i] * 1.18f, 4.38f,
-                      forward[i] * 1.18f, roof_ring[i]);
-
-    for (unsigned i = 0; i < 4; i++)
-        add_triangle(roof_ring[i], roof_ring[(i + 1u) & 3u],
-                     roof_peak, 0.77f, 0.16f, 0.12f);
-}
-
-static void add_coastal_hut(const TrackPose* pose)
-{
-    const float half_width = 0.95f;
-    const float half_depth = 0.70f;
-    float corners[4][3];
-    const float lateral[4] =
-        { -half_width, half_width, half_width, -half_width };
-    const float forward[4] =
-        { -half_depth, -half_depth, half_depth, half_depth };
-
-    for (unsigned i = 0; i < 4; i++)
-        point_on_pose(pose, lateral[i], -0.15f, forward[i], corners[i]);
-
-    float upper[4][3];
-    for (unsigned i = 0; i < 4; i++)
-    {
-        upper[i][0] = corners[i][0];
-        upper[i][1] = pose->position[1] + 1.05f;
-        upper[i][2] = corners[i][2];
-    }
-
-    add_quad(corners[0], corners[1], upper[1], upper[0],
-             0.88f, 0.76f, 0.57f);
-    add_quad(corners[1], corners[2], upper[2], upper[1],
-             0.82f, 0.66f, 0.48f);
-    add_quad(corners[2], corners[3], upper[3], upper[2],
-             0.91f, 0.79f, 0.60f);
-    add_quad(corners[3], corners[0], upper[0], upper[3],
-             0.77f, 0.61f, 0.45f);
-
-    float roof_peak_a[3], roof_peak_b[3];
-    point_on_pose(pose, 0.0f, 2.0f, -half_depth, roof_peak_a);
-    point_on_pose(pose, 0.0f, 2.0f, half_depth, roof_peak_b);
-    add_triangle(upper[0], upper[1], roof_peak_a,
-                 0.58f, 0.20f, 0.15f);
-    add_triangle(upper[2], upper[3], roof_peak_b,
-                 0.62f, 0.22f, 0.16f);
-    add_quad(upper[1], upper[2], roof_peak_b, roof_peak_a,
-             0.70f, 0.25f, 0.17f);
-    add_quad(upper[3], upper[0], roof_peak_a, roof_peak_b,
-             0.52f, 0.17f, 0.14f);
-
-    /* A visible front door and paired windows break up the hut facade. */
-    float door_a[3], door_b[3], door_c[3], door_d[3];
-    point_on_pose(pose, -0.24f, -0.12f, half_depth + 0.018f, door_a);
-    point_on_pose(pose,  0.24f, -0.12f, half_depth + 0.018f, door_b);
-    point_on_pose(pose,  0.24f,  0.92f, half_depth + 0.018f, door_c);
-    point_on_pose(pose, -0.24f,  0.92f, half_depth + 0.018f, door_d);
-    add_quad(door_a, door_b, door_c, door_d,
-             0.25f, 0.16f, 0.10f);
-
-    float window_a[3], window_b[3], window_c[3], window_d[3];
-    point_on_pose(pose, -0.78f, 0.28f, half_depth + 0.022f, window_a);
-    point_on_pose(pose, -0.38f, 0.28f, half_depth + 0.022f, window_b);
-    point_on_pose(pose, -0.38f, 0.78f, half_depth + 0.022f, window_c);
-    point_on_pose(pose, -0.78f, 0.78f, half_depth + 0.022f, window_d);
-    add_quad(window_a, window_b, window_c, window_d,
-             0.08f, 0.20f, 0.25f);
-    point_on_pose(pose, 0.38f, 0.28f, half_depth + 0.022f, window_a);
-    point_on_pose(pose, 0.78f, 0.28f, half_depth + 0.022f, window_b);
-    point_on_pose(pose, 0.78f, 0.78f, half_depth + 0.022f, window_c);
-    point_on_pose(pose, 0.38f, 0.78f, half_depth + 0.022f, window_d);
-    add_quad(window_a, window_b, window_c, window_d,
-             0.08f, 0.20f, 0.25f);
-}
-
-
-static void add_barrier_post(const TrackPose* pose, float lateral)
-{
-    const float half = 0.075f;
-    float base[4][3];
-    float top[4][3];
-    const float offsets[4] = { -half, half, half, -half };
-    const float forwards[4] = { -half, -half, half, half };
-
-    for (unsigned i = 0; i < 4; i++)
-    {
-        point_on_pose(pose, lateral + offsets[i], 0.05f,
-                      forwards[i], base[i]);
-        point_on_pose(pose, lateral + offsets[i], 0.86f,
-                      forwards[i], top[i]);
-    }
-
-    for (unsigned i = 0; i < 4; i++)
-    {
-        const unsigned next = (i + 1u) & 3u;
-        add_quad(base[i], base[next], top[next], top[i],
-                 (i & 1u) ? 0.64f : 0.73f,
-                 (i & 1u) ? 0.68f : 0.76f,
-                 (i & 1u) ? 0.70f : 0.78f);
-    }
-
-    float cap_a[3], cap_b[3], cap_c[3], cap_d[3];
-    point_on_pose(pose, lateral - half, 0.86f, -half, cap_a);
-    point_on_pose(pose, lateral + half, 0.86f, -half, cap_b);
-    point_on_pose(pose, lateral + half, 0.86f, half, cap_c);
-    point_on_pose(pose, lateral - half, 0.86f, half, cap_d);
-    add_quad(cap_a, cap_b, cap_c, cap_d, 0.88f, 0.58f, 0.16f);
-}
-
-static void build_safety_barriers(void)
-{
-    const float track_length = track_get_length();
-    const float barrier_offset = track_get_road_width() * 0.5f + 1.18f;
-
-    /* Two selected outer sections add scale and a clear racing boundary
-       without enclosing the whole circuit or hiding the coastal scenery. */
-    const float runs[2][2] = { { 0.055f, 0.285f }, { 0.57f, 0.735f } };
-    const unsigned run_segments[2] = { 22u, 16u };
-
-    for (unsigned run = 0; run < 2; run++)
-    {
-        const unsigned segments = run_segments[run];
-        const float start = runs[run][0] * track_length;
-        const float finish = runs[run][1] * track_length;
-
-        for (unsigned i = 0; i < segments; i++)
-        {
-            const float distance_a = start +
-                (finish - start) * (float)i / (float)segments;
-            const float distance_b = start +
-                (finish - start) * (float)(i + 1u) / (float)segments;
-            TrackPose pose_a;
-            TrackPose pose_b;
-            if (!track_sample(distance_a, 0.0f, &pose_a) ||
-                !track_sample(distance_b, 0.0f, &pose_b))
-                continue;
-
-            const float outer_side = -track_get_interior_side();
-            const float lateral_a = outer_side * barrier_offset;
-            const float lateral_b = outer_side * barrier_offset;
-            float a0[3], a1[3], b0[3], b1[3];
-
-            /* Upper galvanized rail. */
-            point_on_pose(&pose_a, lateral_a, 0.55f, 0.0f, a0);
-            point_on_pose(&pose_a, lateral_a, 0.74f, 0.0f, a1);
-            point_on_pose(&pose_b, lateral_b, 0.74f, 0.0f, b1);
-            point_on_pose(&pose_b, lateral_b, 0.55f, 0.0f, b0);
-            add_quad(a0, a1, b1, b0, 0.62f, 0.67f, 0.70f);
-
-            /* Lower rail catches light below the top beam. */
-            point_on_pose(&pose_a, lateral_a, 0.31f, 0.0f, a0);
-            point_on_pose(&pose_a, lateral_a, 0.44f, 0.0f, a1);
-            point_on_pose(&pose_b, lateral_b, 0.44f, 0.0f, b1);
-            point_on_pose(&pose_b, lateral_b, 0.31f, 0.0f, b0);
-            add_quad(a0, a1, b1, b0, 0.43f, 0.48f, 0.52f);
-
-            if ((i % 3u) == 0u)
-                add_barrier_post(&pose_a, lateral_a);
-        }
-
-        TrackPose final_pose;
-        if (track_sample(finish, 0.0f, &final_pose))
-            add_barrier_post(&final_pose,
-                -track_get_interior_side() * barrier_offset);
-    }
-}
-
-static void build_landmarks_and_vegetation(void)
-{
-    const float track_length = track_get_length();
     const float road_half = track_get_road_width() * 0.5f;
+    const unsigned count = (unsigned)(track_get_length() / 68.0f);
 
-    for (unsigned i = 0; i < 24; i++)
+    for (unsigned i = 0; i < count; i++)
     {
-        const float distance = track_length * (float)i / 24.0f;
+        const float distance = track_get_length() *
+            (float)i / (float)count;
         TrackPose pose;
-        float inward_side = 1.0f;
 
-        if (!track_sample(distance, 0.0f, &pose) ||
-            !get_inward_side(&pose, &inward_side))
+        if (!track_sample(distance, 0.0f, &pose))
             continue;
 
-        TrackPose outer_pose;
-        TrackPose inner_pose;
-        const float side_offset = road_half + 5.1f + (float)(i % 3u);
-        if (track_sample(distance, -inward_side * side_offset, &outer_pose))
+        const float variation = (float)(i % 4u) * 5.0f;
+        for (int side_index = -1; side_index <= 1; side_index += 2)
         {
-            if ((i % 3u) == 0u)
-                add_palm_tree(&outer_pose, 3.0f + (float)(i % 2u) * 0.35f, 1.35f);
-            else
-                add_pine_tree(&outer_pose, 2.8f + (float)(i % 3u) * 0.22f, 1.35f);
-        }
+            const float side = (float)side_index;
+            TrackPose tree_pose;
+            const float offset = road_half + 43.0f + variation;
+            if (!track_sample(distance, side * offset, &tree_pose))
+                continue;
 
-        if ((i % 2u) == 0u &&
-            track_sample(distance + track_length / 48.0f,
-                         inward_side * (road_half + 6.4f), &inner_pose))
-        {
             if ((i % 4u) == 0u)
-                add_tree_billboard(&inner_pose, 2.7f, 1.25f);
+                add_pine_tree(&tree_pose, 10.0f + (float)(i % 3u),
+                              5.0f + (float)(i % 2u));
             else
-                add_pine_tree(&inner_pose, 2.6f, 1.20f);
+                add_tree_billboard(&tree_pose, 9.0f + (float)(i % 3u),
+                                   5.0f + (float)(i % 2u));
         }
+    }
+}
 
-        if ((i % 6u) == 2u)
-            add_crowd_group(&pose,
-                -inward_side * (road_half + 2.0f));
+static void add_box(const TrackPose* pose, float center_lateral,
+                    float center_forward, float half_lateral,
+                    float half_forward, float height,
+                    float red, float green, float blue)
+{
+    float p[8][3];
+    const float lateral[4] =
+    {
+        center_lateral - half_lateral,
+        center_lateral + half_lateral,
+        center_lateral + half_lateral,
+        center_lateral - half_lateral
+    };
+    const float forward[4] =
+    {
+        center_forward - half_forward,
+        center_forward - half_forward,
+        center_forward + half_forward,
+        center_forward + half_forward
+    };
 
-        if ((i % 2u) == 1u &&
-            track_sample(distance + track_length / 72.0f,
-                         -inward_side * (road_half + 3.0f), &outer_pose))
-            add_rock(&outer_pose, 0.65f, 0.95f);
+    for (unsigned i = 0; i < 4u; i++)
+    {
+        point_on_ground_pose(pose, lateral[i], 0.05f, forward[i], p[i]);
+        p[i + 4u][0] = p[i][0];
+        p[i + 4u][1] = p[i][1] + height;
+        p[i + 4u][2] = p[i][2];
     }
 
-    TrackPose landmark_pose;
-    TrackPose hut_pose;
-    TrackPose hut_pose_two;
-    TrackPose center_pose;
-    float inward_side = 1.0f;
+    add_quad(p[0], p[1], p[2], p[3], red * 0.72f, green * 0.72f, blue * 0.72f);
+    add_quad(p[4], p[7], p[6], p[5], red, green, blue);
+    add_quad(p[0], p[4], p[5], p[1], red * 0.88f, green * 0.88f, blue * 0.88f);
+    add_quad(p[1], p[5], p[6], p[2], red * 0.80f, green * 0.80f, blue * 0.80f);
+    add_quad(p[2], p[6], p[7], p[3], red * 0.76f, green * 0.76f, blue * 0.76f);
+    add_quad(p[3], p[7], p[4], p[0], red * 0.92f, green * 0.92f, blue * 0.92f);
+}
 
-    if (track_sample(track_length * 0.28f, 0.0f, &center_pose) &&
-        get_inward_side(&center_pose, &inward_side) &&
-        track_sample(track_length * 0.28f,
-                     inward_side * (road_half + 12.0f), &landmark_pose))
-        add_lighthouse(&landmark_pose);
+static void add_garage(const TrackPose* pose, float lateral,
+                       float forward, unsigned index)
+{
+    add_box(pose, lateral, forward, 9.0f, 8.0f, 6.0f,
+            0.66f, 0.68f, 0.67f);
 
-    if (track_sample(track_length * 0.66f, 0.0f, &center_pose) &&
-        get_inward_side(&center_pose, &inward_side) &&
-        track_sample(track_length * 0.66f,
-                     -inward_side * (road_half + 6.5f), &hut_pose))
-        add_coastal_hut(&hut_pose);
+    const float face_lateral = lateral -
+        (lateral > 0.0f ? 9.02f : -9.02f);
+    float a[3], b[3], c[3], d[3];
+    point_on_ground_pose(pose, face_lateral, 0.30f, forward - 5.2f, a);
+    point_on_ground_pose(pose, face_lateral, 0.30f, forward + 5.2f, b);
+    point_on_ground_pose(pose, face_lateral, 4.25f, forward + 5.2f, c);
+    point_on_ground_pose(pose, face_lateral, 4.25f, forward - 5.2f, d);
+    add_quad(a, b, c, d, 0.15f, 0.18f, 0.19f);
 
-    if (track_sample(track_length * 0.82f, 0.0f, &center_pose) &&
-        get_inward_side(&center_pose, &inward_side) &&
-        track_sample(track_length * 0.82f,
-                     -inward_side * (road_half + 7.0f), &hut_pose_two))
-        add_coastal_hut(&hut_pose_two);
+    /* Garage-number panel, rendered as a clean coloured fascia. */
+    point_on_ground_pose(pose, face_lateral, 4.70f, forward - 2.2f, a);
+    point_on_ground_pose(pose, face_lateral, 4.70f, forward + 2.2f, b);
+    point_on_ground_pose(pose, face_lateral, 5.50f, forward + 2.2f, c);
+    point_on_ground_pose(pose, face_lateral, 5.50f, forward - 2.2f, d);
+    const float accent = (index & 1u) ? 0.78f : 0.82f;
+    add_quad(a, b, c, d, accent, 0.18f, 0.10f);
+}
+
+static void build_pit_lane_and_paddock(void)
+{
+    const float road_half = track_get_road_width() * 0.5f;
+    const float inside = track_get_interior_side();
+    const float pit_center = inside * (road_half + 10.0f);
+    const float pit_half = 4.0f;
+    const float start = 65.0f;
+    const float finish = 425.0f;
+    const unsigned segments = 48u;
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float da = start + (finish - start) *
+            (float)i / (float)segments;
+        const float db = start + (finish - start) *
+            (float)(i + 1u) / (float)segments;
+        TrackPose pa, pb;
+        if (!track_sample(da, 0.0f, &pa) || !track_sample(db, 0.0f, &pb))
+            continue;
+
+        float a[3], b[3], c[3], d[3];
+        point_on_pose(&pa, pit_center - pit_half, 0.06f, 0.0f, a);
+        point_on_pose(&pa, pit_center + pit_half, 0.06f, 0.0f, b);
+        point_on_pose(&pb, pit_center + pit_half, 0.06f, 0.0f, c);
+        point_on_pose(&pb, pit_center - pit_half, 0.06f, 0.0f, d);
+        add_quad(a, b, c, d, 0.18f, 0.19f, 0.20f);
+
+        /* Pit-lane edge lines. */
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            float l0[3], l1[3], l2[3], l3[3];
+            point_on_pose(&pa, pit_center + side * (pit_half - 0.12f),
+                          0.085f, 0.0f, l0);
+            point_on_pose(&pa, pit_center + side * pit_half,
+                          0.085f, 0.0f, l1);
+            point_on_pose(&pb, pit_center + side * pit_half,
+                          0.085f, 0.0f, l2);
+            point_on_pose(&pb, pit_center + side * (pit_half - 0.12f),
+                          0.085f, 0.0f, l3);
+            add_quad(l0, l1, l2, l3, 0.86f, 0.85f, 0.79f);
+        }
+    }
+
+    /* Continuous pit wall and signalling platform. */
+    const float wall_lateral = inside * (road_half + 3.4f);
+    const unsigned wall_segments = 32u;
+    for (unsigned i = 0; i < wall_segments; i++)
+    {
+        const float da = start + (finish - start) *
+            (float)i / (float)wall_segments;
+        const float db = start + (finish - start) *
+            (float)(i + 1u) / (float)wall_segments;
+        TrackPose pa, pb;
+        if (!track_sample(da, 0.0f, &pa) || !track_sample(db, 0.0f, &pb))
+            continue;
+
+        float a[3], b[3], c[3], d[3];
+        point_on_pose(&pa, wall_lateral, 0.15f, 0.0f, a);
+        point_on_pose(&pa, wall_lateral, 1.15f, 0.0f, b);
+        point_on_pose(&pb, wall_lateral, 1.15f, 0.0f, c);
+        point_on_pose(&pb, wall_lateral, 0.15f, 0.0f, d);
+        add_quad(a, b, c, d, 0.72f, 0.73f, 0.70f);
+    }
+
+    /* Permanent pit garages behind the lane. */
+    for (unsigned garage = 0; garage < 10u; garage++)
+    {
+        const float distance = 115.0f + (float)garage * 27.0f;
+        TrackPose pose;
+        if (track_sample(distance, 0.0f, &pose))
+            add_garage(&pose, inside * (road_half + 37.0f),
+                       0.0f, garage + 1u);
+    }
+
+    TrackPose tower_pose;
+    if (track_sample(350.0f, 0.0f, &tower_pose))
+    {
+        add_box(&tower_pose, inside * (road_half + 66.0f), 0.0f,
+                10.0f, 13.0f, 16.0f, 0.70f, 0.72f, 0.70f);
+
+        float a[3], b[3], c[3], d[3];
+        point_on_pose(&tower_pose, inside * (road_half + 55.9f),
+                      11.0f, -5.0f, a);
+        point_on_pose(&tower_pose, inside * (road_half + 55.9f),
+                      11.0f, 5.0f, b);
+        point_on_pose(&tower_pose, inside * (road_half + 55.9f),
+                      14.0f, 5.0f, c);
+        point_on_pose(&tower_pose, inside * (road_half + 55.9f),
+                      14.0f, -5.0f, d);
+        add_quad(a, b, c, d, 0.12f, 0.18f, 0.20f);
+    }
+}
+
+static void build_grandstand(const TrackPose* pose, float lateral)
+{
+    /* Five stepped seating rows and a light roof create a permanent venue
+       silhouette without skeletal crowd or expensive transparent materials. */
+    add_box(pose, lateral, 0.0f, 30.0f, 20.0f, 0.65f,
+            0.28f, 0.30f, 0.30f);
+    for (unsigned row = 0; row < 5u; row++)
+    {
+        const float row_forward = ((float)row - 2.0f) * 7.0f;
+        add_box(pose, lateral, row_forward, 29.0f, 2.6f,
+                2.0f + (float)row * 0.95f,
+                0.34f + row * 0.025f, 0.37f + row * 0.025f,
+                0.39f + row * 0.025f);
+    }
+
+    add_box(pose, lateral - 30.0f, -18.0f, 0.6f, 0.6f, 8.5f,
+            0.42f, 0.43f, 0.42f);
+    add_box(pose, lateral + 30.0f, -18.0f, 0.6f, 0.6f, 8.5f,
+            0.42f, 0.43f, 0.42f);
+    add_box(pose, lateral - 30.0f, 18.0f, 0.6f, 0.6f, 8.5f,
+            0.42f, 0.43f, 0.42f);
+    add_box(pose, lateral + 30.0f, 18.0f, 0.6f, 0.6f, 8.5f,
+            0.42f, 0.43f, 0.42f);
+
+    float a[3], b[3], c[3], d[3];
+    point_on_ground_pose(pose, lateral - 33.0f, 9.0f, -22.0f, a);
+    point_on_ground_pose(pose, lateral + 33.0f, 9.0f, -22.0f, b);
+    point_on_ground_pose(pose, lateral + 33.0f, 9.0f, 22.0f, c);
+    point_on_ground_pose(pose, lateral - 33.0f, 9.0f, 22.0f, d);
+    add_quad(a, b, c, d, 0.64f, 0.66f, 0.65f);
+}
+
+static void build_start_finish(void)
+{
+    TrackPose start_pose;
+    if (!track_sample(0.0f, 0.0f, &start_pose))
+        return;
+
+    /* Checkered start/finish stripe across the full racing surface. */
+    for (unsigned block = 0; block < 12u; block++)
+    {
+        const float lateral_a = -6.0f + (float)block;
+        const float lateral_b = lateral_a + 1.0f;
+        float a[3], b[3], c[3], d[3];
+        point_on_pose(&start_pose, lateral_a, 0.075f, -0.35f, a);
+        point_on_pose(&start_pose, lateral_b, 0.075f, -0.35f, b);
+        point_on_pose(&start_pose, lateral_b, 0.075f, 0.35f, c);
+        point_on_pose(&start_pose, lateral_a, 0.075f, 0.35f, d);
+        const bool white = (block & 1u) == 0u;
+        add_quad(a, b, c, d, white ? 0.90f : 0.08f,
+                 white ? 0.90f : 0.08f, white ? 0.86f : 0.08f);
+    }
+
+    /* Grid boxes on the approach to the first corner. */
+    for (unsigned row = 0; row < 7u; row++)
+    {
+        const float distance = 32.0f + (float)row * 16.0f;
+        TrackPose pose;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            float a[3], b[3], c[3], d[3];
+            point_on_pose(&pose, side * 3.7f, 0.078f, -2.4f, a);
+            point_on_pose(&pose, side * 1.4f, 0.078f, -2.4f, b);
+            point_on_pose(&pose, side * 1.4f, 0.078f, 2.4f, c);
+            point_on_pose(&pose, side * 3.7f, 0.078f, 2.4f, d);
+            add_quad(a, b, c, d, 0.88f, 0.88f, 0.83f);
+        }
+    }
+
+    TrackPose gantry_pose;
+    if (!track_sample(24.0f, 0.0f, &gantry_pose))
+        return;
+
+    add_box(&gantry_pose, -8.0f, 0.0f, 0.65f, 0.65f, 9.0f,
+            0.30f, 0.32f, 0.33f);
+    add_box(&gantry_pose, 8.0f, 0.0f, 0.65f, 0.65f, 9.0f,
+            0.30f, 0.32f, 0.33f);
+    add_box(&gantry_pose, 0.0f, 0.0f, 8.8f, 0.75f, 0.75f,
+            0.24f, 0.26f, 0.28f);
+}
+
+static void build_marshal_posts_and_signage(void)
+{
+    const float road_half = track_get_road_width() * 0.5f;
+    const unsigned count = 12u;
+
+    for (unsigned i = 0; i < count; i++)
+    {
+        const float distance = track_get_length() *
+            ((float)i + 0.35f) / (float)count;
+        TrackPose pose;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+
+        const float side = pose.curvature >= 0.0f ? -1.0f : 1.0f;
+        const float lateral = side * (road_half + 31.0f);
+        add_box(&pose, lateral, 0.0f, 2.0f, 2.0f, 2.4f,
+                0.78f, 0.56f, 0.12f);
+
+        float a[3], b[3], c[3], d[3];
+        point_on_pose(&pose, lateral - 2.4f, 2.8f, -3.0f, a);
+        point_on_pose(&pose, lateral + 2.4f, 2.8f, -3.0f, b);
+        point_on_pose(&pose, lateral + 2.4f, 2.8f, 3.0f, c);
+        point_on_pose(&pose, lateral - 2.4f, 2.8f, 3.0f, d);
+        add_quad(a, b, c, d, 0.82f, 0.84f, 0.78f);
+    }
 }
 
 bool environment_init(void)
@@ -793,18 +656,29 @@ bool environment_init(void)
     environment_ready = false;
     environment_vertex_count = 0;
 
-    if (track_get_length() <= 0.0f)
+    if (track_get_length() < 3300.0f)
         return false;
 
-    /* The clear color supplies the sky; avoid a visible dome and painted sun. */
-    build_ocean();
-    build_distant_mountains();
-    build_island_interior();
-    build_beaches();
+    build_inland_terrain();
+    build_grass_verges();
+    build_gravel_runoff();
     build_safety_barriers();
-    build_landmarks_and_vegetation();
+    build_woodland();
+    build_pit_lane_and_paddock();
+    build_start_finish();
+    build_marshal_posts_and_signage();
 
-    if (environment_vertex_count == 0 ||
+    TrackPose main_stand_pose;
+    TrackPose corner_stand_pose;
+    const float outside = -track_get_interior_side();
+    if (track_sample(185.0f, 0.0f, &main_stand_pose))
+        build_grandstand(&main_stand_pose,
+                         outside * (track_get_road_width() * 0.5f + 38.0f));
+    if (track_sample(track_get_length() * 0.58f, 0.0f, &corner_stand_pose))
+        build_grandstand(&corner_stand_pose,
+                         outside * (track_get_road_width() * 0.5f + 36.0f));
+
+    if (environment_vertex_count == 0u ||
         environment_vertex_count >= ENVIRONMENT_MAX_VERTICES)
         return false;
 
@@ -815,7 +689,7 @@ bool environment_init(void)
 void environment_exit(void)
 {
     environment_ready = false;
-    environment_vertex_count = 0;
+    environment_vertex_count = 0u;
 }
 
 const EnvironmentVertex* environment_get_vertices(void)
@@ -825,5 +699,5 @@ const EnvironmentVertex* environment_get_vertices(void)
 
 size_t environment_get_vertex_count(void)
 {
-    return environment_ready ? environment_vertex_count : 0;
+    return environment_ready ? environment_vertex_count : 0u;
 }
