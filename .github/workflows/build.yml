@@ -68,6 +68,11 @@ jobs:
           name: nsx-runtime-assets
           path: .
 
+      - name: Keep generated mesh header from being rebuilt in the devkitPro container
+        run: |
+          test -s source/nsx_asset.h
+          touch source/nsx_asset.h
+
       - name: Build application
         run: make -j"$(nproc)"
 
