@@ -17,7 +17,7 @@ INCLUDES    := source include
 GRAPHICS    := gfx
 GFXBUILD    := $(BUILD)
 ROMFS       := romfs
-ASSET_HEADER := source/nsx_asset.h
+ASSET_HEADER := assets/source/vehicles/nsx/nsx_model.h
 
 APP_TITLE       := ArcadeRacer
 APP_DESCRIPTION := 3D arcade racing game
@@ -116,11 +116,6 @@ endif
 all: $(ASSET_HEADER) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
-$(ASSET_HEADER): tools/asset_pipeline/convert_nsx_obj.py assets/source/vehicles/nsx/nsx_lowpoly.obj assets/source/vehicles/nsx/nsx.blend
-	@command -v blender >/dev/null 2>&1 || { echo "Blender is required to convert the supplied NSX OBJ. Install Blender or restore the generated header from CI."; exit 1; }
-	@mkdir -p $(BUILD)/nsx-conversion
-	blender --background --factory-startup --python tools/asset_pipeline/convert_nsx_obj.py -- --source-obj assets/source/vehicles/nsx/nsx_lowpoly.obj --source-blend assets/source/vehicles/nsx/nsx.blend --header $(ASSET_HEADER) --preview-dir $(BUILD)/nsx-conversion --report $(BUILD)/nsx-conversion/nsx-conversion.json
-
 $(BUILD):
 	@mkdir -p $@
 
@@ -137,7 +132,6 @@ endif
 clean:
 	@echo "Cleaning ArcadeRacer build outputs..."
 	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD)
-	@rm -f $(ASSET_HEADER)
 
 $(GFXBUILD)/%.t3x $(BUILD)/%.h : %.t3s
 	@echo $(notdir $<)
