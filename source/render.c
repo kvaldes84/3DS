@@ -707,7 +707,7 @@ bool render_init(void)
     C3D_TexSetFilter(&paint_texture, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&paint_texture, GPU_REPEAT, GPU_REPEAT);
 
-    build_scene();
+    build_player_car();
     if (scene_vertex_count == 0)
         return false;
 
