@@ -21,10 +21,7 @@ ASSET_HEADER := assets/source/vehicles/nsx/nsx_model.h
 CITY_ASSET_ROOT := assets/source/environment
 CITY_ASSET_HEADER := source/long_beach_city_assets.h
 CITY_ASSET_CONVERTER := tools/asset_pipeline/convert_kenney_city.py
-CITY_ASSET_FILES := $(wildcard $(CITY_ASSET_ROOT)/kenney-city-kit-commercial/*.glb) \\
-                    $(wildcard $(CITY_ASSET_ROOT)/kenney-city-kit-roads/*.glb) \\
-                    $(wildcard $(CITY_ASSET_ROOT)/kenney-nature-kit/*.glb) \\
-                    $(wildcard $(CITY_ASSET_ROOT)/kenney-watercraft-kit/*.glb)
+CITY_ASSET_FILES := $(wildcard $(CITY_ASSET_ROOT)/kenney-city-kit-commercial/*.glb) $(wildcard $(CITY_ASSET_ROOT)/kenney-city-kit-roads/*.glb) $(wildcard $(CITY_ASSET_ROOT)/kenney-nature-kit/*.glb) $(wildcard $(CITY_ASSET_ROOT)/kenney-watercraft-kit/*.glb)
 
 APP_TITLE       := ArcadeRacer
 APP_DESCRIPTION := 3D arcade racing game
