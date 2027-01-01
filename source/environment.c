@@ -10,12 +10,18 @@
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
 static size_t environment_vertex_count;
 static bool environment_ready;
+static bool environment_vertex_overflow;
+
+static float laguna_terrain_height(float x, float z);
 
 static void add_vertex(const float position[3],
                        float red, float green, float blue)
 {
     if (environment_vertex_count >= ENVIRONMENT_MAX_VERTICES)
+    {
+        environment_vertex_overflow = true;
         return;
+    }
 
     EnvironmentVertex* vertex =
         &environment_vertices[environment_vertex_count++];
@@ -37,7 +43,10 @@ static void add_triangle(const float a[3], const float b[3],
                          float red, float green, float blue)
 {
     if (environment_vertex_count + 3u > ENVIRONMENT_MAX_VERTICES)
+    {
+        environment_vertex_overflow = true;
         return;
+    }
 
     const float abx = b[0] - a[0];
     const float aby = b[1] - a[1];
@@ -91,11 +100,7 @@ static void point_on_ground_pose(const TrackPose* pose, float lateral,
 {
     point_on_pose(pose, lateral, 0.0f, forward, output);
     if (strcmp(track_get_id(), "laguna_seca_1987") == 0)
-    {
-        const float rise = fminf(fmaxf(fabsf(lateral) - 8.0f, 0.0f) * 0.05f,
-                                 20.0f);
-        output[1] = pose->position[1] - 0.50f + rise + height;
-    }
+        output[1] = laguna_terrain_height(output[0], output[2]) + height;
     else
         output[1] = track_ground_height(output[0], output[2]) + height;
 }
@@ -1534,6 +1539,34 @@ static float laguna_terrain_height(float x, float z)
     return nearest_height + hill_rise + rolling;
 }
 
+static bool laguna_terrain_cell_near_track(float x0, float z0,
+                                           float x1, float z1)
+{
+    const float probe_x[5] = { x0, x1, x1, x0, (x0 + x1) * 0.5f };
+    const float probe_z[5] = { z0, z0, z1, z1, (z0 + z1) * 0.5f };
+    const float clearance_squared = 27.0f * 27.0f;
+    const unsigned probes = 144u;
+
+    for (unsigned probe = 0; probe < 5u; probe++)
+    {
+        for (unsigned i = 0; i < probes; i++)
+        {
+            TrackPose pose;
+            const float distance = track_get_length() *
+                (float)i / (float)probes;
+            if (!track_sample(distance, 0.0f, &pose))
+                continue;
+
+            const float dx = probe_x[probe] - pose.position[0];
+            const float dz = probe_z[probe] - pose.position[2];
+            if (dx * dx + dz * dz < clearance_squared)
+                return true;
+        }
+    }
+
+    return false;
+}
+
 static void build_laguna_terrain(void)
 {
     const unsigned columns = 37u;
@@ -1555,6 +1588,12 @@ static void build_laguna_terrain(void)
                 (float)row / (float)(rows - 1u);
             const float z1 = min_z + (max_z - min_z) *
                 (float)(row + 1u) / (float)(rows - 1u);
+
+            /* Keep coarse terrain cells clear of the road, shoulders and
+               immediate runoff. This prevents a large terrain triangle from
+               crossing over the asphalt between its widely spaced corners. */
+            if (laguna_terrain_cell_near_track(x0, z0, x1, z1))
+                continue;
 
             float a[3] = { x0, laguna_terrain_height(x0, z0), z0 };
             float b[3] = { x1, laguna_terrain_height(x1, z0), z0 };
@@ -1833,6 +1872,7 @@ bool environment_init(void)
 {
     environment_ready = false;
     environment_vertex_count = 0;
+    environment_vertex_overflow = false;
 
     const bool long_beach =
         strcmp(track_get_id(), "long_beach_1983") == 0;
@@ -1893,7 +1933,8 @@ bool environment_init(void)
                          outside * (track_get_road_width() * 0.5f + 36.0f));
 
     if (environment_vertex_count == 0u ||
-        environment_vertex_count >= ENVIRONMENT_MAX_VERTICES)
+        environment_vertex_count >= ENVIRONMENT_MAX_VERTICES ||
+        environment_vertex_overflow)
         return false;
 
     environment_ready = true;
