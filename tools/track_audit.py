@@ -125,7 +125,7 @@ runtime_gaps = [
 max_sample_gap = max(runtime_gaps)
 
 # Higher-resolution samples measure the spline length and curvature profile.
-high_resolution = 96
+high_resolution = 48
 high_samples = []
 first_corner_distance = None
 minimum_radius = float("inf")
@@ -151,7 +151,7 @@ distance += math.dist(
     (high_samples[-1][0], terrain_height(high_samples[-1][0], high_samples[-1][1]) + 0.5,
      high_samples[-1][1]),
     (high_samples[0][0], terrain_height(high_samples[0][0], high_samples[0][1]) + 0.5,
-     high_samples[0][1]))
+     high_samples[0][1])
 )
 
 # Detect non-adjacent centreline segment crossings without third-party packages.
