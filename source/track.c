@@ -154,37 +154,34 @@ static const TrackDefinition long_beach_circuit =
 
 /*
  * Laguna Seca, 1987-era original nine-turn course.
- * The 1988 infield extension is intentionally omitted. This is a map-led
- * arcade reconstruction at the documented original 1.9-mile scale; the
- * control-point elevations preserve the climb to the Corkscrew and its
- * steep two-stage descent. Coordinates and elevation offsets are metres.
+ * The 1988 infield extension is intentionally omitted. This map-led arcade
+ * reconstruction is scaled to the documented original 1.9-mile course.
+ * Elevation offsets climb to the Corkscrew crest, then fall 33 m through
+ * the Corkscrew/exit section. Coordinates and elevation are metres.
  */
 static const TrackControlPoint laguna_seca_control_points[] =
 {
-    { -206.148f, 0.00f, -412.295f },
-    { 80.169f, 0.00f, -412.295f },
-    { -45.811f, 0.00f, -412.295f },
-    { -148.884f, 2.00f, -395.116f },
-    { -240.506f, 5.00f, -349.306f },
-    { -297.769f, 9.00f, -280.590f },
-    { -326.401f, 14.00f, -188.969f },
-    { -383.664f, 18.00f, -108.800f },
-    { -440.927f, 25.00f, -34.358f },
-    { -463.832f, 43.00f, 51.537f },
-    { -440.927f, 38.00f, 148.884f },
-    { -377.937f, 33.00f, 234.779f },
-    { -280.590f, 29.00f, 280.590f },
-    { -148.884f, 25.00f, 263.411f },
-    { 0.000f, 21.00f, 194.695f },
-    { 148.884f, 17.00f, 108.800f },
-    { 286.316f, 13.00f, 22.905f },
-    { 383.664f, 9.00f, -45.811f },
-    { 418.022f, 6.00f, -137.432f },
-    { 400.843f, 4.00f, -251.958f },
-    { 332.127f, 2.00f, -343.580f },
-    { 217.600f, 1.00f, -400.843f },
-    { 80.169f, 0.00f, -412.295f },
-    { -68.716f, 0.00f, -412.295f }
+    { 0.000f, 0.00f, -483.461f },
+    { -241.730f, 0.00f, -483.461f },
+    { -338.422f, 1.00f, -410.942f },
+    { -398.855f, 3.00f, -314.249f },
+    { -435.115f, 5.00f, -193.384f },
+    { -459.288f, 8.00f, -72.519f },
+    { -483.461f, 12.00f, 48.346f },
+    { -471.374f, 18.00f, 169.211f },
+    { -410.942f, 25.00f, 265.903f },
+    { -314.249f, 33.00f, 326.336f },
+    { -181.298f, 40.00f, 338.422f },
+    { -36.260f, 22.00f, 302.163f },
+    { 108.779f, 14.00f, 229.644f },
+    { 253.817f, 8.00f, 132.952f },
+    { 362.596f, 7.00f, 24.173f },
+    { 423.028f, 6.00f, -108.779f },
+    { 410.942f, 5.00f, -253.817f },
+    { 338.422f, 4.00f, -374.682f },
+    { 229.644f, 3.00f, -459.288f },
+    { 108.779f, 2.00f, -483.461f },
+    { 241.730f, 0.00f, -483.461f }
 };
 
 static const TrackDefinition laguna_seca_circuit =
