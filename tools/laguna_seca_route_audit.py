@@ -178,16 +178,20 @@ def main() -> int:
     assert_no_polyline_intersections(right_edge, "Right road edge")
 
     elevation_range = max(elevations) - min(elevations)
-    highest_index = max(range(len(elevations)), key=elevations.__getitem__)
-    corkscrew_drop = elevations[highest_index] - min(
-        elevations[(highest_index + offset) % len(elevations)]
-        for offset in range(1, 6)
-    )
+    # Control points 16–18 bracket the original-layout left-right
+    # Corkscrew sequence; the highest overall approach crest is earlier.
+    corkscrew_drop = elevations[16] - elevations[18]
+    full_corkscrew_to_exit_drop = elevations[16] - elevations[20]
     if elevation_range < 38.0:
         raise SystemExit("Elevation profile lacks a substantial climb/descent")
     if not 16.0 <= corkscrew_drop <= 24.0:
         raise SystemExit(
             f"Corkscrew drop should be approximately 18 m: {corkscrew_drop:.1f} m"
+        )
+    if not 28.0 <= full_corkscrew_to_exit_drop <= 38.0:
+        raise SystemExit(
+            "Corkscrew-to-old-T9 descent should be approximately 33 m: "
+            f"{full_corkscrew_to_exit_drop:.1f} m"
         )
 
     print(
