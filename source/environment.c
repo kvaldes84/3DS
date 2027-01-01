@@ -193,8 +193,18 @@ static void build_grass_verges(void)
             point_on_pose(&pose_a, side * verge_outer, 0.0f, 0.0f, far_a);
             point_on_pose(&pose_b, side * verge_outer, 0.0f, 0.0f, far_b);
 
-            far_a[1] = track_ground_height(far_a[0], far_a[2]) + 0.02f;
-            far_b[1] = track_ground_height(far_b[0], far_b[2]) + 0.02f;
+            if (strcmp(track_get_id(), "laguna_seca_1987") == 0)
+            {
+                point_on_ground_pose(&pose_a, side * verge_outer,
+                                     0.02f, 0.0f, far_a);
+                point_on_ground_pose(&pose_b, side * verge_outer,
+                                     0.02f, 0.0f, far_b);
+            }
+            else
+            {
+                far_a[1] = track_ground_height(far_a[0], far_a[2]) + 0.02f;
+                far_b[1] = track_ground_height(far_b[0], far_b[2]) + 0.02f;
+            }
             const float tint = ((i / 4u) & 1u) ? 0.96f : 1.0f;
             add_quad(near_a, far_a, far_b, near_b,
                      0.22f * tint, 0.39f * tint, 0.17f * tint);
@@ -230,8 +240,16 @@ static void build_gravel_runoff(void)
         point_on_pose(&pose_a, outside * outer, 0.0f, 0.0f, b);
         point_on_pose(&pose_b, outside * outer, 0.0f, 0.0f, c);
         point_on_pose(&pose_b, outside * inner, 0.07f, 0.0f, d);
-        b[1] = track_ground_height(b[0], b[2]) + 0.04f;
-        c[1] = track_ground_height(c[0], c[2]) + 0.04f;
+        if (strcmp(track_get_id(), "laguna_seca_1987") == 0)
+        {
+            point_on_ground_pose(&pose_a, outside * outer, 0.04f, 0.0f, b);
+            point_on_ground_pose(&pose_b, outside * outer, 0.04f, 0.0f, c);
+        }
+        else
+        {
+            b[1] = track_ground_height(b[0], b[2]) + 0.04f;
+            c[1] = track_ground_height(c[0], c[2]) + 0.04f;
+        }
 
         const float gravel = ((i / 3u) & 1u) ? 0.49f : 0.43f;
         add_quad(a, b, c, d, gravel, gravel * 0.91f, gravel * 0.79f);
