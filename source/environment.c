@@ -917,9 +917,161 @@ static void build_long_beach_asset_buildings(void)
 
 /* Long Beach building silhouettes use baked CC0 architectural meshes rather
    than repeated box-only placeholders. */
+static void build_long_beach_underpass(float distance, float length,
+                                          float half_width, float height,
+                                          float concrete)
+{
+    const unsigned segments = 6u;
+    for (unsigned i = 0; i < segments; i++)
+    {
+        const float da = distance + length * (float)i / (float)segments;
+        const float db = distance + length * (float)(i + 1u) / (float)segments;
+        TrackPose pa, pb;
+        if (!track_sample(da, 0.0f, &pa) ||
+            !track_sample(db, 0.0f, &pb))
+            continue;
+
+        float left_a[3], left_b[3], left_top_a[3], left_top_b[3];
+        float right_a[3], right_b[3], right_top_a[3], right_top_b[3];
+        point_on_ground_pose(&pa, -half_width, 0.0f, 0.0f, left_a);
+        point_on_ground_pose(&pb, -half_width, 0.0f, 0.0f, left_b);
+        point_on_ground_pose(&pa, -half_width, height, 0.0f, left_top_a);
+        point_on_ground_pose(&pb, -half_width, height, 0.0f, left_top_b);
+        point_on_ground_pose(&pa, half_width, 0.0f, 0.0f, right_a);
+        point_on_ground_pose(&pb, half_width, 0.0f, 0.0f, right_b);
+        point_on_ground_pose(&pa, half_width, height, 0.0f, right_top_a);
+        point_on_ground_pose(&pb, half_width, height, 0.0f, right_top_b);
+
+        add_quad(left_a, left_b, left_top_b, left_top_a,
+                 concrete, concrete * 1.02f, concrete * 1.04f);
+        add_quad(right_b, right_a, right_top_a, right_top_b,
+                 concrete, concrete * 1.02f, concrete * 1.04f);
+
+        float roof_a[3], roof_b[3], roof_c[3], roof_d[3];
+        point_on_ground_pose(&pa, -half_width, height, 0.0f, roof_a);
+        point_on_ground_pose(&pb, -half_width, height, 0.0f, roof_b);
+        point_on_ground_pose(&pb, half_width, height, 0.0f, roof_c);
+        point_on_ground_pose(&pa, half_width, height, 0.0f, roof_d);
+        add_quad(roof_a, roof_b, roof_c, roof_d,
+                 concrete * 0.90f, concrete * 0.92f, concrete * 0.94f);
+
+        /* Continuous dark window bands make the garage/underpass read as
+           occupied architecture rather than two blank retaining walls. */
+        float glass_la[3], glass_lb[3], glass_lc[3], glass_ld[3];
+        float glass_ra[3], glass_rb[3], glass_rc[3], glass_rd[3];
+        point_on_ground_pose(&pa, -half_width - 0.015f, 2.8f, 0.0f, glass_la);
+        point_on_ground_pose(&pb, -half_width - 0.015f, 2.8f, 0.0f, glass_lb);
+        point_on_ground_pose(&pb, -half_width - 0.015f, 6.4f, 0.0f, glass_lc);
+        point_on_ground_pose(&pa, -half_width - 0.015f, 6.4f, 0.0f, glass_ld);
+        point_on_ground_pose(&pa, half_width + 0.015f, 2.8f, 0.0f, glass_ra);
+        point_on_ground_pose(&pb, half_width + 0.015f, 2.8f, 0.0f, glass_rb);
+        point_on_ground_pose(&pb, half_width + 0.015f, 6.4f, 0.0f, glass_rc);
+        point_on_ground_pose(&pa, half_width + 0.015f, 6.4f, 0.0f, glass_rd);
+        add_quad(glass_la, glass_lb, glass_lc, glass_ld,
+                 0.12f, 0.20f, 0.24f);
+        add_quad(glass_rb, glass_ra, glass_rd, glass_rc,
+                 0.12f, 0.20f, 0.24f);
+
+        /* Small ceiling light panels help the player read the covered section. */
+        float light_a[3], light_b[3], light_c[3], light_d[3];
+        point_on_ground_pose(&pa, -1.0f, height - 0.08f, 0.0f, light_a);
+        point_on_ground_pose(&pb, -1.0f, height - 0.08f, 0.0f, light_b);
+        point_on_ground_pose(&pb, 1.0f, height - 0.08f, 0.0f, light_c);
+        point_on_ground_pose(&pa, 1.0f, height - 0.08f, 0.0f, light_d);
+        add_quad(light_a, light_b, light_c, light_d,
+                 0.78f, 0.76f, 0.64f);
+    }
+
+    /* Portal fascia at each end. */
+    for (unsigned end = 0; end < 2u; end++)
+    {
+        TrackPose pose;
+        if (!track_sample(distance + (end ? length : 0.0f), 0.0f, &pose))
+            continue;
+        float a[3], b[3], c[3], d[3];
+        point_on_ground_pose(&pose, -half_width, height - 0.8f, 0.0f, a);
+        point_on_ground_pose(&pose, half_width, height - 0.8f, 0.0f, b);
+        point_on_ground_pose(&pose, half_width, height, 0.0f, c);
+        point_on_ground_pose(&pose, -half_width, height, 0.0f, d);
+        add_quad(a, b, c, d, 0.78f, 0.69f, 0.50f);
+    }
+}
+
+static void build_long_beach_bridge(float distance, float span,
+                                    float height, float fascia_red,
+                                    float fascia_green, float fascia_blue)
+{
+    TrackPose pa, pb;
+    if (!track_sample(distance - span * 0.5f, 0.0f, &pa) ||
+        !track_sample(distance + span * 0.5f, 0.0f, &pb))
+        return;
+
+    const float half_width = 14.0f;
+    float deck_a[3], deck_b[3], deck_c[3], deck_d[3];
+    point_on_ground_pose(&pa, -half_width, height, 0.0f, deck_a);
+    point_on_ground_pose(&pb, -half_width, height, 0.0f, deck_b);
+    point_on_ground_pose(&pb, half_width, height, 0.0f, deck_c);
+    point_on_ground_pose(&pa, half_width, height, 0.0f, deck_d);
+    add_quad(deck_a, deck_b, deck_c, deck_d,
+             0.56f, 0.57f, 0.55f);
+
+    /* Side parapets and a coloured event fascia across the bridge front. */
+    for (int side = -1; side <= 1; side += 2)
+    {
+        float a[3], b[3], c[3], d[3];
+        point_on_ground_pose(&pa, (float)side * half_width, height, 0.0f, a);
+        point_on_ground_pose(&pb, (float)side * half_width, height, 0.0f, b);
+        point_on_ground_pose(&pb, (float)side * half_width, height + 1.2f, 0.0f, c);
+        point_on_ground_pose(&pa, (float)side * half_width, height + 1.2f, 0.0f, d);
+        add_quad(a, b, c, d, 0.38f, 0.42f, 0.43f);
+    }
+
+    float fascia_a[3], fascia_b[3], fascia_c[3], fascia_d[3];
+    point_on_ground_pose(&pa, -half_width, height + 0.2f, 0.0f, fascia_a);
+    point_on_ground_pose(&pa, half_width, height + 0.2f, 0.0f, fascia_b);
+    point_on_ground_pose(&pa, half_width, height + 1.4f, 0.0f, fascia_c);
+    point_on_ground_pose(&pa, -half_width, height + 1.4f, 0.0f, fascia_d);
+    add_quad(fascia_a, fascia_b, fascia_c, fascia_d,
+             fascia_red, fascia_green, fascia_blue);
+
+    /* Concrete supports stand outside the racing surface. */
+    for (int side = -1; side <= 1; side += 2)
+    {
+        const float lateral = (float)side * 13.0f;
+        float base_a[3], base_b[3], top_a[3], top_b[3];
+        point_on_ground_pose(&pa, lateral - 0.65f, 0.0f, 0.0f, base_a);
+        point_on_ground_pose(&pb, lateral - 0.65f, 0.0f, 0.0f, base_b);
+        point_on_ground_pose(&pb, lateral - 0.65f, height, 0.0f, top_b);
+        point_on_ground_pose(&pa, lateral - 0.65f, height, 0.0f, top_a);
+        add_quad(base_a, base_b, top_b, top_a,
+                 0.52f, 0.53f, 0.52f);
+        point_on_ground_pose(&pa, lateral + 0.65f, 0.0f, 0.0f, base_a);
+        point_on_ground_pose(&pb, lateral + 0.65f, 0.0f, 0.0f, base_b);
+        point_on_ground_pose(&pb, lateral + 0.65f, height, 0.0f, top_b);
+        point_on_ground_pose(&pa, lateral + 0.65f, height, 0.0f, top_a);
+        add_quad(base_b, base_a, top_a, top_b,
+                 0.52f, 0.53f, 0.52f);
+    }
+}
+
+static void build_long_beach_track_landmarks(void)
+{
+    /* Period bridges named in the 1983 circuit descriptions. */
+    build_long_beach_bridge(300.0f, 9.0f, 7.0f, 0.72f, 0.66f, 0.48f);
+    build_long_beach_bridge(1320.0f, 9.0f, 7.0f, 0.72f, 0.66f, 0.48f);
+    build_long_beach_bridge(2550.0f, 9.0f, 7.0f, 0.72f, 0.66f, 0.48f);
+    build_long_beach_bridge(3150.0f, 9.0f, 7.0f, 0.72f, 0.66f, 0.48f);
+
+    /* The 1983 route passes through the Hyatt garage and Convention Center
+       underpass before emerging onto Seaside Way. */
+    build_long_beach_underpass(1480.0f, 58.0f, 11.5f, 8.0f, 0.48f);
+    build_long_beach_underpass(1605.0f, 48.0f, 12.0f, 7.5f, 0.55f);
+}
+
 static void build_long_beach_cityscape(void)
 {
     build_long_beach_asset_buildings();
+    build_long_beach_track_landmarks();
 }
 
 bool environment_init(void)
