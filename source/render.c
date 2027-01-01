@@ -199,10 +199,22 @@ static bool build_player_car(void)
     {
         const NsxVertex* source = &nsx_vertices[i];
         const float inverse_color = 1.0f / 255.0f;
+        const float diffuse = fabsf(
+            source->normal[0] * -0.36f +
+            source->normal[1] * 0.86f +
+            source->normal[2] * 0.36f);
+        const float rim = powf(fmaxf(0.0f, 1.0f -
+            fabsf(source->normal[1])), 3.0f);
+        const float intensity = 0.66f + 0.34f * diffuse;
+        const float red = source->rgba[0] * inverse_color *
+                          intensity * 1.055f;
+        const float green = source->rgba[1] * inverse_color *
+                            intensity * 1.015f;
+        const float blue = source->rgba[2] * inverse_color *
+                           intensity * 1.025f + rim * 0.045f;
         add_vertex(source->pos[0], source->pos[1], source->pos[2],
-                   source->rgba[0] * inverse_color,
-                   source->rgba[1] * inverse_color,
-                   source->rgba[2] * inverse_color);
+                   fminf(1.0f, red), fminf(1.0f, green),
+                   fminf(1.0f, blue));
     }
 
     player_car_vertex_count = scene_vertex_count - player_car_vertex_start;
