@@ -14,12 +14,16 @@ from pathlib import Path
 
 
 MODELS = (
-    ("building_a", "building-a.glb"),
-    ("building_f", "building-f.glb"),
-    ("skyscraper_a", "building-skyscraper-a.glb"),
-    ("low_building_a", "low-detail-building-a.glb"),
-    ("low_building_f", "low-detail-building-f.glb"),
-    ("low_building_wide_a", "low-detail-building-wide-a.glb"),
+    ("building_a", "kenney-city-kit-commercial/building-a.glb"),
+    ("building_f", "kenney-city-kit-commercial/building-f.glb"),
+    ("skyscraper_a", "kenney-city-kit-commercial/building-skyscraper-a.glb"),
+    ("low_building_a", "kenney-city-kit-commercial/low-detail-building-a.glb"),
+    ("low_building_f", "kenney-city-kit-commercial/low-detail-building-f.glb"),
+    ("low_building_wide_a", "kenney-city-kit-commercial/low-detail-building-wide-a.glb"),
+    ("street_light", "kenney-city-kit-roads/light-curved.glb"),
+    ("traffic_light", "kenney-city-kit-roads/traffic-light.glb"),
+    ("palm_tree", "kenney-nature-kit/tree-palm.glb"),
+    ("speed_boat", "kenney-watercraft-kit/boat-speed-a.glb"),
 )
 
 
@@ -134,40 +138,53 @@ def sample_texture(width, height, channels, pixels, uv):
 
 def convert_model(path):
     document, binary = parse_glb(path)
-    if len(document.get("meshes", [])) != 1:
-        raise ValueError(f"{path}: expected exactly one mesh")
-    image = document["images"][0]
-    image_view = document["bufferViews"][image["bufferView"]]
-    image_start = image_view.get("byteOffset", 0)
-    image_data = binary[image_start:image_start + image_view["byteLength"]]
-    width, height, channels, pixels = decode_png(image_data)
-
-    mesh = document["meshes"][0]
     output = []
     triangle_count = 0
-    for primitive in mesh["primitives"]:
-        attributes = primitive["attributes"]
-        positions = read_accessor(document, binary, attributes["POSITION"])
-        uvs = read_accessor(document, binary, attributes["TEXCOORD_0"])
-        indices = read_accessor(document, binary, primitive["indices"])
-        material = document["materials"][primitive.get("material", 0)]
-        pbr = material.get("pbrMetallicRoughness", {})
-        factor = pbr.get("baseColorFactor", [1.0, 1.0, 1.0, 1.0])
-        texture = pbr.get("baseColorTexture", {})
-        transform = texture.get("extensions", {}).get("KHR_texture_transform", {})
-        uv_scale = transform.get("scale", [1.0, 1.0])
-        uv_offset = transform.get("offset", [0.0, 0.0])
-        if len(indices) % 3:
-            raise ValueError(f"{path}: index count is not triangle-aligned")
-        for index_item in indices:
-            vertex_index = int(index_item[0])
-            position = positions[vertex_index]
-            uv = (uvs[vertex_index][0] * uv_scale[0] + uv_offset[0],
-                  uvs[vertex_index][1] * uv_scale[1] + uv_offset[1])
-            color = sample_texture(width, height, channels, pixels, uv)
-            color = tuple(max(0.0, min(1.0, color[i] * factor[i])) for i in range(4))
-            output.append((position[0], position[1], position[2], *color))
-        triangle_count += len(indices) // 3
+
+    image_pixels = None
+    if document.get("images"):
+        image = document["images"][0]
+        if "bufferView" in image:
+            image_view = document["bufferViews"][image["bufferView"]]
+            image_start = image_view.get("byteOffset", 0)
+            image_data = binary[image_start:image_start + image_view["byteLength"]]
+            image_pixels = decode_png(image_data)
+
+    for mesh in document.get("meshes", []):
+        for primitive in mesh.get("primitives", []):
+            attributes = primitive["attributes"]
+            positions = read_accessor(document, binary, attributes["POSITION"])
+            uvs = (read_accessor(document, binary, attributes["TEXCOORD_0"])
+                   if "TEXCOORD_0" in attributes else None)
+            indices = read_accessor(document, binary, primitive["indices"])
+            material = document.get("materials", [])[primitive.get("material", 0)]
+            pbr = material.get("pbrMetallicRoughness", {})
+            factor = pbr.get("baseColorFactor", [1.0, 1.0, 1.0, 1.0])
+            texture = pbr.get("baseColorTexture")
+            transform = {}
+            if texture:
+                transform = texture.get("extensions", {}).get("KHR_texture_transform", {})
+            uv_scale = transform.get("scale", [1.0, 1.0])
+            uv_offset = transform.get("offset", [0.0, 0.0])
+            if len(indices) % 3:
+                raise ValueError(f"{path}: index count is not triangle-aligned")
+
+            for index_item in indices:
+                vertex_index = int(index_item[0])
+                position = positions[vertex_index]
+                if texture and image_pixels is not None and uvs is not None:
+                    uv = (uvs[vertex_index][0] * uv_scale[0] + uv_offset[0],
+                          uvs[vertex_index][1] * uv_scale[1] + uv_offset[1])
+                    color = sample_texture(*image_pixels, uv)
+                    color = tuple(max(0.0, min(1.0, color[i] * factor[i]))
+                                  for i in range(4))
+                else:
+                    color = tuple(max(0.0, min(1.0, float(v))) for v in factor)
+                output.append((position[0], position[1], position[2], *color))
+            triangle_count += len(indices) // 3
+
+    if not output:
+        raise ValueError(f"{path}: no triangle geometry was converted")
     return output, triangle_count
 
 
