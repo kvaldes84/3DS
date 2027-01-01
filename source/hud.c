@@ -35,7 +35,7 @@ bool hud_init(void)
         return false;
 
     if (C2D_TextParse(&detail_text, text_buffer,
-        "A  ACCELERATE     B  BRAKE\n"
+        "A  ACCELERATE   B  BRAKE   X  LIGHTS\n"
         "CIRCLE PAD / D-PAD  STEER") == NULL)
         return false;
 
