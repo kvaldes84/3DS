@@ -655,6 +655,11 @@ bool render_init(void)
     {
         memcpy(&track_vertex_buffer[i], &track_mesh[i], sizeof(RenderVertex));
     }
+    /* CPU writes to linearAlloc memory must be visible to PICA200 before
+       the vertex buffer is submitted for GPU rendering. */
+    GSPGPU_FlushDataCache(
+        track_vertex_buffer,
+        (u32)(track_vertex_count * sizeof(RenderVertex)));
 
     if (!C3D_TexInit(&asphalt_texture, 128, 128, GPU_RGB565))
         return false;
