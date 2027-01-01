@@ -1,11 +1,11 @@
 {
   "asset_id": "vehicle.nsx.source",
-  "display_name": "NSX source vehicle model",
+  "display_name": "1991 Acura NSX source vehicle model",
   "source_files": {
-    "blend": null,
-    "glb": null,
-    "fbx": null,
-    "obj": null,
+    "blend": "nsx.blend",
+    "glb": ".glb.glb",
+    "fbx": "fbx.fbx",
+    "obj": "obj.obj",
     "mtl": null,
     "textures_directory": "textures/"
   },
@@ -23,6 +23,8 @@
     "attribution_required": null,
     "attribution_text": null
   },
-  "modifications": [],
-  "notes": "Fill in the exact source filenames and license terms before integrating this model into the game."
+  "modifications": [
+    "Converted offline from the supplied Blender master into the game's Citro3D vertex format; original files are unchanged."
+  ],
+  "notes": "The project owner has confirmed the rights needed to use the model. Exact source attribution and license metadata are not yet recorded; do not infer or invent those details."
 }
