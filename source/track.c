@@ -18,6 +18,7 @@ typedef struct
     float y;
     float z;
     float tangent_x;
+    float tangent_y;
     float tangent_z;
     float curvature;
 } TrackSample;
@@ -384,6 +385,8 @@ static bool build_samples(void)
 
         const float dx = catmull_rom_derivative(
             p0->x, p1->x, p2->x, p3->x, t);
+        const float dy = catmull_rom_derivative(
+            p0->y, p1->y, p2->y, p3->y, t);
         const float dz = catmull_rom_derivative(
             p0->z, p1->z, p2->z, p3->z, t);
         const float ddx = catmull_rom_second_derivative(
@@ -396,6 +399,10 @@ static bool build_samples(void)
             return false;
 
         sample->tangent_x = dx / tangent_length;
+        sample->tangent_y =
+            strcmp(active_track->id, "laguna_seca_1987") == 0
+                ? dy / tangent_length
+                : 0.0f;
         sample->tangent_z = dz / tangent_length;
         sample->curvature = (dx * ddz - dz * ddx) /
             (tangent_length * tangent_length * tangent_length);
@@ -674,26 +681,50 @@ bool track_sample(float distance, float lateral_offset, TrackPose* pose)
 
     float forward_x = a->tangent_x + (b->tangent_x - a->tangent_x) * t;
     float forward_z = a->tangent_z + (b->tangent_z - a->tangent_z) * t;
-    const float forward_length = sqrtf(forward_x * forward_x +
-                                       forward_z * forward_z);
-    if (forward_length < 0.0001f)
+    const float horizontal_length = sqrtf(forward_x * forward_x +
+                                          forward_z * forward_z);
+    if (horizontal_length < 0.0001f)
         return false;
 
-    forward_x /= forward_length;
-    forward_z /= forward_length;
+    forward_x /= horizontal_length;
+    forward_z /= horizontal_length;
 
     const float right_x = -forward_z;
     const float right_z = forward_x;
+    float forward_y = 0.0f;
+    if (strcmp(active_track->id, "laguna_seca_1987") == 0)
+    {
+        const float slope = a->tangent_y + (b->tangent_y - a->tangent_y) * t;
+        const float frame_length = sqrtf(1.0f + slope * slope);
+        forward_x /= frame_length;
+        forward_y = slope / frame_length;
+        forward_z /= frame_length;
+    }
 
     pose->position[0] = center_x + right_x * lateral_offset;
     pose->position[1] = center_y;
     pose->position[2] = center_z + right_z * lateral_offset;
     pose->forward[0] = forward_x;
-    pose->forward[1] = 0.0f;
+    pose->forward[1] = forward_y;
     pose->forward[2] = forward_z;
     pose->right[0] = right_x;
     pose->right[1] = 0.0f;
     pose->right[2] = right_z;
+    pose->up[0] = -forward_x * forward_y;
+    pose->up[1] = horizontal_length > 0.0001f
+        ? right_x * forward_z - right_z * forward_x
+        : 1.0f;
+    pose->up[2] = -forward_z * forward_y;
+    const float up_length = sqrtf(
+        pose->up[0] * pose->up[0] +
+        pose->up[1] * pose->up[1] +
+        pose->up[2] * pose->up[2]);
+    if (up_length > 0.0001f)
+    {
+        pose->up[0] /= up_length;
+        pose->up[1] /= up_length;
+        pose->up[2] /= up_length;
+    }
     pose->distance = wrapped_distance;
     pose->curvature = a->curvature +
         (b->curvature - a->curvature) * t;
