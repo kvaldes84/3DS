@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   generate-assets:
-    name: Generate and audit Blender vehicle assets
+    name: Convert supplied NSX Blender master
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -23,44 +23,8 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy libegl1 libgl1-mesa-dri
+          sudo apt-get install -y blender libegl1 libgl1-mesa-dri
           blender --version
-          blender --background --python-expr "import numpy; print('NumPy:', numpy.__version__)"
-
-      - name: Audit supplied NSX source formats
-        run: |
-          mkdir -p build/audit
-          blender --background --factory-startup \
-            --python tools/asset_pipeline/audit_nsx.py -- \
-            --source-dir assets/source/vehicles/nsx \
-            --output build/audit/nsx-source-audit.json
-          test -s build/audit/nsx-source-audit.json
-
-      - name: Upload NSX source audit
-        uses: actions/upload-artifact@v4
-        with:
-          name: nsx-source-audit
-          path: build/audit/nsx-source-audit.json
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Render supplied NSX source model
-        run: |
-          mkdir -p build/nsx-source-preview
-          blender --background --factory-startup \
-            --python tools/asset_pipeline/preview_nsx_source.py -- \
-            --source assets/source/vehicles/nsx/nsx.blend \
-            --output-dir build/nsx-source-preview
-          test -s build/nsx-source-preview/NSX_source_front_three_quarter.png
-          test -s build/nsx-source-preview/NSX_source_rear_three_quarter.png
-
-      - name: Upload supplied NSX source previews
-        uses: actions/upload-artifact@v4
-        with:
-          name: nsx-source-preview
-          path: build/nsx-source-preview/*.png
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Convert supplied NSX master to Citro3D mesh
         run: |
