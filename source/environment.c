@@ -5,7 +5,7 @@
 
 #include "track.h"
 
-#define ENVIRONMENT_MAX_VERTICES 32768u
+#define ENVIRONMENT_MAX_VERTICES 65536u
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
 static size_t environment_vertex_count;
 static bool environment_ready;
@@ -653,6 +653,174 @@ static void build_marshal_posts_and_signage(void)
 }
 
 
+/* Long Beach is a coastal city circuit: unlike North Ridge it needs a
+   continuous urban ground plane and a visible waterfront beyond the road. */
+static void add_world_quad(float x0, float z0, float x1, float z1,
+                           float y, float red, float green, float blue)
+{
+    float a[3] = { x0, y, z0 };
+    float b[3] = { x1, y, z0 };
+    float c[3] = { x1, y, z1 };
+    float d[3] = { x0, y, z1 };
+    add_quad(a, b, c, d, red, green, blue);
+}
+
+static void build_long_beach_ground(void)
+{
+    /* A continuous city parcel surface now fills the entire circuit footprint.
+       The subtle parcel variation keeps the ground readable without a costly
+       terrain height field or a high-frequency texture. */
+    const float min_x = -900.0f;
+    const float max_x = 1100.0f;
+    const float min_z = -650.0f;
+    const float max_z = 700.0f;
+    const unsigned columns = 25u;
+    const unsigned rows = 18u;
+
+    for (unsigned row = 0; row + 1u < rows; row++)
+    {
+        for (unsigned column = 0; column + 1u < columns; column++)
+        {
+            const float x0 = min_x + (max_x - min_x) *
+                (float)column / (float)(columns - 1u);
+            const float x1 = min_x + (max_x - min_x) *
+                (float)(column + 1u) / (float)(columns - 1u);
+            const float z0 = min_z + (max_z - min_z) *
+                (float)row / (float)(rows - 1u);
+            const float z1 = min_z + (max_z - min_z) *
+                (float)(row + 1u) / (float)(rows - 1u);
+            const float variation = (float)((row * 7u + column * 3u) % 5u);
+            const float tint = 0.96f + variation * 0.012f;
+            add_world_quad(x0, z0, x1, z1, -0.035f,
+                           0.48f * tint, 0.47f * tint, 0.43f * tint);
+        }
+    }
+
+    /* Downtown street grid: broad dark asphalt lanes with concrete sidewalks.
+       This gives the circuit a city context instead of a floating road island. */
+    for (unsigned road = 0; road < 7u; road++)
+    {
+        const float x = -750.0f + (float)road * 300.0f;
+        add_world_quad(x - 9.0f, min_z, x + 9.0f, max_z,
+                       -0.005f, 0.24f, 0.25f, 0.25f);
+        add_world_quad(x - 13.0f, min_z, x - 9.0f, max_z,
+                       0.002f, 0.63f, 0.61f, 0.56f);
+        add_world_quad(x + 9.0f, min_z, x + 13.0f, max_z,
+                       0.002f, 0.63f, 0.61f, 0.56f);
+    }
+
+    for (unsigned road = 0; road < 5u; road++)
+    {
+        const float z = -500.0f + (float)road * 275.0f;
+        add_world_quad(min_x, z - 8.0f, max_x, z + 8.0f,
+                       -0.004f, 0.25f, 0.26f, 0.26f);
+        add_world_quad(min_x, z - 12.0f, max_x, z - 8.0f,
+                       0.003f, 0.65f, 0.63f, 0.58f);
+        add_world_quad(min_x, z + 8.0f, max_x, z + 12.0f,
+                       0.003f, 0.65f, 0.63f, 0.58f);
+    }
+
+    /* Open concrete apron near the waterfront and a continuous seawall. */
+    add_world_quad(-900.0f, -650.0f, 1100.0f, -615.0f,
+                   0.012f, 0.58f, 0.56f, 0.50f);
+    add_world_quad(-900.0f, -618.0f, 1100.0f, -613.0f,
+                   0.12f, 0.43f, 0.45f, 0.45f);
+}
+
+static void add_long_beach_palm(float x, float z, float height, float lean)
+{
+    const float ground = 0.02f;
+    const float trunk_radius = 0.34f;
+    float base[4][3];
+    float crown[4][3];
+
+    for (unsigned i = 0; i < 4u; i++)
+    {
+        const float angle = (float)i * 1.57079632679f;
+        const float dx = cosf(angle) * trunk_radius;
+        const float dz = sinf(angle) * trunk_radius;
+        base[i][0] = x + dx;
+        base[i][1] = ground;
+        base[i][2] = z + dz;
+        crown[i][0] = x + lean + dx * 0.55f;
+        crown[i][1] = ground + height;
+        crown[i][2] = z + dz * 0.55f;
+    }
+
+    for (unsigned i = 0; i < 4u; i++)
+        add_quad(base[i], base[(i + 1u) & 3u],
+                 crown[(i + 1u) & 3u], crown[i],
+                 0.42f, 0.30f, 0.17f);
+
+    const float crown_x = x + lean;
+    const float crown_y = ground + height;
+    for (unsigned leaf = 0; leaf < 8u; leaf++)
+    {
+        const float angle = (float)leaf * 0.78539816339f;
+        const float dx = cosf(angle);
+        const float dz = sinf(angle);
+        float a[3] = { crown_x - dx * 0.35f, crown_y, z - dz * 0.35f };
+        float b[3] = { crown_x + dx * 4.5f, crown_y - 1.65f,
+                       z + dz * 4.5f };
+        float c[3] = { crown_x + dx * 2.1f - dz * 0.75f,
+                       crown_y - 0.25f, z + dz * 2.1f + dx * 0.75f };
+        add_triangle(a, b, c, 0.10f, 0.31f, 0.15f);
+        float d[3] = { crown_x + dx * 2.1f + dz * 0.75f,
+                       crown_y - 0.25f, z + dz * 2.1f - dx * 0.75f };
+        add_triangle(a, c, d, 0.13f, 0.36f, 0.17f);
+    }
+}
+
+static void build_long_beach_waterfront(void)
+{
+    /* Water lies beyond the south-side seawall; the flat plane is deliberately
+       simple and can later be replaced with a low-cost animated harbor shader. */
+    add_world_quad(-1100.0f, -1550.0f, 1250.0f, -620.0f,
+                   -0.24f, 0.08f, 0.31f, 0.43f);
+    add_world_quad(-1100.0f, -1000.0f, 1250.0f, -995.0f,
+                   -0.22f, 0.10f, 0.34f, 0.46f);
+
+    /* Four simple finger piers and crosswalks into the marina basin. */
+    for (unsigned pier = 0; pier < 4u; pier++)
+    {
+        const float x = -540.0f + (float)pier * 360.0f;
+        add_world_quad(x - 7.0f, -635.0f, x + 7.0f, -865.0f,
+                       0.025f, 0.43f, 0.34f, 0.23f);
+        add_world_quad(x - 9.0f, -642.0f, x + 9.0f, -650.0f,
+                       0.045f, 0.55f, 0.46f, 0.32f);
+    }
+
+    /* Palm-lined public waterfront promenade. */
+    for (unsigned palm = 0; palm < 12u; palm++)
+    {
+        const float x = -760.0f + (float)palm * 150.0f;
+        add_long_beach_palm(x, -590.0f, 10.0f + (float)(palm % 3u),
+                            (palm & 1u) ? 0.65f : -0.45f);
+    }
+
+    /* Small moored craft provide scale and a readable harbor silhouette. */
+    for (unsigned boat = 0; boat < 5u; boat++)
+    {
+        const float x = -430.0f + (float)boat * 210.0f;
+        const float z = -760.0f - (float)(boat % 2u) * 92.0f;
+        float a[3] = { x - 5.5f, -0.12f, z - 2.0f };
+        float b[3] = { x + 5.5f, -0.12f, z - 2.0f };
+        float c[3] = { x + 3.6f, -0.12f, z + 5.5f };
+        float d[3] = { x - 3.6f, -0.12f, z + 5.5f };
+        add_quad(a, b, c, d, 0.82f, 0.81f, 0.73f);
+        float bow[3] = { x, -0.12f, z + 8.0f };
+        add_triangle(c, bow, d, 0.76f, 0.77f, 0.72f);
+        float mast_base[3] = { x, -0.08f, z + 1.0f };
+        float mast_top[3] = { x, 5.5f, z + 1.0f };
+        float sail_a[3] = { x, 5.3f, z + 1.0f };
+        float sail_b[3] = { x + 3.0f, 0.3f, z + 1.0f };
+        add_triangle(mast_base, mast_top, sail_b,
+                     0.84f, 0.84f, 0.78f);
+        add_triangle(mast_base, sail_b, sail_a,
+                     0.90f, 0.89f, 0.82f);
+    }
+}
+
 /* Compact period-inspired waterfront and downtown skyline for the provisional
    Long Beach layout. Repeated box meshes keep the 3DS vertex budget bounded. */
 static void build_long_beach_cityscape(void)
@@ -712,6 +880,8 @@ bool environment_init(void)
 
     if (long_beach)
     {
+        build_long_beach_ground();
+        build_long_beach_waterfront();
         build_grass_verges();
         build_gravel_runoff();
         build_safety_barriers();
