@@ -90,7 +90,14 @@ static void point_on_ground_pose(const TrackPose* pose, float lateral,
                                  float height, float forward, float output[3])
 {
     point_on_pose(pose, lateral, 0.0f, forward, output);
-    output[1] = track_ground_height(output[0], output[2]) + height;
+    if (strcmp(track_get_id(), "laguna_seca_1987") == 0)
+    {
+        const float rise = fminf(fmaxf(fabsf(lateral) - 8.0f, 0.0f) * 0.05f,
+                                 20.0f);
+        output[1] = pose->position[1] - 0.50f + rise + height;
+    }
+    else
+        output[1] = track_ground_height(output[0], output[2]) + height;
 }
 
 static void build_inland_terrain(void)
@@ -1469,6 +1476,334 @@ static void build_long_beach_cityscape(void)
     build_long_beach_catch_fencing();
 }
 
+
+/* Laguna Seca's natural bowl is represented by a low-resolution terrain
+   surface whose height follows the sampled historic route. The near-road
+   band stays aligned with the asphalt; terrain rises into the surrounding
+   hills beyond the runoff. */
+static float laguna_terrain_height(float x, float z)
+{
+    float nearest_distance_squared = 1.0e30f;
+    float nearest_height = 0.0f;
+    const unsigned probes = 96u;
+
+    for (unsigned i = 0; i < probes; i++)
+    {
+        TrackPose pose;
+        const float distance = track_get_length() *
+            (float)i / (float)probes;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+
+        const float dx = x - pose.position[0];
+        const float dz = z - pose.position[2];
+        const float distance_squared = dx * dx + dz * dz;
+        if (distance_squared < nearest_distance_squared)
+        {
+            nearest_distance_squared = distance_squared;
+            nearest_height = pose.position[1] - 0.50f;
+        }
+    }
+
+    const float distance = sqrtf(nearest_distance_squared);
+    const float hill_rise = fminf(fmaxf(distance - 8.0f, 0.0f) * 0.05f,
+                                  20.0f);
+    const float hill_blend = fminf(fmaxf((distance - 8.0f) / 110.0f,
+                                         0.0f), 1.0f);
+    const float rolling = hill_blend *
+        (2.4f * sinf(x * 0.0065f) * cosf(z * 0.0071f) +
+         1.6f * sinf((x - z) * 0.010f));
+    return nearest_height + hill_rise + rolling;
+}
+
+static void build_laguna_terrain(void)
+{
+    const unsigned columns = 37u;
+    const unsigned rows = 35u;
+    const float min_x = -650.0f;
+    const float max_x = 650.0f;
+    const float min_z = -570.0f;
+    const float max_z = 570.0f;
+
+    for (unsigned row = 0; row + 1u < rows; row++)
+    {
+        for (unsigned column = 0; column + 1u < columns; column++)
+        {
+            const float x0 = min_x + (max_x - min_x) *
+                (float)column / (float)(columns - 1u);
+            const float x1 = min_x + (max_x - min_x) *
+                (float)(column + 1u) / (float)(columns - 1u);
+            const float z0 = min_z + (max_z - min_z) *
+                (float)row / (float)(rows - 1u);
+            const float z1 = min_z + (max_z - min_z) *
+                (float)(row + 1u) / (float)(rows - 1u);
+
+            float a[3] = { x0, laguna_terrain_height(x0, z0), z0 };
+            float b[3] = { x1, laguna_terrain_height(x1, z0), z0 };
+            float c[3] = { x1, laguna_terrain_height(x1, z1), z1 };
+            float d[3] = { x0, laguna_terrain_height(x0, z1), z1 };
+            const float patch = (float)((row * 11u + column * 7u) % 7u);
+            const float tint = 0.94f + patch * 0.012f;
+            add_quad(a, b, c, d,
+                     0.56f * tint, 0.43f * tint, 0.25f * tint);
+        }
+    }
+
+    /* Layered ridgelines beyond the bowl give the course a strong horizon. */
+    for (unsigned ridge = 0; ridge < 3u; ridge++)
+    {
+        const float z = -525.0f + (float)ridge * 525.0f;
+        const float direction = ridge == 1u ? -1.0f : 1.0f;
+        for (unsigned segment = 0; segment < 20u; segment++)
+        {
+            const float x0 = -620.0f + (float)segment * 62.0f;
+            const float x1 = x0 + 62.0f;
+            const float peak_x = (x0 + x1) * 0.5f;
+            const float peak_z = z + direction *
+                (28.0f + (float)((segment + ridge) % 4u) * 12.0f);
+            float a[3] = { x0, laguna_terrain_height(x0, z), z };
+            float b[3] = { x1, laguna_terrain_height(x1, z), z };
+            float peak[3] = { peak_x,
+                fmaxf(laguna_terrain_height(peak_x, peak_z) + 5.0f, 8.0f),
+                peak_z };
+            add_triangle(a, peak, b,
+                         0.48f + ridge * 0.025f,
+                         0.39f + ridge * 0.018f,
+                         0.24f + ridge * 0.014f);
+        }
+    }
+}
+
+static void add_laguna_oak_billboard(const TrackPose* pose,
+                                      float height, float width)
+{
+    for (unsigned plane = 0; plane < 2u; plane++)
+    {
+        float base[3], left[3], crown[3], right[3];
+        const float yaw = (float)plane * 1.57079632679f;
+        const float side_x = cosf(yaw);
+        const float side_z = sinf(yaw);
+        point_on_ground_pose(pose, 0.0f, 0.05f, 0.0f, base);
+        point_on_ground_pose(pose, side_x * width * 0.5f,
+                             height * 0.30f, side_z * width * 0.5f, left);
+        point_on_ground_pose(pose, 0.0f, height, 0.0f, crown);
+        point_on_ground_pose(pose, -side_x * width * 0.5f,
+                             height * 0.30f, -side_z * width * 0.5f, right);
+        const float shade = plane == 0u ? 1.0f : 0.88f;
+        add_quad(base, left, crown, right,
+                 0.24f * shade, 0.31f * shade, 0.16f * shade);
+    }
+}
+
+static void add_laguna_oak_tree(const TrackPose* pose,
+                                 float height, float width)
+{
+    add_box(pose, 0.0f, 0.0f, width * 0.075f, width * 0.075f,
+            height * 0.40f, 0.30f, 0.20f, 0.11f);
+
+    for (unsigned tier = 0; tier < 3u; tier++)
+    {
+        const float base_height = height * (0.34f + (float)tier * 0.17f);
+        const float radius = width * (0.52f - (float)tier * 0.075f);
+        float ring[8][3];
+        float apex[3];
+        point_on_ground_pose(pose, 0.0f,
+                             base_height + height * 0.27f, 0.0f, apex);
+        for (unsigned slice = 0; slice < 8u; slice++)
+        {
+            const float angle = (float)slice * 0.78539816339f;
+            point_on_ground_pose(pose, cosf(angle) * radius,
+                                 base_height, sinf(angle) * radius,
+                                 ring[slice]);
+        }
+
+        const float shade = 0.92f + (float)tier * 0.045f;
+        for (unsigned slice = 0; slice < 8u; slice++)
+        {
+            const unsigned next = (slice + 1u) & 7u;
+            add_triangle(ring[slice], ring[next], apex,
+                         0.20f * shade, 0.29f * shade,
+                         0.13f * shade);
+        }
+    }
+}
+
+static void build_laguna_woodland(void)
+{
+    const unsigned count = (unsigned)(track_get_length() / 24.0f);
+    const float road_half = track_get_road_width() * 0.5f;
+
+    for (unsigned i = 0; i < count; i++)
+    {
+        const float distance = track_get_length() *
+            (float)i / (float)count;
+        TrackPose center;
+        if (!track_sample(distance, 0.0f, &center))
+            continue;
+
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            const float near_offset = road_half + 25.0f +
+                                      (float)(i % 4u) * 3.0f;
+            const float far_offset = road_half + 54.0f +
+                                     (float)(i % 5u) * 4.0f;
+            TrackPose near_tree, far_tree;
+            if (track_sample(distance, side * near_offset, &near_tree))
+            {
+                if ((i % 5u) == 0u)
+                    add_laguna_oak_tree(&near_tree,
+                        9.0f + (float)(i % 4u), 8.0f);
+                else
+                    add_laguna_oak_billboard(&near_tree,
+                        8.0f + (float)(i % 3u), 7.0f);
+            }
+            if (track_sample(distance, side * far_offset, &far_tree))
+                add_laguna_oak_billboard(&far_tree,
+                    11.0f + (float)(i % 4u), 10.0f);
+        }
+    }
+}
+
+static void build_laguna_scrub_and_rocks(void)
+{
+    const unsigned count = (unsigned)(track_get_length() / 19.0f);
+    const float road_half = track_get_road_width() * 0.5f;
+
+    for (unsigned i = 0; i < count; i++)
+    {
+        TrackPose pose;
+        const float distance = track_get_length() *
+            (float)i / (float)count;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            TrackPose scrub;
+            if (!track_sample(distance, side * (road_half + 14.0f),
+                              &scrub))
+                continue;
+            const float size = 0.7f + (float)(i % 4u) * 0.24f;
+            float a[3], b[3], c[3], d[3];
+            point_on_ground_pose(&scrub, -size, 0.08f, -size, a);
+            point_on_ground_pose(&scrub, size, 0.08f, -size, b);
+            point_on_ground_pose(&scrub, size * 0.7f, size * 0.72f,
+                                 size, c);
+            point_on_ground_pose(&scrub, -size * 0.7f, size * 0.72f,
+                                 size, d);
+            add_quad(a, b, c, d,
+                     0.42f, 0.35f, 0.22f);
+        }
+    }
+}
+
+static void build_laguna_guardrail_section(float start, float end, float side)
+{
+    const float lateral = side *
+        (track_get_road_width() * 0.5f + 12.0f);
+    const unsigned segments = (unsigned)((end - start) / 14.0f);
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        TrackPose a_pose, b_pose;
+        const float da = start + (end - start) *
+            (float)i / (float)segments;
+        const float db = start + (end - start) *
+            (float)(i + 1u) / (float)segments;
+        if (!track_sample(da, 0.0f, &a_pose) ||
+            !track_sample(db, 0.0f, &b_pose))
+            continue;
+
+        float a[3], b[3], c[3], d[3];
+        point_on_ground_pose(&a_pose, lateral, 0.58f, 0.0f, a);
+        point_on_ground_pose(&a_pose, lateral, 0.83f, 0.0f, b);
+        point_on_ground_pose(&b_pose, lateral, 0.83f, 0.0f, c);
+        point_on_ground_pose(&b_pose, lateral, 0.58f, 0.0f, d);
+        add_quad(a, b, c, d, 0.53f, 0.56f, 0.55f);
+
+        if ((i % 3u) == 0u)
+            add_box(&a_pose, lateral, 0.0f, 0.10f, 0.10f, 1.0f,
+                    0.38f, 0.41f, 0.40f);
+    }
+}
+
+static void build_laguna_guardrails(void)
+{
+    const float zones[][2] =
+    {
+        { 250.0f, 650.0f },
+        { 850.0f, 1320.0f },
+        { 1760.0f, 2240.0f },
+        { 2500.0f, 2910.0f }
+    };
+
+    for (unsigned zone = 0; zone < sizeof(zones) / sizeof(zones[0]); zone++)
+    {
+        for (int side = -1; side <= 1; side += 2)
+            build_laguna_guardrail_section(zones[zone][0],
+                                           zones[zone][1], (float)side);
+    }
+}
+
+static void build_laguna_spectators(void)
+{
+    static const float colors[4][3] =
+    {
+        { 0.80f, 0.22f, 0.13f },
+        { 0.88f, 0.72f, 0.25f },
+        { 0.20f, 0.36f, 0.55f },
+        { 0.82f, 0.82f, 0.72f }
+    };
+    const float zones[][2] =
+    {
+        { 115.0f, -1.0f },
+        { 760.0f, 1.0f },
+        { 1510.0f, -1.0f },
+        { 2320.0f, 1.0f }
+    };
+
+    for (unsigned zone = 0; zone < sizeof(zones) / sizeof(zones[0]); zone++)
+    {
+        TrackPose base;
+        if (!track_sample(zones[zone][0], 0.0f, &base))
+            continue;
+        const float side = zones[zone][1];
+        for (unsigned person = 0; person < 28u; person++)
+        {
+            const float along = ((float)person - 13.5f) * 1.75f;
+            const float lateral = side *
+                (track_get_road_width() * 0.5f + 34.0f +
+                 (float)(person % 3u) * 2.2f);
+            const float height = 0.85f + (float)(person % 4u) * 0.16f;
+            const unsigned color = (person + zone) % 4u;
+            add_box(&base, lateral, along, 0.15f, 0.20f, height,
+                    colors[color][0], colors[color][1], colors[color][2]);
+        }
+    }
+}
+
+static void build_laguna_event_signage(void)
+{
+    for (unsigned i = 0; i < 10u; i++)
+    {
+        const float distance = 90.0f + (float)i * 292.0f;
+        TrackPose pose;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+        const float side = (i & 1u) ? 1.0f : -1.0f;
+        const float lateral = side *
+            (track_get_road_width() * 0.5f + 17.0f);
+        add_box(&pose, lateral, 0.0f, 0.18f, 0.18f, 3.2f,
+                0.34f, 0.35f, 0.34f);
+        add_box(&pose, lateral, 0.0f, 4.6f, 0.20f, 1.0f,
+                (i % 3u) == 0u ? 0.72f : 0.82f,
+                (i % 2u) == 0u ? 0.18f : 0.62f,
+                (i % 3u) == 1u ? 0.16f : 0.12f);
+    }
+}
+
 bool environment_init(void)
 {
     environment_ready = false;
@@ -1480,7 +1815,25 @@ bool environment_init(void)
     if (track_get_length() < 3000.0f)
         return false;
 
-    if (long_beach)
+    const bool laguna_seca =
+        strcmp(track_get_id(), "laguna_seca_1987") == 0;
+
+    if (laguna_seca)
+    {
+        build_laguna_terrain();
+        build_grass_verges();
+        build_gravel_runoff();
+        build_safety_barriers();
+        build_laguna_woodland();
+        build_laguna_scrub_and_rocks();
+        build_laguna_guardrails();
+        build_pit_lane_and_paddock();
+        build_start_finish();
+        build_marshal_posts_and_signage();
+        build_laguna_spectators();
+        build_laguna_event_signage();
+    }
+    else if (long_beach)
     {
         build_long_beach_ground();
         build_long_beach_waterfront();
