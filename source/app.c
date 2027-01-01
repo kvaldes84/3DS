@@ -1,11 +1,11 @@
 #include <3ds.h>
-#include <stdio.h>
 #include <citro3d.h>
 
 #include "app.h"
 #include "input.h"
 #include "render.h"
 #include "hud.h"
+#include "menu.h"
 #include "vehicle.h"
 #include "camera.h"
 #include "track.h"
@@ -17,67 +17,19 @@ void app_run(void)
 {
     gfxInitDefault();
     osSetSpeedupEnable(true);
-    gfxSet3D(true);
 
-    /*
-     * Keep the temporary circuit selector on the top screen. The bottom
-     * screen belongs to the Citro2D driving HUD and must not be initialized
-     * as a console.
-     */
-    consoleInit(GFX_TOP, NULL);
-
-    /*
-     * Do not interpret the button used to launch the .3dsx as a menu choice.
-     * Wait for a neutral controller state before accepting selector input.
-     */
-    printf("ARCADE RACER\n\n");
-    printf("Release buttons to continue...\n");
-    while (aptMainLoop())
-    {
-        hidScanInput();
-        if (hidKeysHeld() == 0)
-            break;
-        gspWaitForVBlank();
-    }
-
-    int selected_track = 0;
-    bool start_game = false;
-
-    while (aptMainLoop() && !start_game)
-    {
-        hidScanInput();
-        const u32 down = hidKeysDown();
-
-        if ((down & KEY_START) != 0)
-            break;
-        if ((down & KEY_UP) != 0 || (down & KEY_LEFT) != 0)
-            selected_track = 0;
-        if ((down & KEY_DOWN) != 0 || (down & KEY_RIGHT) != 0)
-            selected_track = 1;
-        if ((down & KEY_A) != 0)
-            start_game = true;
-
-        consoleClear();
-        printf("ARCADE RACER\n\n");
-        printf("SELECT CIRCUIT\n\n");
-        printf("%s North Ridge Circuit\n",
-               selected_track == 0 ? ">" : " ");
-        printf("%s Long Beach 1983\n\n",
-               selected_track == 1 ? ">" : " ");
-        printf("UP / DOWN: SELECT\n");
-        printf("A: START RACE\n");
-        printf("START: QUIT\n");
-        gspWaitForVBlank();
-    }
-
-    if (!start_game ||
-        !track_select(selected_track == 0 ?
-                      "north_ridge_circuit" : "long_beach_1983"))
+    /* The graphical menu uses the top screen in 2D mode. */
+    gfxSet3D(false);
+    char selected_track[32] = {0};
+    if (!menu_run(selected_track, sizeof(selected_track)) ||
+        !track_select(selected_track))
     {
         gfxExit();
         osSetSpeedupEnable(false);
         return;
     }
+
+    gfxSet3D(true);
 
     if (!render_init())
     {
@@ -92,6 +44,7 @@ void app_run(void)
         hud_exit();
         render_exit();
         gfxExit();
+        osSetSpeedupEnable(false);
         return;
     }
 
