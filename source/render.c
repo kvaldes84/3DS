@@ -9,7 +9,8 @@
 #include "vehicle.h"
 #include "environment.h"
 #include "vshader_shbin.h"
-#include "nsx_asset.h"
+#include "input.h"
+#include "../assets/source/vehicles/nsx/nsx_model.h"
 
 #define CLEAR_COLOR 0x68B0D8FF
 #define MAX_SCENE_VERTICES 81920
@@ -31,20 +32,15 @@ static RenderVertex scene_vertices[MAX_SCENE_VERTICES];
 static size_t scene_vertex_count = 0;
 static size_t player_car_vertex_start = 0;
 static size_t player_car_vertex_count = 0;
-static size_t player_car_paint_vertex_start = 0;
-static size_t player_car_paint_vertex_count = 0;
-static size_t player_car_glass_vertex_start = 0;
-static size_t player_car_glass_vertex_count = 0;
+static size_t player_car_part_start[NSX_PART_COUNT];
+static size_t player_car_part_count[NSX_PART_COUNT];
+static bool headlights_on = false;
 static size_t player_shadow_vertex_start = 0;
 static size_t player_shadow_vertex_count = 0;
-static bool use_matcap_uv = false;
-static float current_face_normal[3] = { 0.0f, 1.0f, 0.0f };
 static RenderVertex* track_vertex_buffer = NULL;
 static size_t track_vertex_count = 0;
 static C3D_Tex asphalt_texture;
 static bool asphalt_texture_ready = false;
-static C3D_Tex paint_texture;
-static bool paint_texture_ready = false;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
@@ -74,22 +70,8 @@ static void add_vertex(float x, float y, float z,
     vertex->color[1] = green;
     vertex->color[2] = blue;
     vertex->color[3] = 1.0f;
-    if (use_matcap_uv)
-    {
-        const float denominator = 2.0f * sqrtf(
-            current_face_normal[0] * current_face_normal[0] +
-            current_face_normal[1] * current_face_normal[1] +
-            (current_face_normal[2] + 1.0f) *
-            (current_face_normal[2] + 1.0f));
-        const float inverse = denominator > 0.0001f ? 1.0f / denominator : 0.5f;
-        vertex->texcoord[0] = current_face_normal[0] * inverse + 0.5f;
-        vertex->texcoord[1] = current_face_normal[1] * inverse + 0.5f;
-    }
-    else
-    {
-        vertex->texcoord[0] = x * 0.75f + 0.5f;
-        vertex->texcoord[1] = z * 0.35f;
-    }
+    vertex->texcoord[0] = x * 0.75f + 0.5f;
+    vertex->texcoord[1] = z * 0.35f;
 }
 
 static void add_triangle(float ax, float ay, float az,
@@ -117,12 +99,6 @@ static void add_triangle(float ax, float ay, float az,
     if (normal_length > 0.0001f)
         diffuse = fabsf((nx * -0.36f + ny * 0.86f + nz * 0.36f) /
                         (normal_length * light_length));
-    if (normal_length > 0.0001f)
-    {
-        current_face_normal[0] = nx / normal_length;
-        current_face_normal[1] = ny / normal_length;
-        current_face_normal[2] = nz / normal_length;
-    }
     /* Warm key light, cool sky fill, and a restrained blue rim on
        grazing surfaces are baked once into the vertex colors. */
     const float intensity = 0.66f + 0.34f * diffuse;
@@ -160,35 +136,7 @@ static void add_quad_points(const float a[3], const float b[3],
              red, green, blue);
 }
 
-static void add_nsx_group(const NsxAssetVertex* vertices,
-                          size_t vertex_count, bool matcap)
-{
-    const float light[3] = { -0.36f, 0.86f, 0.36f };
-    use_matcap_uv = matcap;
-    for (size_t i = 0; i < vertex_count; i++)
-    {
-        const NsxAssetVertex* source = &vertices[i];
-        current_face_normal[0] = source->normal[0];
-        current_face_normal[1] = source->normal[1];
-        current_face_normal[2] = source->normal[2];
-
-        const float diffuse = fabsf(
-            source->normal[0] * light[0] +
-            source->normal[1] * light[1] +
-            source->normal[2] * light[2]);
-        const float rim = powf(fmaxf(0.0f, 1.0f -
-            fabsf(source->normal[1])), 3.0f);
-        const float intensity = 0.66f + 0.34f * diffuse;
-        add_vertex(source->position[0], source->position[1],
-                   source->position[2],
-                   fminf(1.0f, source->color[0] * intensity * 1.055f),
-                   fminf(1.0f, source->color[1] * intensity * 1.015f),
-                   fminf(1.0f, source->color[2] * intensity * 1.025f +
-                         rim * 0.045f));
-    }
-}
-
-static void build_player_car(void)
+static bool build_player_car(void)
 {
     player_shadow_vertex_start = scene_vertex_count;
     for (unsigned ring = 0; ring < 3; ring++)
@@ -213,23 +161,34 @@ static void build_player_car(void)
     player_shadow_vertex_count = scene_vertex_count - player_shadow_vertex_start;
 
     player_car_vertex_start = scene_vertex_count;
-    player_car_paint_vertex_start = scene_vertex_count;
+    for (size_t part_index = 0; part_index < NSX_PART_COUNT; part_index++)
+    {
+        const NsxPart* part = &nsx_parts[part_index];
+        if ((part->count % 3u) != 0u ||
+            (size_t)part->first + (size_t)part->count > NSX_INDEX_COUNT ||
+            scene_vertex_count + (size_t)part->count > MAX_SCENE_VERTICES)
+            return false;
 
-    /* The body and components are authored in Blender, exported to glTF,
-       then baked into smooth-normal Citro3D vertex data by the asset job. */
-    add_nsx_group(nsx_paint_vertices, NSX_PAINT_VERTEX_COUNT, true);
-    player_car_paint_vertex_count =
-        scene_vertex_count - player_car_paint_vertex_start;
+        player_car_part_start[part_index] = scene_vertex_count;
+        for (size_t i = 0; i < part->count; i++)
+        {
+            const uint16_t source_index = nsx_indices[(size_t)part->first + i];
+            if (source_index >= NSX_VERTEX_COUNT)
+                return false;
 
-    add_nsx_group(nsx_matte_vertices, NSX_MATTE_VERTEX_COUNT, false);
+            const NsxVertex* source = &nsx_vertices[source_index];
+            const float inverse_color = 1.0f / 255.0f;
+            add_vertex(source->pos[0], source->pos[1], source->pos[2],
+                       source->rgba[0] * inverse_color,
+                       source->rgba[1] * inverse_color,
+                       source->rgba[2] * inverse_color);
+        }
+        player_car_part_count[part_index] =
+            scene_vertex_count - player_car_part_start[part_index];
+    }
 
-    player_car_glass_vertex_start = scene_vertex_count;
-    add_nsx_group(nsx_glass_vertices, NSX_GLASS_VERTEX_COUNT, true);
-    player_car_glass_vertex_count =
-        scene_vertex_count - player_car_glass_vertex_start;
-
-    use_matcap_uv = false;
     player_car_vertex_count = scene_vertex_count - player_car_vertex_start;
+    return player_car_vertex_count == NSX_INDEX_COUNT;
 }
 
 static void update_player_car_transform(void)
@@ -241,37 +200,94 @@ static void update_player_car_transform(void)
     if (!vehicle_get_track_pose(&pose))
         return;
 
-    for (size_t i = 0; i < player_shadow_vertex_count; i++)
+    const VehicleState* vehicle = vehicle_get_state();
+    const InputState* input = input_get_state();
+    if (input != NULL && input->headlights_toggle)
+        headlights_on = !headlights_on;
+
+    const float wheel_spin = fmodf(
+        vehicle->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
+    const float steering = vehicle->steering * 0.436332313f;
+    const float wheel_cos = cosf(wheel_spin);
+    const float wheel_sin = sinf(wheel_spin);
+    const float steer_cos = cosf(steering);
+    const float steer_sin = sinf(steering);
+    const float pod_angle = headlights_on ? 0.0f : NSX_POD_DOWN_RAD;
+    const float pod_cos = cosf(pod_angle);
+    const float pod_sin = sinf(pod_angle);
+
+    for (size_t part_index = 0; part_index < NSX_PART_COUNT; part_index++)
     {
-        const size_t index = player_shadow_vertex_start + i;
-        const RenderVertex* local = &scene_vertices[index];
-        RenderVertex* world = &vertex_buffer[index];
-        world->position[0] = pose.position[0] +
-            pose.right[0] * local->position[0] * 0.92f +
-            pose.forward[0] * local->position[2];
-        world->position[1] = pose.position[1] + local->position[1];
-        world->position[2] = pose.position[2] +
-            pose.right[2] * local->position[0] * 0.92f +
-            pose.forward[2] * local->position[2];
+        const NsxPart* part = &nsx_parts[part_index];
+        const bool is_wheel = part_index >= NSX_WHEEL_FL &&
+                              part_index <= NSX_WHEEL_RR;
+        const bool is_front_wheel = part_index == NSX_WHEEL_FL ||
+                                    part_index == NSX_WHEEL_FR;
+        const bool is_pod = part_index == NSX_POD_L ||
+                            part_index == NSX_LENS_L ||
+                            part_index == NSX_POD_R ||
+                            part_index == NSX_LENS_R;
+        const bool is_lens = part_index == NSX_LENS_L ||
+                             part_index == NSX_LENS_R;
+        const float rotation_cos = is_wheel ? wheel_cos : pod_cos;
+        const float rotation_sin = is_wheel ? wheel_sin : pod_sin;
+
+        for (size_t i = 0; i < player_car_part_count[part_index]; i++)
+        {
+            const size_t index = player_car_part_start[part_index] + i;
+            const RenderVertex* local = &scene_vertices[index];
+            RenderVertex* world = &vertex_buffer[index];
+
+            float x = local->position[0] - part->pivot[0];
+            float y = local->position[1] - part->pivot[1];
+            float z = local->position[2] - part->pivot[2];
+
+            if (is_wheel || is_pod)
+            {
+                const float rotated_y = y * rotation_cos - z * rotation_sin;
+                const float rotated_z = y * rotation_sin + z * rotation_cos;
+                y = rotated_y;
+                z = rotated_z;
+            }
+
+            if (is_front_wheel)
+            {
+                const float rotated_x = x * steer_cos + z * steer_sin;
+                const float rotated_z = -x * steer_sin + z * steer_cos;
+                x = rotated_x;
+                z = rotated_z;
+            }
+
+            x += part->pivot[0];
+            y += part->pivot[1];
+            z += part->pivot[2];
+
+            world->position[0] = pose.position[0] +
+                pose.right[0] * x + pose.forward[0] * z;
+            world->position[1] = pose.position[1] + y;
+            world->position[2] = pose.position[2] +
+                pose.right[2] * x + pose.forward[2] * z;
+
+            float brightness = 1.0f;
+            if (part_index == NSX_TAILLAMP)
+                brightness = input != NULL && input->brake
+                    ? NSX_TAIL_BRAKE
+                    : (headlights_on ? NSX_TAIL_ON : NSX_TAIL_OFF);
+            else if (is_lens && !headlights_on)
+                brightness = 0.18f;
+
+            world->color[0] = fminf(1.0f, local->color[0] * brightness);
+            world->color[1] = fminf(1.0f, local->color[1] * brightness);
+            world->color[2] = fminf(1.0f, local->color[2] * brightness);
+            world->color[3] = local->color[3];
+            world->texcoord[0] = local->texcoord[0];
+            world->texcoord[1] = local->texcoord[1];
+        }
     }
 
-    for (size_t i = 0; i < player_car_vertex_count; i++)
-    {
-        const size_t index = player_car_vertex_start + i;
-        const RenderVertex* local = &scene_vertices[index];
-        RenderVertex* world = &vertex_buffer[index];
-
-        /* The body is authored around the vehicle origin in world-scale
-           units; no post-hoc stretch or camera-relative offset is required. */
-        const float body_longitudinal = local->position[2];
-        world->position[0] = pose.position[0] +
-            pose.right[0] * local->position[0] +
-            pose.forward[0] * body_longitudinal;
-        world->position[1] = pose.position[1] + local->position[1];
-        world->position[2] = pose.position[2] +
-            pose.right[2] * local->position[0] +
-            pose.forward[2] * body_longitudinal;
-    }
+    GSPGPU_FlushDataCache(
+        vertex_buffer + player_car_vertex_start,
+        (u32)(player_car_vertex_count * sizeof(RenderVertex)));
 }
 
 static void effect_add_vertex(const float position[3],
@@ -496,58 +512,23 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_DrawArrays(GPU_TRIANGLES, (int)player_shadow_vertex_start,
                    (int)player_shadow_vertex_count);
 
-    /* Body panels receive a restrained metallic-paint sheen texture. */
-    C3D_TexBind(0, &paint_texture);
-    C3D_TexEnvSrc(environment, C3D_Both,
-                  GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
-    C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
-    BufInfo_Init(&render_buffers);
-    BufInfo_Add(&render_buffers,
-                vertex_buffer + player_car_paint_vertex_start,
-                sizeof(RenderVertex), 3, 0x210);
-    C3D_SetBufInfo(&render_buffers);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_car_paint_vertex_count);
-
-    /* Front and rear valances, mirrors, intake trim and other components
-       authored between the body and glass remain matte. */
+    /* The supplied NSX header contains its own red paint, trim, glass,
+       lighting and wheel colors. Draw each independently animated part. */
     C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
-    BufInfo_Init(&render_buffers);
-    BufInfo_Add(&render_buffers,
-                vertex_buffer + player_car_paint_vertex_start +
-                    player_car_paint_vertex_count,
-                sizeof(RenderVertex), 3, 0x210);
-    C3D_SetBufInfo(&render_buffers);
-    C3D_DrawArrays(GPU_TRIANGLES, 0,
-        (int)(player_car_glass_vertex_start -
-              player_car_paint_vertex_start -
-              player_car_paint_vertex_count));
+    for (size_t part_index = 0; part_index < NSX_PART_COUNT; part_index++)
+    {
+        if (player_car_part_count[part_index] == 0)
+            continue;
 
-    /* Blue-tinted glass uses the same sphere-map reflection with a darker
-       vertex tint; tires, lights and trim remain matte. */
-    C3D_TexBind(0, &paint_texture);
-    C3D_TexEnvSrc(environment, C3D_Both,
-                  GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
-    C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
-    BufInfo_Init(&render_buffers);
-    BufInfo_Add(&render_buffers,
-                vertex_buffer + player_car_glass_vertex_start,
-                sizeof(RenderVertex), 3, 0x210);
-    C3D_SetBufInfo(&render_buffers);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_car_glass_vertex_count);
-
-    /* Tires, lights, trim and aero details remain matte vertex colors. */
-    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
-    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
-    BufInfo_Init(&render_buffers);
-    BufInfo_Add(&render_buffers,
-                vertex_buffer + player_car_glass_vertex_start +
-                    player_car_glass_vertex_count,
-                sizeof(RenderVertex), 3, 0x210);
-    C3D_SetBufInfo(&render_buffers);
-    C3D_DrawArrays(GPU_TRIANGLES, 0,
-        (int)(scene_vertex_count - player_car_glass_vertex_start -
-              player_car_glass_vertex_count));
+        BufInfo_Init(&render_buffers);
+        BufInfo_Add(&render_buffers,
+                    vertex_buffer + player_car_part_start[part_index],
+                    sizeof(RenderVertex), 3, 0x210);
+        C3D_SetBufInfo(&render_buffers);
+        C3D_DrawArrays(GPU_TRIANGLES, 0,
+                       (int)player_car_part_count[part_index]);
+    }
 
     if (effect_vertex_count > 0)
     {
@@ -668,47 +649,7 @@ bool render_init(void)
     C3D_TexSetFilter(&asphalt_texture, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&asphalt_texture, GPU_REPEAT, GPU_REPEAT);
 
-    if (!C3D_TexInit(&paint_texture, 64, 64, GPU_RGB565))
-        return false;
-    paint_texture_ready = true;
-    u16* paint_pixels = (u16*)paint_texture.data;
-    for (unsigned y = 0; y < 64; y++)
-    {
-        for (unsigned x = 0; x < 64; x++)
-        {
-            const float u = (float)x / 63.0f;
-            const float v = (float)y / 63.0f;
-            const float horizon = expf(-((v - 0.50f) * (v - 0.50f) * 190.0f));
-            const float studio = expf(-((u - 0.31f) * (u - 0.31f) * 42.0f +
-                                        (v - 0.82f) * (v - 0.82f) * 105.0f));
-            const float broad = expf(-((u - 0.73f) * (u - 0.73f) * 8.0f +
-                                       (v - 0.76f) * (v - 0.76f) * 15.0f));
-            const float lower = fmaxf(0.0f, (0.42f - v) * 0.75f);
-            float red = 0.055f + horizon * 0.18f + studio * 0.88f +
-                        broad * 0.18f - lower * 0.025f;
-            float green = 0.13f + horizon * 0.30f + studio * 0.88f +
-                          broad * 0.24f - lower * 0.045f;
-            float blue = 0.28f + horizon * 0.46f + studio * 0.82f +
-                         broad * 0.31f - lower * 0.055f;
-            const unsigned r = (unsigned)(fminf(1.0f, fmaxf(0.0f, red)) * 255.0f);
-            const unsigned g = (unsigned)(fminf(1.0f, fmaxf(0.0f, green)) * 255.0f);
-            const unsigned b = (unsigned)(fminf(1.0f, fmaxf(0.0f, blue)) * 255.0f);
-            const u16 pixel = (u16)(((r >> 3) << 11) |
-                                    ((g >> 2) << 5) | (b >> 3));
-            const unsigned morton =
-                (x & 1u) | ((y & 1u) << 1) |
-                ((x & 2u) << 1) | ((y & 2u) << 2) |
-                ((x & 4u) << 2) | ((y & 4u) << 3);
-            const unsigned block = (y >> 3) * 8u + (x >> 3);
-            paint_pixels[block * 64u + morton] = pixel;
-        }
-    }
-    C3D_TexFlush(&paint_texture);
-    C3D_TexSetFilter(&paint_texture, GPU_LINEAR, GPU_LINEAR);
-    C3D_TexSetWrap(&paint_texture, GPU_REPEAT, GPU_REPEAT);
-
-    build_player_car();
-    if (scene_vertex_count == 0)
+    if (!build_player_car() || scene_vertex_count == 0)
         return false;
 
     effect_buffer = (RenderVertex*)linearAlloc(
@@ -772,12 +713,6 @@ void render_exit(void)
     {
         C3D_TexDelete(&asphalt_texture);
         asphalt_texture_ready = false;
-    }
-
-    if (paint_texture_ready)
-    {
-        C3D_TexDelete(&paint_texture);
-        paint_texture_ready = false;
     }
 
     if (effect_buffer != NULL)
