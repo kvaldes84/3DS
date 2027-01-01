@@ -177,7 +177,8 @@ static bool build_player_car(void)
             const uint16_t vertex_index =
                 nsx_indices[(size_t)part->first + i];
             if (vertex_index >= NSX_VERTEX_COUNT ||
-                player_car_vertex_part[vertex_index] != 0xFF)
+                (player_car_vertex_part[vertex_index] != 0xFF &&
+                 player_car_vertex_part[vertex_index] != part_index))
                 return false;
 
             player_car_vertex_part[vertex_index] = (uint8_t)part_index;
