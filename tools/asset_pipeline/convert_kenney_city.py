@@ -56,6 +56,8 @@ def decode_png(data):
         raise ValueError("embedded GLB colormap is not PNG")
     offset = 8
     compressed = bytearray()
+    palette = None
+    transparency = None
     width = height = bit_depth = color_type = None
     while offset + 12 <= len(data):
         length = struct.unpack_from(">I", data, offset)[0]
@@ -65,13 +67,19 @@ def decode_png(data):
         if kind == b"IHDR":
             width, height, bit_depth, color_type, compression, filtering, interlace = struct.unpack(
                 ">IIBBBBB", payload)
-            if bit_depth != 8 or color_type not in (2, 6) or interlace != 0:
-                raise ValueError("only non-interlaced 8-bit RGB/RGBA PNGs are supported")
+            if bit_depth != 8 or color_type not in (2, 3, 6) or interlace != 0:
+                raise ValueError("only non-interlaced 8-bit RGB/RGBA/palette PNGs are supported")
+        elif kind == b"PLTE":
+            palette = bytes(payload)
+        elif kind == b"tRNS":
+            transparency = bytes(payload)
         elif kind == b"IDAT":
             compressed.extend(payload)
         elif kind == b"IEND":
             break
-    channels = 4 if color_type == 6 else 3
+    channels = 4 if color_type == 6 else (3 if color_type == 2 else 1)
+    if color_type == 3 and (palette is None or len(palette) % 3):
+        raise ValueError("indexed PNG is missing a valid PLTE palette")
     stride = width * channels
     raw = zlib.decompress(bytes(compressed))
     pixels = bytearray(height * stride)
@@ -103,6 +111,20 @@ def decode_png(data):
             elif filt != 0:
                 raise ValueError(f"unsupported PNG filter {filt}")
             pixels[row_start + x] = value
+    if color_type == 3:
+        rgba = bytearray(width * height * 4)
+        for index, palette_index in enumerate(pixels):
+            palette_offset = palette_index * 3
+            if palette_offset + 2 >= len(palette):
+                raise ValueError("indexed PNG references a missing palette entry")
+            target = index * 4
+            rgba[target] = palette[palette_offset]
+            rgba[target + 1] = palette[palette_offset + 1]
+            rgba[target + 2] = palette[palette_offset + 2]
+            rgba[target + 3] = (transparency[palette_index]
+                                if transparency is not None and palette_index < len(transparency)
+                                else 255)
+        return width, height, 4, rgba
     return width, height, channels, pixels
 
 
