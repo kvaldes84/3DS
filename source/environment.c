@@ -671,10 +671,10 @@ static void build_long_beach_ground(void)
     /* A continuous city parcel surface now fills the entire circuit footprint.
        The subtle parcel variation keeps the ground readable without a costly
        terrain height field or a high-frequency texture. */
-    const float min_x = -900.0f;
-    const float max_x = 1100.0f;
-    const float min_z = -650.0f;
-    const float max_z = 700.0f;
+    const float min_x = -1450.0f;
+    const float max_x = 850.0f;
+    const float min_z = -200.0f;
+    const float max_z = 900.0f;
     const unsigned columns = 25u;
     const unsigned rows = 18u;
 
@@ -699,9 +699,9 @@ static void build_long_beach_ground(void)
 
     /* Downtown street grid: broad dark asphalt lanes with concrete sidewalks.
        This gives the circuit a city context instead of a floating road island. */
-    for (unsigned road = 0; road < 7u; road++)
+    for (unsigned road = 0; road < 8u; road++)
     {
-        const float x = -750.0f + (float)road * 300.0f;
+        const float x = -1350.0f + (float)road * 300.0f;
         add_world_quad(x - 9.0f, min_z, x + 9.0f, max_z,
                        -0.005f, 0.24f, 0.25f, 0.25f);
         add_world_quad(x - 13.0f, min_z, x - 9.0f, max_z,
@@ -712,7 +712,7 @@ static void build_long_beach_ground(void)
 
     for (unsigned road = 0; road < 5u; road++)
     {
-        const float z = -500.0f + (float)road * 275.0f;
+        const float z = -150.0f + (float)road * 250.0f;
         add_world_quad(min_x, z - 8.0f, max_x, z + 8.0f,
                        -0.004f, 0.25f, 0.26f, 0.26f);
         add_world_quad(min_x, z - 12.0f, max_x, z - 8.0f,
@@ -722,9 +722,9 @@ static void build_long_beach_ground(void)
     }
 
     /* Open concrete apron near the waterfront and a continuous seawall. */
-    add_world_quad(-900.0f, -650.0f, 1100.0f, -615.0f,
+    add_world_quad(-1450.0f, -205.0f, 850.0f, -175.0f,
                    0.012f, 0.58f, 0.56f, 0.50f);
-    add_world_quad(-900.0f, -618.0f, 1100.0f, -613.0f,
+    add_world_quad(-1450.0f, -180.0f, 850.0f, -175.0f,
                    0.12f, 0.43f, 0.45f, 0.45f);
 }
 
@@ -776,34 +776,34 @@ static void build_long_beach_waterfront(void)
 {
     /* Water lies beyond the south-side seawall; the flat plane is deliberately
        simple and can later be replaced with a low-cost animated harbor shader. */
-    add_world_quad(-1100.0f, -1550.0f, 1250.0f, -620.0f,
+    add_world_quad(-1600.0f, -1100.0f, 1000.0f, -180.0f,
                    -0.24f, 0.08f, 0.31f, 0.43f);
-    add_world_quad(-1100.0f, -1000.0f, 1250.0f, -995.0f,
+    add_world_quad(-1600.0f, -650.0f, 1000.0f, -645.0f,
                    -0.22f, 0.10f, 0.34f, 0.46f);
 
     /* Four simple finger piers and crosswalks into the marina basin. */
     for (unsigned pier = 0; pier < 4u; pier++)
     {
-        const float x = -540.0f + (float)pier * 360.0f;
-        add_world_quad(x - 7.0f, -635.0f, x + 7.0f, -865.0f,
+        const float x = -1000.0f + (float)pier * 500.0f;
+        add_world_quad(x - 7.0f, -190.0f, x + 7.0f, -430.0f,
                        0.025f, 0.43f, 0.34f, 0.23f);
-        add_world_quad(x - 9.0f, -642.0f, x + 9.0f, -650.0f,
+        add_world_quad(x - 9.0f, -198.0f, x + 9.0f, -205.0f,
                        0.045f, 0.55f, 0.46f, 0.32f);
     }
 
     /* Palm-lined public waterfront promenade. */
-    for (unsigned palm = 0; palm < 12u; palm++)
+    for (unsigned palm = 0; palm < 14u; palm++)
     {
-        const float x = -760.0f + (float)palm * 150.0f;
-        add_long_beach_palm(x, -590.0f, 10.0f + (float)(palm % 3u),
+        const float x = -1350.0f + (float)palm * 160.0f;
+        add_long_beach_palm(x, -155.0f, 10.0f + (float)(palm % 3u),
                             (palm & 1u) ? 0.65f : -0.45f);
     }
 
     /* Small moored craft provide scale and a readable harbor silhouette. */
-    for (unsigned boat = 0; boat < 5u; boat++)
+    for (unsigned boat = 0; boat < 6u; boat++)
     {
-        const float x = -430.0f + (float)boat * 210.0f;
-        const float z = -760.0f - (float)(boat % 2u) * 92.0f;
+        const float x = -1050.0f + (float)boat * 320.0f;
+        const float z = -285.0f - (float)(boat % 2u) * 115.0f;
         float a[3] = { x - 5.5f, -0.12f, z - 2.0f };
         float b[3] = { x + 5.5f, -0.12f, z - 2.0f };
         float c[3] = { x + 3.6f, -0.12f, z + 5.5f };
@@ -866,41 +866,42 @@ static void add_city_asset_at_distance(const LongBeachAssetVertex* vertices,
 {
     TrackPose pose;
     if (track_sample(distance, 0.0f, &pose))
-        add_city_asset_mesh(vertices, vertex_count, &pose, lateral, scale);
+    {
+        const float north_side = pose.right[2] >= 0.0f ? 1.0f : -1.0f;
+        add_city_asset_mesh(vertices, vertex_count, &pose,
+                            north_side * lateral, scale);
+    }
 }
 
 static void build_long_beach_asset_buildings(void)
 {
-    const float inside = track_get_interior_side();
-
     add_city_asset_at_distance(
         lb_asset_building_a, LB_ASSET_BUILDING_A_VERTEX_COUNT,
-        235.0f, inside * 105.0f, 24.0f);
+        1510.0f, 105.0f, 24.0f);
     add_city_asset_at_distance(
         lb_asset_building_f, LB_ASSET_BUILDING_F_VERTEX_COUNT,
-        760.0f, -inside * 112.0f, 26.0f);
+        1760.0f, 112.0f, 26.0f);
     add_city_asset_at_distance(
         lb_asset_skyscraper_a, LB_ASSET_SKYSCRAPER_A_VERTEX_COUNT,
-        1450.0f, inside * 145.0f, 20.0f);
+        2200.0f, 145.0f, 20.0f);
 
     for (unsigned i = 0; i < 10u; i++)
     {
-        const float distance = 115.0f + (float)i * 292.0f;
-        const float side = (i & 1u) ? -inside : inside;
+        const float distance = 180.0f + (float)i * 292.0f;
         const float scale = 17.0f + (float)(i % 3u);
         add_city_asset_at_distance(
             lb_asset_low_building_wide_a,
             LB_ASSET_LOW_BUILDING_WIDE_A_VERTEX_COUNT,
-            distance, side * (95.0f + (float)(i % 2u) * 28.0f),
+            distance, 95.0f + (float)(i % 2u) * 28.0f,
             scale);
     }
 
     add_city_asset_at_distance(
         lb_asset_low_building_a, LB_ASSET_LOW_BUILDING_A_VERTEX_COUNT,
-        1020.0f, inside * 82.0f, 9.0f);
+        1240.0f, 82.0f, 9.0f);
     add_city_asset_at_distance(
         lb_asset_low_building_f, LB_ASSET_LOW_BUILDING_F_VERTEX_COUNT,
-        1880.0f, -inside * 88.0f, 9.0f);
+        2650.0f, 88.0f, 9.0f);
 }
 
 /* Compact period-inspired waterfront and downtown skyline for the provisional
