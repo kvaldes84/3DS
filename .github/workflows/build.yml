@@ -12,11 +12,13 @@ permissions:
 
 jobs:
   generate-assets:
-    name: Generate Blender vehicle assets
+    name: Generate and audit Blender vehicle assets
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
       - name: Install Blender
         run: |
@@ -24,6 +26,23 @@ jobs:
           sudo apt-get install -y blender python3-numpy libegl1 libgl1-mesa-dri
           blender --version
           blender --background --python-expr "import numpy; print('NumPy:', numpy.__version__)"
+
+      - name: Audit supplied NSX source formats
+        run: |
+          mkdir -p build/audit
+          blender --background --factory-startup \
+            --python tools/asset_pipeline/audit_nsx.py -- \
+            --source-dir assets/source/vehicles/nsx \
+            --output build/audit/nsx-source-audit.json
+          test -s build/audit/nsx-source-audit.json
+
+      - name: Upload NSX source audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsx-source-audit
+          path: build/audit/nsx-source-audit.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Build editable NSX source and Citro3D mesh
         run: |
