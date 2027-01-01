@@ -904,8 +904,8 @@ static void build_long_beach_asset_buildings(void)
         2650.0f, 88.0f, 9.0f);
 }
 
-/* Compact period-inspired waterfront and downtown skyline for the provisional
-   Long Beach layout. Repeated box meshes keep the 3DS vertex budget bounded. */
+/* Long Beach building silhouettes use baked CC0 architectural meshes rather
+   than repeated box-only placeholders. */
 static void build_long_beach_cityscape(void)
 {
     build_long_beach_asset_buildings();
