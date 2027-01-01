@@ -52,6 +52,15 @@ jobs:
           test -s build/nsx-conversion/NSX_3DS_front_three_quarter.png
           grep -q "NSX_PAINT_VERTEX_COUNT" source/nsx_asset.h
 
+      - name: Upload untouched NSX source inspection views
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsx-source-inspection
+          path: build/nsx-source-preview/NSX_source_*.png
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload converted NSX runtime mesh and previews
         uses: actions/upload-artifact@v4
         with:
