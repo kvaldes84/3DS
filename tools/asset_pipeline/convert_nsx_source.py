@@ -177,10 +177,15 @@ def set_decimation(objects, depsgraph, report):
 
 def export_header(objects, depsgraph, bounds, header_path, report):
     minimum, maximum = bounds
-    width = maximum.x - minimum.x
-    if width <= 0.0001:
-        raise RuntimeError("Source model has an invalid width.")
-    scale = 1.8 / width
+    source_width = maximum.x - minimum.x
+    source_length = maximum.y - minimum.y
+    source_height = maximum.z - minimum.z
+    if min(source_width, source_length, source_height) <= 0.0001:
+        raise RuntimeError("Source model has invalid dimensions.")
+    # Match the official 1991 NSX factory dimensions used by the game.
+    scale_x = 1.810 / source_width
+    scale_y = 1.170 / source_height
+    scale_z = 4.405 / source_length
     center_x = (minimum.x + maximum.x) * 0.5
     center_y = (minimum.y + maximum.y) * 0.5
     groups = {PAINT: [], MATTE: [], GLASS: []}
@@ -210,9 +215,9 @@ def export_header(objects, depsgraph, bounds, header_path, report):
                 if normal.length > 0.00001:
                     normal.normalize()
                 position = (
-                    (world.x - center_x) * scale,
-                    (world.z - minimum.z) * scale,
-                    -(world.y - center_y) * scale,
+                    (world.x - center_x) * scale_x,
+                    (world.z - minimum.z) * scale_y,
+                    -(world.y - center_y) * scale_z,
                 )
                 normal_game = (normal.x, normal.z, -normal.y)
                 color = base_color
@@ -253,8 +258,16 @@ def export_header(objects, depsgraph, bounds, header_path, report):
         "source_bounds_min": [round(float(v), 6) for v in minimum],
         "source_bounds_max": [round(float(v), 6) for v in maximum],
         "source_dimensions": [round(float(maximum[i] - minimum[i]), 6) for i in range(3)],
-        "target_width_m": 1.8,
-        "scale": round(scale, 7),
+        "target_dimensions_m": {
+            "width": 1.810,
+            "height": 1.170,
+            "length": 4.405,
+        },
+        "axis_scales": {
+            "width": round(scale_x, 7),
+            "height": round(scale_y, 7),
+            "length": round(scale_z, 7),
+        },
         "source_forward_axis": "-Y",
         "game_forward_axis": "+Z",
     }
