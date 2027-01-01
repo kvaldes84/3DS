@@ -31,9 +31,9 @@ jobs:
       - name: Render untouched NSX source inspection views
         run: |
           mkdir -p build/nsx-source-preview
-          LIBGL_ALWAYS_SOFTWARE=1 blender --background --factory-startup \\
-            --python tools/asset_pipeline/preview_nsx_source.py -- \\
-            --source assets/source/vehicles/nsx/nsx.blend \\
+          LIBGL_ALWAYS_SOFTWARE=1 blender --background --factory-startup \
+            --python tools/asset_pipeline/preview_nsx_source.py -- \
+            --source assets/source/vehicles/nsx/nsx.blend \
             --output-dir build/nsx-source-preview
           test -s build/nsx-source-preview/NSX_source_front_three_quarter.png
           test -s build/nsx-source-preview/NSX_source_side.png
