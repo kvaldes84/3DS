@@ -22,7 +22,7 @@ The source filenames are preserved as uploaded: `nsx.blend`, `.glb.glb`, `fbx.fb
 7. Generate converted-model preview images and a JSON conversion report as CI artifacts.
 8. Compile the `.3dsx` using the generated header.
 
-The first geometry budget targets approximately 10,000 triangles before per-object minimums, with a hard 45,000-vertex export limit. The scene vertex buffer was increased to 65,536 entries to accommodate the converted car alongside the existing environment. This is a starting budget for New Nintendo 3DS hardware, not a permanent ceiling; visual and performance testing will determine later adjustments.
+The first geometry budget targets approximately 12,000 triangles before per-object minimums, with a hard 52,000-vertex export limit. The scene vertex buffer has 81,920 entries to accommodate the detailed car alongside the existing environment. This is a starting budget for New Nintendo 3DS hardware, not a permanent ceiling; visual and performance testing will determine later adjustments.
 
 ## Material and renderer limitations
 
