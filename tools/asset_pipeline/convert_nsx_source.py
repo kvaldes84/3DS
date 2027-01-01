@@ -19,7 +19,7 @@ from mathutils import Vector
 
 PAINT_MATERIAL_NAMES = {"material.011"}
 GLASS_MATERIAL_NAMES = {"material.006", "material.007", "material.019"}
-TARGET_TRIANGLES = 17500
+TARGET_TRIANGLES = 6899
 MIN_OBJECT_TRIANGLES = 12
 PAINT = "paint"
 MATTE = "matte"
@@ -213,7 +213,7 @@ def set_decimation(objects, depsgraph, report):
 
     minimum_total = sum(minimums.values())
     if minimum_total >= TARGET_TRIANGLES:
-        raise RuntimeError("Component minimums exceed the provisional NSX export target.")
+        raise RuntimeError("Component minimums exceed the hard NSX export ceiling.")
 
     weights = {
         name: (count ** 0.55) * priorities[name]
@@ -341,7 +341,7 @@ def set_decimation(objects, depsgraph, report):
             "over_budget_components": over_budget,
         }, sort_keys=True))
         raise RuntimeError(
-            "Final evaluated model exceeds the provisional asset target: {} > {}".format(
+            "Final evaluated model exceeds the hard asset ceiling: {} > {}".format(
                 actual_total, TARGET_TRIANGLES
             )
         )
@@ -465,7 +465,7 @@ def export_header(objects, depsgraph, bounds, header_path, report):
         output.write("#endif\n")
     if output_triangles > TARGET_TRIANGLES:
         raise RuntimeError(
-            "Exported triangle count exceeds the provisional asset target: {} > {}".format(
+            "Exported triangle count exceeds the hard asset ceiling: {} > {}".format(
                 output_triangles, TARGET_TRIANGLES
             )
         )
