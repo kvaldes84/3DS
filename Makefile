@@ -18,6 +18,10 @@ GRAPHICS    := gfx
 GFXBUILD    := $(BUILD)
 ROMFS       := romfs
 ASSET_HEADER := assets/source/vehicles/nsx/nsx_model.h
+CITY_ASSET_ROOT := assets/source/environment/kenney-city-kit-commercial
+CITY_ASSET_HEADER := source/long_beach_city_assets.h
+CITY_ASSET_CONVERTER := tools/asset_pipeline/convert_kenney_city.py
+CITY_ASSET_FILES := $(wildcard $(CITY_ASSET_ROOT)/*.glb)
 
 APP_TITLE       := ArcadeRacer
 APP_DESCRIPTION := 3D arcade racing game
@@ -113,7 +117,7 @@ endif
 
 .PHONY: all clean
 
-all: $(ASSET_HEADER) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
+all: $(ASSET_HEADER) $(CITY_ASSET_HEADER) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 $(BUILD):
@@ -131,7 +135,7 @@ endif
 
 clean:
 	@echo "Cleaning ArcadeRacer build outputs..."
-	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD)
+	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD) $(CITY_ASSET_HEADER)
 
 $(GFXBUILD)/%.t3x $(BUILD)/%.h : %.t3s
 	@echo $(notdir $<)
