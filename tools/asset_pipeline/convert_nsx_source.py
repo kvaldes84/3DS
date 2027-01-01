@@ -168,6 +168,7 @@ def set_decimation(objects, depsgraph, report):
     minimums = {}
     wheel_flags = {}
     texture_sensitive = {}
+    material_boundaries = {}
     total = 0
 
     for obj in objects:
@@ -177,6 +178,8 @@ def set_decimation(objects, depsgraph, report):
         mesh = evaluated.to_mesh()
         mesh.calc_loop_triangles()
         count = len(mesh.loop_triangles)
+        used_material_indices = {poly.material_index for poly in mesh.polygons}
+        material_boundaries[obj.name] = len(used_material_indices) > 1
         evaluated.to_mesh_clear()
         if not count:
             continue
@@ -243,6 +246,10 @@ def set_decimation(objects, depsgraph, report):
     for obj in objects:
         if obj.name not in source_counts:
             continue
+        # Decimate requires more than three input faces. Tiny source pieces
+        # are already below any useful reduction threshold; leave them intact.
+        if source_counts[obj.name] <= 3:
+            continue
         planar = obj.modifiers.new("3DS conservative planar cleanup", "DECIMATE")
         planar.decimate_type = "DISSOLVE"
         planar.angle_limit = math.radians(
@@ -252,10 +259,14 @@ def set_decimation(objects, depsgraph, report):
         # actually baked. Untextured geometry keeps material and sharp borders.
         if texture_sensitive[obj.name]:
             planar.delimit = {"MATERIAL", "SEAM", "SHARP", "UV"}
-        elif wheel_flags[obj.name] or source_counts[obj.name] >= 100000:
+        elif material_boundaries[obj.name]:
             planar.delimit = {"MATERIAL", "SHARP"}
+        elif wheel_flags[obj.name] or source_counts[obj.name] >= 100000:
+            planar.delimit = {"SHARP"}
         else:
-            planar.delimit = {"MATERIAL"}
+            # A single-material, untextured object has no material boundary
+            # to protect; allowing dissolve across coplanar edges is safe.
+            planar.delimit = set()
         planar_modifiers[obj.name] = planar
 
     bpy.context.view_layer.update()
@@ -275,6 +286,8 @@ def set_decimation(objects, depsgraph, report):
         if obj.name not in source_counts:
             continue
         available_triangles = planar_counts[obj.name]
+        if source_counts[obj.name] <= 3:
+            continue
         collapse = obj.modifiers.new("3DS weighted component budget", "DECIMATE")
         collapse.decimate_type = "COLLAPSE"
         collapse.ratio = (
@@ -284,12 +297,14 @@ def set_decimation(objects, depsgraph, report):
         collapse.use_collapse_triangulate = True
         if texture_sensitive[obj.name]:
             collapse.delimit = {"MATERIAL", "SEAM", "SHARP", "UV"}
-        elif wheel_flags[obj.name] or source_counts[obj.name] >= 100000:
+        elif material_boundaries[obj.name]:
             collapse.delimit = {"MATERIAL", "SHARP"}
+        elif wheel_flags[obj.name] or source_counts[obj.name] >= 100000:
+            collapse.delimit = {"SHARP"}
         else:
-            # Non-hero details may collapse across sharp flags; material
-            # borders remain locked so separate finishes do not bleed together.
-            collapse.delimit = {"MATERIAL"}
+            # No texture or material split exists on this object, so allowing
+            # collapses across material boundaries cannot mix finishes.
+            collapse.delimit = set()
         collapse_modifiers[obj.name] = collapse
 
     def evaluated_triangle_counts():
@@ -312,7 +327,7 @@ def set_decimation(objects, depsgraph, report):
     # Escalate to the main body only if the remaining geometry still exceeds
     # the hard cap. The final fallback may trim wheel parts slightly, but never
     # silently exceed the selected asset target.
-    priority_stages = (0.8, 1.2, 3.0, 5.0)
+    priority_stages = (0.8, 1.2, 3.0, 5.0, 7.0)
     for priority_limit in priority_stages:
         while actual_total > TARGET_TRIANGLES and adjustment_passes < 48:
             candidates = [
@@ -357,6 +372,7 @@ def set_decimation(objects, depsgraph, report):
             "component_priority": priorities[obj.name],
             "wheel_component_candidate": wheel_flags[obj.name],
             "texture_sensitive": texture_sensitive[obj.name],
+            "multiple_used_materials": material_boundaries[obj.name],
             "source_materials": [
                 slot.material.name if slot.material else None
                 for slot in obj.material_slots
