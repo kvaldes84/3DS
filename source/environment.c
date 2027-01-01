@@ -1278,12 +1278,33 @@ static void build_long_beach_lagoon_and_boardwalk(void)
                   0.46f, 0.47f, 0.44f);
 }
 
+static void build_long_beach_parking_lot(void)
+{
+    /* Service parking and access drive shown on the 1981 hotel/boardwalk plan. */
+    add_world_quad(-565.0f, 62.0f, -410.0f, 150.0f,
+                   0.015f, 0.22f, 0.23f, 0.23f);
+    add_world_quad(-580.0f, 50.0f, -395.0f, 62.0f,
+                   0.018f, 0.27f, 0.28f, 0.28f);
+
+    for (unsigned stall = 0; stall < 11u; stall++)
+    {
+        const float x = -555.0f + (float)stall * 13.0f;
+        add_world_quad(x, 72.0f, x + 0.18f, 140.0f,
+                       0.035f, 0.84f, 0.82f, 0.74f);
+    }
+    add_world_quad(-555.0f, 72.0f, -415.0f, 72.18f,
+                   0.035f, 0.84f, 0.82f, 0.74f);
+    add_world_quad(-555.0f, 139.8f, -415.0f, 140.0f,
+                   0.035f, 0.84f, 0.82f, 0.74f);
+}
+
 static void build_long_beach_civic_complex(void)
 {
     build_long_beach_hyatt_regency();
     build_long_beach_convention_center();
     build_long_beach_arena();
     build_long_beach_lagoon_and_boardwalk();
+    build_long_beach_parking_lot();
 }
 
 static void build_long_beach_track_landmarks(void)
