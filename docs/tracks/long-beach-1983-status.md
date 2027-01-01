@@ -10,9 +10,9 @@ The Long Beach 1983 route is a map-traced arcade approximation. The source map i
 - Route uses 36 control points, clockwise, scaled to the documented 3,275 m centreline target.
 - Route JSON records approximate landmark distances and the source map URL.
 - Continuous urban land mesh covers the route and surrounding city blocks; street grid, sidewalks, waterfront apron, seawall, harbor water, piers, palms and small craft are included.
-- Kenney City Kit (Commercial) CC0 source models are stored under `assets/source/environment/kenney-city-kit-commercial/`.
-- Build-time converter samples the embedded GLB colormap and bakes the selected models to vertex colours; GLB/PBR loading is not performed at runtime.
-- Long Beach skyline now uses detailed architectural meshes rather than repeated box-only buildings.
+- Kenney City Kit (Commercial) CC0 building models, City Kit (Roads) streetlights/traffic signals, Nature Kit palms and Watercraft Kit speedboats are stored under `assets/source/environment/` with pack-specific license records.
+- Build-time converter handles embedded GLB colormaps and simple base-colour materials, baking all selected models to vertex colours; GLB/PBR loading is not performed at runtime.
+- Long Beach skyline and waterfront now use detailed source-backed architectural and prop meshes rather than box-only buildings and primitive boat/palm stand-ins.
 - North Ridge retains its separate terrain/environment generation.
 - GPU cache flush remains in place for the uploaded track vertex buffer.
 
@@ -27,9 +27,9 @@ Research and source links are recorded in `docs/tracks/long-beach-1983-environme
 
 ## Validation status
 
-- Previous graphical menu, GPU cache-flush and asset-import build passed in GitHub Actions run #248.
-- The converter reported 6 source models baked successfully: 1,252, 1,794, 1,292, 188, 88 and 156 triangles respectively.
-- The updated 36-point route and aligned ground/waterfront still require a fresh CI build.
+- Previous graphical menu, GPU cache-flush, initial city ground and six-building asset-import build passed in GitHub Actions run #248.
+- The expanded converter now handles ten source models across four CC0 Kenney packs; the expanded asset build is pending.
+- The updated 36-point route, aligned terrain and added city/waterfront props require a fresh CI build.
 - The owner's Azahar test confirmed the previous menu and bottom HUD work, but showed top-screen corruption on the earlier Long Beach scene. The cache flush fix has compiled but still needs a fresh Azahar test.
 - The new ground, asset-based buildings, and corrected route have not yet been visually validated in Azahar.
 - Physical New Nintendo 3DS XL testing and full-scene frame pacing remain outstanding.
