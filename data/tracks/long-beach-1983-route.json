@@ -4,7 +4,7 @@
   "length_tolerance_m": 35,
   "direction": "clockwise",
   "coordinate_convention": "x-east-z-north",
-  "status": "map-traced arcade approximation scaled to the documented 3,275 m length; schematic source map, not a surveyed trace",
+  "status": "map-traced arcade approximation; 1983 west hairpin bypassed in favour of Linden kink and Pine Avenue transition; schematic source map, not a surveyed trace",
   "source_map": "https://www.racingcircuits.info/assets/images/maps/North%20America/USA/Long%20Beach/LongBeach-83.png",
   "control_points": [
     [
@@ -12,144 +12,144 @@
       0
     ],
     [
-      -81.741,
-      -40.002
+      -89.788,
+      -16.033
     ],
     [
-      -169.785,
-      -63.183
+      -180.909,
+      -20.798
     ],
     [
-      -260.491,
-      -71.555
+      -272.106,
+      -17.261
     ],
     [
-      -351.548,
-      -68.09
+      -362.863,
+      -7.542
     ],
     [
-      -441.814,
-      -55.476
+      -452.998,
+      6.873
     ],
     [
-      -530.824,
-      -35.816
+      -542.481,
+      24.914
     ],
     [
-      -618.468,
-      -10.734
+      -631.356,
+      45.757
     ],
     [
-      -704.797,
-      18.568
+      -719.697,
+      68.761
     ],
     [
-      -789.949,
-      51.138
+      -807.607,
+      93.363
     ],
     [
-      -874.12,
-      86.172
+      -895.21,
+      119.038
     ],
     [
-      -960.555,
-      111.743
+      -974.903,
+      156.525
     ],
     [
-      -1020.012,
-      178.902
+      -997.996,
+      243.75
     ],
     [
-      -1029.045,
-      268.148
+      -978.817,
+      332.03
     ],
     [
-      -984.236,
-      345.858
+      -900.841,
+      363.454
     ],
     [
-      -902.474,
-      382.753
+      -818.27,
+      401.811
     ],
     [
-      -814.896,
-      363.953
+      -739.772,
+      448.394
     ],
     [
-      -727.192,
-      386.372
+      -654.873,
+      480.911
     ],
     [
-      -643.904,
-      423.424
+      -564.683,
+      475.501
     ],
     [
-      -555.146,
-      441.761
+      -473.418,
+      477.391
     ],
     [
-      -464.193,
-      439.892
+      -382.13,
+      477.438
     ],
     [
-      -373.023,
-      440.411
+      -290.849,
+      476.254
     ],
     [
-      -281.855,
-      439.431
+      -199.578,
+      474.473
     ],
     [
-      -190.699,
-      437.695
+      -108.306,
+      472.756
     ],
     [
-      -99.541,
-      435.97
+      -17.023,
+      471.814
     ],
     [
-      -8.373,
-      435.089
+      74.262,
+      472.438
     ],
     [
-      82.794,
-      435.982
+      165.494,
+      475.528
     ],
     [
-      173.884,
-      439.729
+      256.535,
+      482.146
     ],
     [
-      264.706,
-      447.607
+      345.761,
+      472.451
     ],
     [
-      348.395,
-      416.615
+      410.46,
+      410.397
     ],
     [
-      391.434,
-      338.429
+      423.679,
+      321.732
     ],
     [
-      372.849,
-      251.136
+      379.895,
+      243.507
     ],
     [
-      301.695,
-      197.261
+      297.406,
+      208.412
     ],
     [
-      219.937,
-      162.229
+      220.085,
+      162.58
     ],
     [
-      147.367,
-      107.054
+      147.931,
+      106.665
     ],
     [
-      75.634,
-      50.783
+      75.956,
+      50.517
     ]
   ],
   "landmarks": [
@@ -158,19 +158,19 @@
       "distance_m_approx": 0
     },
     {
-      "name": "Bridgestone Bend and Shoreline Drive sweep",
-      "distance_m_approx": 550
+      "name": "Bridgestone Bridge and Shoreline Drive sweep",
+      "distance_m_approx": 560
     },
     {
-      "name": "West-end hairpin / Indy Left complex",
+      "name": "Linden Avenue kink / Pine Avenue transition",
       "distance_m_approx": 1120
     },
     {
-      "name": "Pine Avenue / Michelob section",
+      "name": "Michelob Corner and Michelob Bridge",
       "distance_m_approx": 1450
     },
     {
-      "name": "Hyatt garage and Convention Center underpass",
+      "name": "Hyatt Hotel garage and Convention Center underpass",
       "distance_m_approx": 1690
     },
     {
