@@ -8,6 +8,7 @@ Source material colors and image textures are sampled into per-corner colors;
 the existing renderer supplies its low-cost paint/glass matcap response.
 """
 import argparse
+import colorsys
 import json
 import math
 import os
@@ -89,7 +90,7 @@ def classify_material(material):
     if name in GLASS_MATERIAL_NAMES or any(
             token in name for token in ("glass", "window", "windshield", "glazing")):
         return GLASS
-    if alpha < 0.96:
+    if alpha < 0.96 or transmission > 0.25:
         return GLASS
     if name in PAINT_MATERIAL_NAMES or any(
             token in name for token in ("carpaint", "body_paint", "paint_body")):
@@ -104,16 +105,40 @@ def image_pixels(image, cache):
 
 
 def sample_image(image, uv, cache):
+    """Bilinearly sample the packed source image with repeat addressing."""
     width, height = int(image.size[0]), int(image.size[1])
     if width <= 0 or height <= 0:
         return None
     pixels = image_pixels(image, cache)
-    u = float(uv[0]) % 1.0
-    v = float(uv[1]) % 1.0
-    x = min(width - 1, max(0, int(u * (width - 1))))
-    y = min(height - 1, max(0, int((1.0 - v) * (height - 1))))
-    index = (y * width + x) * 4
-    return tuple(float(pixels[index + channel]) for channel in range(4))
+    x = (float(uv[0]) % 1.0) * width - 0.5
+    y = (1.0 - (float(uv[1]) % 1.0)) * height - 0.5
+    x0, y0 = math.floor(x), math.floor(y)
+    tx, ty = x - x0, y - y0
+
+    def texel(px, py):
+        px %= width
+        py %= height
+        index = (py * width + px) * 4
+        return tuple(float(pixels[index + channel]) for channel in range(4))
+
+    c00, c10 = texel(x0, y0), texel(x0 + 1, y0)
+    c01, c11 = texel(x0, y0 + 1), texel(x0 + 1, y0 + 1)
+    return tuple(
+        (c00[i] * (1.0 - tx) + c10[i] * tx) * (1.0 - ty) +
+        (c01[i] * (1.0 - tx) + c11[i] * tx) * ty
+        for i in range(4)
+    )
+
+
+def convert_paint_to_blue(color):
+    """Retain source luminance while remapping saturated paint to NSX blue."""
+    red, green, blue = (min(1.0, max(0.0, float(v))) for v in color[:3])
+    hue, saturation, value = colorsys.rgb_to_hsv(red, green, blue)
+    if saturation < 0.12:
+        return (red, green, blue, float(color[3]) if len(color) > 3 else 1.0)
+    saturation = max(0.68, saturation)
+    result = colorsys.hsv_to_rgb(0.605, saturation, value)
+    return (*result, float(color[3]) if len(color) > 3 else 1.0)
 
 
 def world_bounds(objects, depsgraph):
@@ -141,6 +166,7 @@ def set_decimation(objects, depsgraph, report):
     source_counts = {}
     priorities = {}
     minimums = {}
+    wheel_flags = {}
     total = 0
 
     for obj in objects:
@@ -163,18 +189,19 @@ def set_decimation(objects, depsgraph, report):
             long_axis / max(middle, 0.0001) < 1.28 and
             middle / max(thin, 0.0001) > 1.65
         )
+        wheel_flags[obj.name] = wheel_like
         if wheel_like:
-            priorities[obj.name] = 2.4
-            minimums[obj.name] = 180
+            priorities[obj.name] = 4.2
+            minimums[obj.name] = min(300, count)
         elif count >= 100000:
-            priorities[obj.name] = 2.8
-            minimums[obj.name] = 1000
+            priorities[obj.name] = 2.1
+            minimums[obj.name] = 900
         elif count >= 10000:
-            priorities[obj.name] = 1.35
-            minimums[obj.name] = 80
+            priorities[obj.name] = 1.10
+            minimums[obj.name] = 72
         else:
-            priorities[obj.name] = 0.65
-            minimums[obj.name] = min(24, count)
+            priorities[obj.name] = 0.55
+            minimums[obj.name] = min(20, count)
 
     if total == 0:
         raise RuntimeError("No source triangles were found.")
@@ -213,7 +240,7 @@ def set_decimation(objects, depsgraph, report):
             continue
         planar = obj.modifiers.new("3DS conservative planar cleanup", "DECIMATE")
         planar.decimate_type = "DISSOLVE"
-        planar.angle_limit = math.radians(0.25)
+        planar.angle_limit = math.radians(2.0 if wheel_flags[obj.name] else 0.25)
         planar.delimit = {"MATERIAL", "SEAM", "SHARP", "UV"}
         planar_modifiers[obj.name] = planar
 
@@ -260,10 +287,17 @@ def set_decimation(objects, depsgraph, report):
 
     actual_counts, actual_total = evaluated_triangle_counts()
     adjustment_passes = 0
-    while actual_total > TARGET_TRIANGLES and adjustment_passes < 16:
-        factor = min(0.96, (TARGET_TRIANGLES / float(actual_total)) * 0.985)
-        for modifier in collapse_modifiers.values():
-            modifier.ratio = max(0.0001, modifier.ratio * factor)
+    while actual_total > TARGET_TRIANGLES and adjustment_passes < 24:
+        changed = False
+        for name, modifier in collapse_modifiers.items():
+            current = actual_counts[name]
+            target = targets[name]
+            if current > target and current > 0:
+                factor = max(0.55, (target / float(current)) * 0.975)
+                modifier.ratio = max(0.0001, modifier.ratio * factor)
+                changed = True
+        if not changed:
+            break
         actual_counts, actual_total = evaluated_triangle_counts()
         adjustment_passes += 1
 
@@ -283,6 +317,7 @@ def set_decimation(objects, depsgraph, report):
             "allocated_triangles": targets[obj.name],
             "evaluated_triangles": actual_counts[obj.name],
             "component_priority": priorities[obj.name],
+            "wheel_component_candidate": wheel_flags[obj.name],
             "source_dimensions": [
                 round(float(value), 6) for value in obj.dimensions
             ],
@@ -297,8 +332,9 @@ def set_decimation(objects, depsgraph, report):
     report["evaluated_triangle_count"] = actual_total
     report["budget_adjustment_passes"] = adjustment_passes
     report["reduction_method"] = (
-        "0.25-degree planar dissolve preserving material, seam, sharp and UV "
-        "boundaries; weighted collapse ratios calculated from post-planar counts"
+        "component-weighted collapse with 0.25-degree body/detail planar dissolve "
+        "and 2-degree wheel-part planar dissolve; preserve material, seam, sharp "
+        "and UV boundaries; over-budget components are corrected independently"
     )
 
 
@@ -352,6 +388,8 @@ def export_header(objects, depsgraph, bounds, header_path, report):
                     sampled = sample_image(image, uv_data[loop_index].uv, pixel_cache)
                     if sampled is not None:
                         color = sampled
+                if category == PAINT:
+                    color = convert_paint_to_blue(color)
                 groups[category].append((position, normal_game, color))
             output_triangles += 1
         evaluated.to_mesh_clear()
@@ -390,6 +428,9 @@ def export_header(objects, depsgraph, bounds, header_path, report):
         )
     report["output_triangle_count"] = output_triangles
     report["output_vertex_count"] = total_vertices
+    report["estimated_runtime_vertex_bytes"] = total_vertices * 36
+    report["paint_color_transform"] = "saturated paint texels remapped to cobalt blue (HSV hue 0.605), luminance retained"
+    report["texture_bake"] = "packed source image bilinearly sampled into per-corner vertex colors; no runtime image decoder required"
     report["groups"] = {name: len(vertices) for name, vertices in groups.items()}
     report["normalization"] = {
         "source_bounds_min": [round(float(v), 6) for v in minimum],
@@ -416,7 +457,9 @@ def render_preview(scene, bounds, output_dir):
     # Workbench uses diffuse_color rather than the Principled base-color socket.
     # Mirror the source's simple Principled colors for a useful converted preview.
     for material in bpy.data.materials:
-        if material.use_nodes and material.node_tree:
+        if classify_material(material) == PAINT:
+            material.diffuse_color = (0.025, 0.12, 0.62, 1.0)
+        elif material.use_nodes and material.node_tree:
             principled = next((node for node in material.node_tree.nodes
                                if node.type == "BSDF_PRINCIPLED"), None)
             if principled:
