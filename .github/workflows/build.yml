@@ -21,6 +21,18 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Verify and inspect supplied low-poly NSX OBJ
+        run: |
+          test -s assets/source/vehicles/nsx/nsx_lowpoly.obj
+          ! head -c 256 assets/source/vehicles/nsx/nsx_lowpoly.obj | grep -q "git-lfs.github.com/spec"
+          mkdir -p build/nsx-lowpoly-inspection
+          LIBGL_ALWAYS_SOFTWARE=1 blender --background --factory-startup \
+            --python tools/asset_pipeline/inspect_nsx_lowpoly.py -- \
+            --source assets/source/vehicles/nsx/nsx_lowpoly.obj \
+            --output-dir build/nsx-lowpoly-inspection
 
       - name: Install Blender
         run: |
@@ -51,6 +63,15 @@ jobs:
           test -s build/nsx-conversion/nsx-conversion.json
           test -s build/nsx-conversion/NSX_3DS_front_three_quarter.png
           grep -q "NSX_PAINT_VERTEX_COUNT" source/nsx_asset.h
+
+      - name: Upload low-poly NSX inspection results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsx-lowpoly-inspection
+          path: build/nsx-lowpoly-inspection/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload untouched NSX source inspection views
         if: always()
