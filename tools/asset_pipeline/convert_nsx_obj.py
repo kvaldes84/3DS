@@ -214,6 +214,16 @@ def restore_source_materials(objects, source_materials, report):
                for obj in objects for slot in obj.material_slots):
         raise RuntimeError("No OBJ material mapped to an NSX glass material.")
 
+    # The source materials were temporarily renamed before OBJ import so the
+    # importer could create materials with the OBJ's exact original labels.
+    # All imported slots now point at the authoritative source materials.
+    for material in list(bpy.data.materials):
+        if not material.name.startswith("__NSX_SOURCE__") and material.users == 0:
+            bpy.data.materials.remove(material)
+    for original_name, material in source_materials.items():
+        material.name = original_name
+    report["source_material_names_restored"] = True
+
 
 def export_mesh(objects, bounds, header_path, report):
     lo, hi = bounds
@@ -377,6 +387,10 @@ def main():
 
     bpy.ops.wm.open_mainfile(filepath=blend_path)
     source_materials = {mat.name.lower(): mat for mat in bpy.data.materials}
+    # Avoid Blender's .001/.002 collision renaming during OBJ import. Keep
+    # the original names as dictionary keys, then restore them after remapping.
+    for material in source_materials.values():
+        material.name = "__NSX_SOURCE__" + material.name
     source_meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     for obj in source_meshes:
         obj.hide_render = True
