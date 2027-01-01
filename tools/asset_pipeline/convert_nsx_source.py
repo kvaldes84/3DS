@@ -249,7 +249,7 @@ def export_header(objects, depsgraph, bounds, header_path, report):
                 position_values = ",".join("{:.6f}f".format(value) for value in position)
                 normal_values = ",".join("{:.6f}f".format(value) for value in normal)
                 color_values = ",".join("{:.6f}f".format(value) for value in color[:3])
-                output.write("{{{" + position_values + "},{" + normal_values +
+                output.write("{{" + position_values + "},{" + normal_values +
                              "},{" + color_values + "}},\n")
             output.write("};\n")
             output.write("#define NSX_{}_VERTEX_COUNT {}u\n".format(
