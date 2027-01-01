@@ -152,6 +152,52 @@ static const TrackDefinition long_beach_circuit =
     TRACK_SAMPLES_PER_SPAN
 };
 
+/*
+ * Laguna Seca, 1987-era original nine-turn course.
+ * The 1988 infield extension is intentionally omitted. This is a map-led
+ * arcade reconstruction at the documented original 1.9-mile scale; the
+ * control-point elevations preserve the climb to the Corkscrew and its
+ * steep two-stage descent. Coordinates and elevation offsets are metres.
+ */
+static const TrackControlPoint laguna_seca_control_points[] =
+{
+    { -206.148f, 0.00f, -412.295f },
+    { 80.169f, 0.00f, -412.295f },
+    { -45.811f, 0.00f, -412.295f },
+    { -148.884f, 2.00f, -395.116f },
+    { -240.506f, 5.00f, -349.306f },
+    { -297.769f, 9.00f, -280.590f },
+    { -326.401f, 14.00f, -188.969f },
+    { -383.664f, 18.00f, -108.800f },
+    { -440.927f, 25.00f, -34.358f },
+    { -463.832f, 43.00f, 51.537f },
+    { -440.927f, 38.00f, 148.884f },
+    { -377.937f, 33.00f, 234.779f },
+    { -280.590f, 29.00f, 280.590f },
+    { -148.884f, 25.00f, 263.411f },
+    { 0.000f, 21.00f, 194.695f },
+    { 148.884f, 17.00f, 108.800f },
+    { 286.316f, 13.00f, 22.905f },
+    { 383.664f, 9.00f, -45.811f },
+    { 418.022f, 6.00f, -137.432f },
+    { 400.843f, 4.00f, -251.958f },
+    { 332.127f, 2.00f, -343.580f },
+    { 217.600f, 1.00f, -400.843f },
+    { 80.169f, 0.00f, -412.295f },
+    { -68.716f, 0.00f, -412.295f }
+};
+
+static const TrackDefinition laguna_seca_circuit =
+{
+    "laguna_seca_1987",
+    "Laguna Seca 1987",
+    laguna_seca_control_points,
+    sizeof(laguna_seca_control_points) / sizeof(laguna_seca_control_points[0]),
+    12.0f,
+    3.0f,
+    TRACK_SAMPLES_PER_SPAN
+};
+
 static const TrackDefinition* active_track = &north_ridge_circuit;
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
@@ -199,7 +245,8 @@ static float catmull_rom_second_derivative(float p0, float p1,
 float track_ground_height(float x, float z)
 {
     if (active_track != NULL &&
-        strcmp(active_track->id, "long_beach_1983") == 0)
+        (strcmp(active_track->id, "long_beach_1983") == 0 ||
+         strcmp(active_track->id, "laguna_seca_1987") == 0))
         return 0.0f;
 
     return 5.0f * sinf(x * 0.0017f) +
@@ -327,7 +374,8 @@ static bool build_samples(void)
         TrackSample* sample = &track_samples[i];
         sample->x = catmull_rom(p0->x, p1->x, p2->x, p3->x, t);
         sample->z = catmull_rom(p0->z, p1->z, p2->z, p3->z, t);
-        sample->y = track_ground_height(sample->x, sample->z) + 0.50f;
+        sample->y = track_ground_height(sample->x, sample->z) +
+                    catmull_rom(p0->y, p1->y, p2->y, p3->y, t) + 0.50f;
 
         const float dx = catmull_rom_derivative(
             p0->x, p1->x, p2->x, p3->x, t);
@@ -502,6 +550,8 @@ bool track_select(const char* track_id)
         active_track = &north_ridge_circuit;
     else if (strcmp(track_id, "long_beach_1983") == 0)
         active_track = &long_beach_circuit;
+    else if (strcmp(track_id, "laguna_seca_1987") == 0)
+        active_track = &laguna_seca_circuit;
     else
         return false;
 
@@ -519,10 +569,13 @@ bool track_init(void)
 
     build_distance_table();
 
-    /* A centreline shorter than this would violate the requested 2-mile lap
-       even before allowing for the shorter racing trajectory. */
-    if (track_length - TRACK_PI * TRACK_ROAD_WIDTH <
-        TRACK_MINIMUM_RACING_LINE_METRES)
+    /* North Ridge retains its 2-mile-plus design requirement. Laguna Seca
+       deliberately uses the historic 1.9-mile pre-1988 configuration. */
+    const float minimum_length =
+        strcmp(active_track->id, "laguna_seca_1987") == 0
+            ? 2900.0f
+            : TRACK_MINIMUM_RACING_LINE_METRES;
+    if (track_length - TRACK_PI * TRACK_ROAD_WIDTH < minimum_length)
         return false;
 
     if (!build_mesh())
