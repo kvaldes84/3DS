@@ -125,6 +125,8 @@ def classify(material):
     if material is None:
         return MATTE
     name = canonical_name(material.name).lower()
+    if name.startswith("__nsx_source__"):
+        name = name[len("__nsx_source__"):]
     if name in GLASS_NAMES or any(x in name for x in ("glass", "window", "windshield", "glazing")):
         return GLASS
     alpha = float(material.diffuse_color[3])
@@ -198,7 +200,7 @@ def restore_source_materials(objects, source_materials, report):
             source = source_materials.get(raw.lower()) or source_materials.get(base.lower())
             if source is not None:
                 slot.material = source
-                mapping[raw] = source.name
+                mapping[raw] = source.name[len("__NSX_SOURCE__"):] if source.name.startswith("__NSX_SOURCE__") else source.name
             else:
                 unmatched.append({"object": obj.name, "material": raw})
     report["material_mapping"] = mapping
