@@ -8,6 +8,7 @@ Source material colors and image textures are sampled into per-corner colors;
 the existing renderer supplies its low-cost paint/glass matcap response.
 """
 import argparse
+import bmesh
 import colorsys
 import json
 import math
@@ -154,6 +155,58 @@ def world_bounds(objects, depsgraph):
     minimum = Vector(tuple(min(point[i] for point in points) for i in range(3)))
     maximum = Vector(tuple(max(point[i] for point in points) for i in range(3)))
     return minimum, maximum
+
+
+def cleanup_source_meshes(objects, report):
+    """Perform conservative topology cleanup before any polygon reduction.
+
+    This is an in-memory operation on the opened Blender scene only. It welds
+    near-identical vertices, removes zero-area/zero-length geometry, and
+    deletes loose edges/vertices. The tolerance is deliberately microscopic
+    relative to the 4.405 m vehicle length so visible shape is not altered.
+    """
+    cleanup = {}
+    for obj in objects:
+        if obj.type != "MESH" or obj.hide_render:
+            continue
+        mesh = obj.data
+        before_vertices = len(mesh.vertices)
+        before_polygons = len(mesh.polygons)
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(mesh)
+            if bm.verts:
+                bmesh.ops.remove_doubles(
+                    bm, verts=list(bm.verts), dist=0.000001
+                )
+            if bm.edges:
+                bmesh.ops.dissolve_degenerate(
+                    bm, dist=0.0000001, edges=list(bm.edges)
+                )
+            loose_edges = [edge for edge in bm.edges if not edge.link_faces]
+            if loose_edges:
+                bmesh.ops.delete(bm, geom=loose_edges, context="EDGES")
+            loose_verts = [vert for vert in bm.verts if not vert.link_edges]
+            if loose_verts:
+                bmesh.ops.delete(bm, geom=loose_verts, context="VERTS")
+            bm.to_mesh(mesh)
+            mesh.update()
+        finally:
+            bm.free()
+        cleanup[obj.name] = {
+            "vertices_before": before_vertices,
+            "vertices_after": len(mesh.vertices),
+            "polygons_before": before_polygons,
+            "polygons_after": len(mesh.polygons),
+            "vertices_removed": before_vertices - len(mesh.vertices),
+            "polygons_removed": before_polygons - len(mesh.polygons),
+        }
+    report["topology_cleanup"] = cleanup
+    report["topology_cleanup_method"] = (
+        "BMesh merge-by-distance at 0.000001 m; dissolve degenerate geometry "
+        "at 0.0000001 m; remove loose edges and vertices; source .blend is "
+        "never saved"
+    )
 
 
 def set_decimation(objects, depsgraph, report):
@@ -578,6 +631,9 @@ def main():
         "source": source,
         "objects": {},
     }
+    cleanup_source_meshes(objects, report)
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
     set_decimation(objects, depsgraph, report)
     bpy.context.view_layer.update()
     depsgraph = bpy.context.evaluated_depsgraph_get()
