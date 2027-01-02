@@ -320,3 +320,6 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Added shoulder-edge recovery and an outer shoulder barrier response.
 - Removed the old NPC-owned collision-audio detector so contact handling has one owner.
 - Host collision tests and CI validation are being added. Runtime impact feel and visible barrier alignment remain pending.
+
+
+- Stage 3 implementation commit: `b21d7ce085fda9adf0859aaef0e2ef45a4f2cadd`; collision host tests and CI audits are now queued for validation.
