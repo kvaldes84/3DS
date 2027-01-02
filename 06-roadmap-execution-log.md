@@ -3,7 +3,7 @@
 > Last updated: 2027-01-02
 > Active branch: `roadmap/full-game-development`
 > Latest circuit implementation commit: `62a31906246e80390069bb7e7c22004ae1c493c8`
-> Latest code-bearing commit: `28ed81107f14f1f3247cfcd26ff802c439192428`
+> Latest code-bearing commit: `8c05553db2aed96305d47f332ee22a2c4dbe24f8`
 > Stacked pull request: [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
 
 This log records progress against `05-master-roadmap.md`. The roadmap remains owner-directed and is not a feature ceiling. CI success is not a substitute for the consolidated emulator and New Nintendo 3DS XL runtime verification reserved for the end.
@@ -81,10 +81,10 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 ### Stage 11 verification boundary
 
-- Latest code implementation commit: `28ed81107f14f1f3247cfcd26ff802c439192428`; the later branch commit adds release notices and documentation.
-- Latest full workflow [#53321937625](https://github.com/kvaldes84/3DS/actions/runs/53321937625) passed all source audits, five-circuit host integrations, all seven mode checks, Drift Challenge scoring/penalty tests, save-v6-to-v7 migration/persistence and the clean devkitPro build/package.
-- Artifacts: `ArcadeRacer-build` 18474753579; `ArcadeRacer-SD-Package` 18474988001; `PICA200-ShadowMap-Probe` 18475681817. The build and SD package archives were downloaded and inspected; the package contains the .3dsx, SMDH and `THIRD_PARTY_NOTICES.md`.
-- Stage 11 implementation and CI/build validation are complete. The current build is ready for the consolidated emulator test; see `docs/consolidated-emulator-test-plan.md`.
+- Latest code implementation commit: `8c05553db2aed96305d47f332ee22a2c4dbe24f8` adds three procedural soundtrack themes, two achievement-based paint rewards, save-v8 migration and the expanded player paint palette while keeping NPC render buffers at six variants.
+- Latest full workflow [#53328828524](https://github.com/kvaldes84/3DS/actions/runs/53328828524) passed all source audits, five-circuit host integrations, all seven mode checks, Drift Challenge scoring/penalty tests, save-v2-through-v7 migration into v8, reward-unlock tests and the clean devkitPro build/package.
+- Artifacts: `ArcadeRacer-build` 18478745429; `ArcadeRacer-SD-Package` 18477902660; `PICA200-ShadowMap-Probe` 18478246883. The build and SD package archives were downloaded and inspected; the package contains the .3dsx, SMDH and `THIRD_PARTY_NOTICES.md`.
+- Stage 9 soundtrack variation and Stage 10 progression reward implementation are complete at source/host-test level. Stage 11 implementation and CI/build validation remain complete. The current build is ready for the consolidated emulator test; see `docs/consolidated-emulator-test-plan.md`.
 - No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified. Licensing and final integration into `main` remain open.
 - Stage 12 Release Certification remains open.
 
@@ -148,4 +148,4 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 ## Current implementation target
 
-Stage 11 implementation is complete. Stage 12 — Release Certification is now the active target: maintain the passing CI baseline, finish source/dependency licensing review, verify release-package contents, and complete one consolidated emulator/physical New Nintendo 3DS XL test covering all seven modes, five circuits, four vehicles, weather/time presets, audio, stereo, save persistence, frame pacing and memory. Do not describe the game as release-certified until runtime and rights gates are closed.
+Stage 9 now includes three original circuit/mode-selected procedural race themes. Stage 10 now includes two gameplay-earned paint rewards and save-v8 migration. Stage 11 implementation is complete. Stage 12 — Release Certification is the active target: maintain the passing CI baseline, finish source/dependency licensing review, verify release-package contents, and complete one consolidated emulator/physical New Nintendo 3DS XL test covering all seven modes, five circuits, four vehicles, eight paints, weather/time presets, audio, stereo, save persistence, frame pacing and memory. Do not describe the game as release-certified until runtime and rights gates are closed.
