@@ -1,6 +1,6 @@
 # Opponent AI — Stage 5 Design
 
-> Status: Implementation underway.
+> Status: Implemented; host NPC tests, audits and clean devkitPro build passed. Runtime opponent quality remains for final verification.
 > Scope: NPC opponent logic only. Player handling, shared collision response, track generation, menus, audio and rendering remain unchanged.
 
 ## Driving personalities

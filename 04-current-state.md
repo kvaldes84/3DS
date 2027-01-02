@@ -352,7 +352,7 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Runtime race flow, countdown readability, handling and AI balance remain for consolidated final verification.
 
 
-## Stage 5 opponent AI underway
+## Stage 5 opponent AI — implementation and CI pass
 
 - NPC-only AI now has distinct driving profiles, curvature-preview racing lines, corner braking, overtaking/defending, time-to-collision following and recovery.
 - Player vehicle physics, collision subsystem, track generation, rendering, menus and audio are not modified by this stage.
@@ -360,3 +360,12 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 
 
 - Stage 5 implementation commit: `cd769f55545b21c9b1c78c06be5452ddaf6f3070`; production NPC AI host tests and static audit are queued for validation.
+
+
+## Stage 5 CI evidence
+
+- Workflow: [#53259925155](https://github.com/kvaldes84/3DS/actions/runs/53259925155)
+- Tested commit: `40c19e6ae1451973baa1ce1a3c3ab01a905875ff`.
+- Production NPC AI host tests, curvature-sampling audit, all prior audits and clean devkitPro build/package: passed.
+- Artifacts: `ArcadeRacer-build` 18450212592; `ArcadeRacer-SD-Package` 18451005411; `PICA200-ShadowMap-Probe` 18449569075 (expire 2027-01-16).
+- Runtime opponent race quality, passing balance and corner-braking feel remain for consolidated final verification.

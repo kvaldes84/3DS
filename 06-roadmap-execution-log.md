@@ -149,3 +149,12 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 - Faster rivals behind trigger stable defensive-line behaviour.
 - Following limits now include time-to-collision; collision-displaced rivals recover toward their preferred corridor.
 - Added a host harness linking production `npc.c` and a static AI integration audit. Validation is pending.
+
+
+### Stage 5 CI evidence
+
+- Workflow: [#53259925155](https://github.com/kvaldes84/3DS/actions/runs/53259925155), tested commit `40c19e6ae1451973baa1ce1a3c3ab01a905875ff`.
+- Host output: `Opponent AI tests passed.`
+- NPC AI audit, curvature-only sampling audit, all prior audits and clean devkitPro build/package: passed.
+- Artifacts: `ArcadeRacer-build` 18450212592; `ArcadeRacer-SD-Package` 18451005411; `PICA200-ShadowMap-Probe` 18449569075.
+- Stage 5 implementation/CI acceptance is complete; runtime opponent quality remains for final consolidated verification.
