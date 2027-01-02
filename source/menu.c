@@ -54,6 +54,7 @@ static const char* const mode_names[GAME_MODE_COUNT] =
     "TIME TRIAL",
     "CHAMPIONSHIP",
     "ELIMINATION",
+    "DRIFT CHALLENGE",
     "ENDLESS"
 };
 
@@ -64,6 +65,7 @@ static const char* const mode_descriptions[GAME_MODE_COUNT] =
     "1 LAP  /  SOLO",
     "5 CIRCUITS  /  POINTS",
     "LAST PLACE OUT  /  7 LAPS",
+    "1 LAP  /  DRIFT SCORE",
     "DISTANCE RECORD"
 };
 
@@ -184,6 +186,14 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
                     "BEST PLACE %u  WINS %u",
                     (unsigned)saved->elimination[selected_circuit].best_position,
                     (unsigned)saved->elimination[selected_circuit].wins);
+            }
+            else if (selected_mode == GAME_MODE_DRIFT_CHALLENGE &&
+                     saved->drift[selected_circuit].runs > 0u)
+            {
+                (void)snprintf(record_text, sizeof(record_text),
+                    "BEST SCORE %u  COMBO x%u",
+                    (unsigned)saved->drift[selected_circuit].best_score,
+                    (unsigned)saved->drift[selected_circuit].best_combo);
             }
             else if (selected_mode == GAME_MODE_TIME_TRIAL &&
                      selected_vehicle < SAVE_VEHICLE_COUNT &&

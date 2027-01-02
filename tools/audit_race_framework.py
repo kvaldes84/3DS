@@ -19,7 +19,10 @@ for token in (
     "GAME_MODE_TIME_TRIAL",
     "GAME_MODE_SPRINT",
     "GAME_MODE_ELIMINATION",
+    "GAME_MODE_DRIFT_CHALLENGE",
     "GAME_MODE_ENDLESS",
+    "update_drift_score",
+    "race_register_collision",
     "RACE_ELIMINATION_LAPS",
     "npc_eliminate_racer",
     "player_eliminated",
@@ -51,6 +54,7 @@ if "(mode == GAME_MODE_TIME_TRIAL || mode == GAME_MODE_SPRINT)" not in race:
     raise SystemExit("Time Trial and Sprint do not both use a single lap")
 if "race_manager.mode != GAME_MODE_ENDLESS" not in race:
     raise SystemExit("Endless mode still uses lap-based finish logic")
-if "npc_init_count(mode == GAME_MODE_TIME_TRIAL ? 0u" not in race:
-    raise SystemExit("Time Trial still initializes AI opponents")
-print("Race framework audit passed: Sprint, stable-ID elimination, championship and endless race rules are configured.")
+if "(mode == GAME_MODE_TIME_TRIAL ||" not in race or \
+   "mode == GAME_MODE_DRIFT_CHALLENGE)" not in race:
+    raise SystemExit("Solo Time Trial/Drift Challenge still initializes AI opponents")
+print("Race framework audit passed: Sprint, stable-ID elimination, Drift Challenge scoring, championship and endless race rules are configured.")

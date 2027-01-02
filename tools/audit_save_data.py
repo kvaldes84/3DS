@@ -19,6 +19,7 @@ for token in (
     "save_record_endless",
     "save_record_sprint",
     "save_record_elimination",
+    "save_record_drift",
     "save_unlock_vehicle",
     "save_unlock_paint",
     "save_set_selection",
@@ -34,9 +35,13 @@ for token in (
     "SaveDataV5",
     "save_validate_v5",
     "save_migrate_v5",
+    "SaveDataV6",
+    "save_validate_v6",
+    "save_migrate_v6",
     "SAVE_LEGACY_VERSION_V2",
     "SAVE_LEGACY_VERSION_V4",
     "SAVE_LEGACY_VERSION_V5",
+    "SAVE_LEGACY_VERSION_V6",
     "SAVE_LEGACY_VERSION_V3",
     "selected_vehicle",
     "selected_paint",
@@ -52,6 +57,7 @@ for token in (
     "SaveEndlessRecord",
     "SaveSprintRecord",
     "SaveEliminationRecord",
+    "SaveDriftRecord",
 ):
     if token not in save_h:
         raise SystemExit(f"Save-data contract is missing: {token}")
@@ -63,6 +69,7 @@ for token in (
     "save_record_endless",
     "save_record_sprint",
     "save_record_elimination",
+    "save_record_drift",
     "save_set_selection",
     "save_exit()",
 ):
@@ -72,22 +79,25 @@ if "SAVE_PAINT_COUNT 6u" not in save_h or \
    "SAVE_VEHICLE_COUNT 4u" not in save_h or \
    "SAVE_TRACK_COUNT 5u" not in save_h:
     raise SystemExit("Save data does not support the expanded vehicle/paint roster")
-if "SAVE_VERSION 6u" not in save:
+if "SAVE_VERSION 7u" not in save:
     raise SystemExit("Save format was not versioned for the fifth circuit and expanded roster")
 if "LegacySaveDataV2" not in test or \
    "LegacySaveDataV3" not in test or \
    "LegacySaveDataV4" not in test or \
    "LegacySaveDataV5" not in test or \
+   "LegacySaveDataV6" not in test or \
    "legacy.version = 2u" not in test or \
    "legacy_v3.version = 3u" not in test or \
    "legacy_v4.version = 4u" not in test or \
    "legacy_v5.version = 5u" not in test or \
-   "data->version == 6u" not in test or \
+   "legacy_v6.version = 6u" not in test or \
+   "data->version == 7u" not in test or \
    "save_record_single(4u" not in test or \
    "save_record_sprint(4u" not in test or \
    "save_record_elimination(4u" not in test or \
+   "save_record_drift(4u" not in test or \
    "save_is_vehicle_unlocked(3u)" not in test or \
    "save_is_paint_unlocked(2u, 5u)" not in test:
     raise SystemExit("Existing save migration for the sixth paint is not tested")
 
-print("Save-data audit passed: checksummed five-track records, Sprint persistence, and v2/v3/v4 migrations are integrated.")
+print("Save-data audit passed: seven-mode records, five-track persistence and v2/v3/v4/v5/v6 migrations are integrated.")

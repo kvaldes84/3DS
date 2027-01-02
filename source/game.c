@@ -407,8 +407,12 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
         float collision_intensity = 0.0f;
         float collision_pan = 0.0f;
         if (collision_consume_event(
-                &collision_intensity, &collision_pan) && audio_ready)
-            audio_play_collision(collision_intensity, collision_pan);
+                &collision_intensity, &collision_pan))
+        {
+            race_register_collision(collision_intensity);
+            if (audio_ready)
+                audio_play_collision(collision_intensity, collision_pan);
+        }
 
         race_update(GAME_FIXED_STEP);
         environment_state_update(GAME_FIXED_STEP);

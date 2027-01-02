@@ -30,6 +30,9 @@ typedef struct
     uint32_t total_laps;
     uint32_t position;
     bool player_eliminated;
+    uint32_t drift_score;
+    uint32_t drift_combo;
+    uint32_t drift_best_combo;
     uint32_t checkpoint;
     uint32_t checkpoint_count;
     int countdown_display;
@@ -47,6 +50,7 @@ bool race_init(void);
 bool race_init_mode(GameMode mode);
 bool race_restart(void);
 void race_update(float delta_time);
+void race_register_collision(float intensity);
 const RaceSnapshot* race_get_snapshot(void);
 const RaceStanding* race_get_standings(size_t* out_count);
 RaceState race_get_state(void);

@@ -242,6 +242,61 @@ static void test_elimination_mode(void)
     assert(npc_get_count() == NPC_OPPONENT_COUNT);
 }
 
+static void test_drift_challenge_scoring(void)
+{
+    assert(race_init_mode(GAME_MODE_DRIFT_CHALLENGE));
+    assert(race_get_snapshot()->mode == GAME_MODE_DRIFT_CHALLENGE);
+    assert(race_get_snapshot()->total_laps == 1u);
+    assert(npc_get_count() == 0u);
+
+    advance_countdown();
+    player_state.speed = 25.0f;
+    player_state.slip_angle = 0.25f;
+    player_state.drift_amount = 0.65f;
+    for (unsigned i = 0u; i < 24u; i++)
+        race_update(0.1f);
+
+    const uint32_t score_before_collision = race_get_snapshot()->drift_score;
+    assert(score_before_collision > 0u);
+    assert(race_get_snapshot()->drift_combo >= 2u);
+    assert(race_get_snapshot()->drift_best_combo >= 2u);
+
+    race_register_collision(0.8f);
+    assert(race_get_snapshot()->drift_combo == 0u);
+    assert(race_get_snapshot()->drift_score < score_before_collision);
+
+    const uint32_t score_after_collision =
+        race_get_snapshot()->drift_score;
+    player_state.slip_angle = 0.55f;
+    player_state.drift_amount = 1.0f;
+    race_update(0.1f);
+    assert(race_get_snapshot()->drift_score < score_after_collision);
+    const uint32_t score_after_spinout =
+        race_get_snapshot()->drift_score;
+    player_state.slip_angle = 0.25f;
+    player_state.drift_amount = 0.65f;
+    player_state.lateral_offset = 6.0f;
+    race_update(0.1f);
+    assert(race_get_snapshot()->drift_score < score_after_spinout);
+
+    player_state.lateral_offset = 0.0f;
+    player_state.slip_angle = 0.25f;
+    player_state.drift_amount = 0.65f;
+    for (unsigned i = 0u; i < 4u; i++)
+        race_update(0.1f);
+    assert(race_get_snapshot()->drift_score > 0u);
+
+    player_state.distance = 1000.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_state() == RACE_STATE_FINISHED);
+    assert(race_get_snapshot()->current_lap == 1u);
+    assert(race_get_snapshot()->drift_score > 0u);
+    assert(race_restart());
+    assert(race_get_snapshot()->drift_score == 0u);
+    assert(race_get_snapshot()->drift_combo == 0u);
+    assert(npc_get_count() == 0u);
+}
+
 static void test_championship_mode_configuration(void)
 {
     assert(race_init_mode(GAME_MODE_CHAMPIONSHIP));
@@ -274,6 +329,7 @@ int main(void)
     test_time_trial_mode();
     test_sprint_mode();
     test_elimination_mode();
+    test_drift_challenge_scoring();
     test_championship_mode_configuration();
     test_endless_mode();
     puts("Race framework tests passed.");

@@ -234,7 +234,9 @@ void hud_draw_results(const RaceSnapshot* race)
 
     draw_dynamic_text(
         race->mode == GAME_MODE_ELIMINATION
-            ? "ELIMINATION RESULTS" : "RACE RESULTS",
+            ? "ELIMINATION RESULTS"
+            : (race->mode == GAME_MODE_DRIFT_CHALLENGE
+                ? "DRIFT CHALLENGE RESULTS" : "RACE RESULTS"),
         24.0f, 20.0f, 0.55f, 0.4f, title_color);
     draw_dynamic_text("FINAL STANDINGS", 24.0f, 44.0f, 0.27f, 0.4f,
                       detail_color);
@@ -253,6 +255,14 @@ void hud_draw_results(const RaceSnapshot* race)
                 (void)snprintf(line, sizeof(line),
                     "%u   YOU       ELIMINATED",
                     (unsigned)standings[i].position);
+            }
+            else if (race->mode == GAME_MODE_DRIFT_CHALLENGE)
+            {
+                (void)snprintf(line, sizeof(line),
+                    "%u   YOU       SCORE %u  COMBO x%u",
+                    (unsigned)standings[i].position,
+                    (unsigned)race->drift_score,
+                    (unsigned)race->drift_best_combo);
             }
             else
             {
@@ -385,7 +395,14 @@ void hud_draw(float slider)
     const unsigned speed_mph =
         (unsigned)(vehicle->speed * 2.236936f + 0.5f);
     char status[64];
-    if (race != NULL && race->mode == GAME_MODE_ELIMINATION)
+    if (race != NULL && race->mode == GAME_MODE_DRIFT_CHALLENGE)
+    {
+        (void)snprintf(status, sizeof(status),
+            "DRIFT SCORE %06u  COMBO x%u  %03u MPH",
+            (unsigned)race->drift_score,
+            (unsigned)race->drift_combo, speed_mph);
+    }
+    else if (race != NULL && race->mode == GAME_MODE_ELIMINATION)
     {
         (void)snprintf(status, sizeof(status),
             "ELIMINATION  PLACE %u/%u  LAP %u/%u",

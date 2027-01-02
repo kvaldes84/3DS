@@ -38,6 +38,12 @@ typedef struct
     uint32_t checkpoint_lap;
     uint32_t position;
     bool player_eliminated;
+    uint32_t drift_score;
+    uint32_t drift_combo;
+    uint32_t drift_best_combo;
+    float drift_combo_seconds;
+    float drift_score_fraction;
+    bool drift_penalty_latched;
 } RaceManager;
 
 static RaceManager race_manager;
@@ -129,6 +135,9 @@ static void update_snapshot(void)
     race_snapshot.total_laps = race_manager.total_laps;
     race_snapshot.position = race_manager.position;
     race_snapshot.player_eliminated = race_manager.player_eliminated;
+    race_snapshot.drift_score = race_manager.drift_score;
+    race_snapshot.drift_combo = race_manager.drift_combo;
+    race_snapshot.drift_best_combo = race_manager.drift_best_combo;
     race_snapshot.checkpoint = race_manager.checkpoint_index;
     race_snapshot.checkpoint_count = race_manager.total_laps > 0u
         ? RACE_CHECKPOINT_COUNT + 1u : 0u;
@@ -170,7 +179,8 @@ bool race_init_mode(GameMode mode)
     race_manager.mode = mode;
     race_manager.track_length = track_length;
     race_manager.total_laps =
-        (mode == GAME_MODE_TIME_TRIAL || mode == GAME_MODE_SPRINT)
+        (mode == GAME_MODE_TIME_TRIAL || mode == GAME_MODE_SPRINT ||
+         mode == GAME_MODE_DRIFT_CHALLENGE)
             ? RACE_TIME_TRIAL_LAPS
             : (mode == GAME_MODE_ELIMINATION
                 ? RACE_ELIMINATION_LAPS
@@ -178,7 +188,9 @@ bool race_init_mode(GameMode mode)
     race_manager.state = RACE_STATE_GRID;
     race_manager.countdown_remaining = RACE_COUNTDOWN_SECONDS;
 
-    npc_init_count(mode == GAME_MODE_TIME_TRIAL ? 0u : NPC_OPPONENT_COUNT);
+    npc_init_count((mode == GAME_MODE_TIME_TRIAL ||
+                    mode == GAME_MODE_DRIFT_CHALLENGE)
+                       ? 0u : NPC_OPPONENT_COUNT);
     vehicle_set_grid_position(0.0f, 0.0f);
 
     const size_t opponent_count = npc_get_count();
@@ -274,6 +286,92 @@ static void process_checkpoints(void)
     }
 }
 
+static void update_drift_score(float delta_time)
+{
+    if (race_manager.mode != GAME_MODE_DRIFT_CHALLENGE)
+        return;
+
+    const VehicleState* player = vehicle_get_state();
+    if (player == NULL)
+        return;
+
+    const float slip = fabsf(player->slip_angle);
+    const float road_limit = track_get_road_width() * 0.5f - 1.0f;
+    const bool on_road = fabsf(player->lateral_offset) <= road_limit;
+    const bool controlled_drift = on_road &&
+        player->speed >= 13.0f &&
+        slip >= 0.14f && slip <= 0.48f &&
+        player->drift_amount >= 0.35f;
+
+    if (controlled_drift)
+    {
+        race_manager.drift_penalty_latched = false;
+        race_manager.drift_combo_seconds += delta_time;
+        uint32_t combo = 1u +
+            (uint32_t)(race_manager.drift_combo_seconds / 2.0f);
+        if (combo > 5u)
+            combo = 5u;
+        race_manager.drift_combo = combo;
+        if (combo > race_manager.drift_best_combo)
+            race_manager.drift_best_combo = combo;
+
+        const float points = (player->speed * 0.75f + slip * 100.0f) *
+            delta_time * (float)combo;
+        race_manager.drift_score_fraction += points;
+        const uint32_t whole_points =
+            (uint32_t)race_manager.drift_score_fraction;
+        race_manager.drift_score += whole_points;
+        race_manager.drift_score_fraction -= (float)whole_points;
+        return;
+    }
+
+    if (!on_road || slip > 0.50f)
+    {
+        if (!race_manager.drift_penalty_latched)
+        {
+            race_manager.drift_score =
+                race_manager.drift_score > 100u
+                    ? race_manager.drift_score - 100u : 0u;
+            race_manager.drift_penalty_latched = true;
+        }
+        race_manager.drift_combo_seconds = 0.0f;
+    }
+    else if (player->speed < 8.0f)
+        race_manager.drift_combo_seconds = 0.0f;
+    else
+    {
+        race_manager.drift_combo_seconds -= delta_time * 2.0f;
+        if (race_manager.drift_combo_seconds < 0.0f)
+            race_manager.drift_combo_seconds = 0.0f;
+    }
+
+    if (race_manager.drift_combo_seconds <= 0.0f)
+        race_manager.drift_combo = 0u;
+    else
+    {
+        uint32_t combo = 1u +
+            (uint32_t)(race_manager.drift_combo_seconds / 2.0f);
+        race_manager.drift_combo = combo > 5u ? 5u : combo;
+    }
+}
+
+void race_register_collision(float intensity)
+{
+    if (race_manager.mode != GAME_MODE_DRIFT_CHALLENGE ||
+        !isfinite(intensity) || intensity <= 0.0f)
+        return;
+
+    const float bounded = fminf(1.0f, intensity);
+    const uint32_t penalty = (uint32_t)(bounded * 150.0f);
+    race_manager.drift_score =
+        race_manager.drift_score > penalty
+            ? race_manager.drift_score - penalty : 0u;
+    race_manager.drift_score_fraction = 0.0f;
+    race_manager.drift_combo_seconds = 0.0f;
+    race_manager.drift_combo = 0u;
+    race_manager.drift_penalty_latched = true;
+}
+
 void race_update(float delta_time)
 {
     if (!isfinite(delta_time) || delta_time <= 0.0f ||
@@ -305,6 +403,8 @@ void race_update(float delta_time)
             if (race_manager.go_display_remaining < 0.0f)
                 race_manager.go_display_remaining = 0.0f;
         }
+        if (race_manager.mode == GAME_MODE_DRIFT_CHALLENGE)
+            update_drift_score(delta_time);
         if (race_manager.mode != GAME_MODE_ENDLESS)
             process_checkpoints();
     }
