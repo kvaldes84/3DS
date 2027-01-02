@@ -1538,11 +1538,12 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
             GPU_VERTEX_SHADER, view_projection_location, &view_projection);
     }
 
-    /* Fade distant road and scenery into the environment-matched horizon.
-       The fog LUT is shared by the left and right stereo renders. */
-    C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, false);
-    C3D_FogColor(scene_fog_color);
-    C3D_FogLutBind(&scene_fog_lut);
+    /* Keep the complete 3D scene visible while the PICA fog-depth
+       mapping is being revalidated on target hardware. The sky gradient
+       remains the atmospheric horizon treatment; no global fog is applied
+       to the player, opponents, trackside geometry or road. */
+    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
+    C3D_FogLutBind(NULL);
 
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
     C3D_TexEnv* road_lighting = C3D_GetTexEnv(1);
