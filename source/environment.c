@@ -1164,7 +1164,7 @@ static void build_long_beach_asset_buildings(void)
         lb_asset_skyscraper_a, LB_ASSET_SKYSCRAPER_A_VERTEX_COUNT,
         2200.0f, 145.0f, 20.0f);
 
-    for (unsigned i = 0; i < 3u; i++)
+    for (unsigned i = 0; i < 2u; i++)
     {
         const float distance = 180.0f + (float)i * 292.0f;
         const float scale = 17.0f + (float)(i % 3u);
@@ -1185,7 +1185,7 @@ static void build_long_beach_asset_buildings(void)
     /* Fill both sides of the downtown street grid with additional CC0
        low-detail architecture. These are distant block masses, not trackside
        hero buildings, so the low-triangle variants are used deliberately. */
-    for (unsigned i = 0; i < 5u; i++)
+    for (unsigned i = 0; i < 2u; i++)
     {
         const float distance = 420.0f + (float)i * 365.0f;
         const float lateral = 112.0f + (float)(i % 3u) * 18.0f;
@@ -1222,10 +1222,6 @@ static void build_long_beach_asset_buildings(void)
                          -930.0f, -285.0f, 10.0f, 0.35f);
     add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
                          -430.0f, -390.0f, 10.0f, -0.15f);
-    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
-                         90.0f, -300.0f, 10.0f, 0.55f);
-    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
-                         590.0f, -410.0f, 10.0f, -0.35f);
 }
 
 /* Long Beach building silhouettes use baked CC0 architectural meshes rather
@@ -1716,9 +1712,9 @@ static void build_long_beach_catch_fence_section(float start, float end,
                  0.54f, 0.55f, 0.54f);
 
         /* Three continuous mesh rails and regularly spaced steel uprights. */
-        for (unsigned rail = 0; rail < 3u; rail++)
+        for (unsigned rail = 0; rail < 2u; rail++)
         {
-            const float y = 1.05f + (float)rail * 0.88f;
+            const float y = 1.05f + (float)rail * 1.10f;
             float a[3], b[3], c[3], d[3];
             point_on_ground_pose(&pa, lateral, y, 0.0f, a);
             point_on_ground_pose(&pa, lateral, y + 0.055f, 0.0f, b);
