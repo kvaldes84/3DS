@@ -357,3 +357,6 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - NPC-only AI now has distinct driving profiles, curvature-preview racing lines, corner braking, overtaking/defending, time-to-collision following and recovery.
 - Player vehicle physics, collision subsystem, track generation, rendering, menus and audio are not modified by this stage.
 - Host NPC tests and CI integration are being added. Runtime opponent quality remains pending consolidated verification.
+
+
+- Stage 5 implementation commit: `cd769f55545b21c9b1c78c06be5452ddaf6f3070`; production NPC AI host tests and static audit are queued for validation.
