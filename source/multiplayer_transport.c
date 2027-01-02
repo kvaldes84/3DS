@@ -105,7 +105,8 @@ bool multiplayer_transport_join(const udsNetworkStruct* network)
         network == NULL ||
         network->wlancommID != MULTIPLAYER_WLANCOMM_ID ||
         network->id8 != MULTIPLAYER_NETWORK_ID8 ||
-        network->max_nodes > MULTIPLAYER_MAX_NODES)
+        network->max_nodes < (u16)2u ||
+        network->max_nodes > (u16)MULTIPLAYER_MAX_NODES)
         return false;
 
     const Result result = udsConnectNetwork(

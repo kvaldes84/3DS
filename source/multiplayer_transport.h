@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <3ds.h>
 #include <3ds/services/uds.h>
 
 #define MULTIPLAYER_TRANSPORT_DATA_CHANNEL 1u
