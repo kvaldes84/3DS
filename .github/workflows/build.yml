@@ -123,6 +123,9 @@ jobs:
       - name: Validate cached render trigonometry
         run: python3 tools/audit_cached_render_trigonometry.py
 
+      - name: Validate curvature-only NPC track sampling
+        run: python3 tools/audit_track_curvature_sampling.py
+
       - name: Validate partial renderer initialization cleanup
         run: python3 tools/audit_renderer_lifecycle.py
 
