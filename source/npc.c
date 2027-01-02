@@ -18,11 +18,22 @@ typedef struct
     float max_speed;
     float acceleration;
     float braking;
-    float lateral_acceleration;
+    float lane_change_rate;
     float preferred_lane;
     float pace_variation;
     float pace_phase;
+    float mistake_period;
+    float mistake_duration;
+    float mistake_speed_loss;
+    float mistake_line_error;
 } NpcTuning;
+
+typedef struct
+{
+    float mistake_clock;
+    float mistake_remaining;
+    float mistake_direction;
+} NpcBehaviorState;
 
 /* Pace classes are calibrated against the player's 45 m/s speed cap.
    One lead rival is a near-equal benchmark; the midfield and rear pack
@@ -31,13 +42,15 @@ typedef struct
    pace variation gives each rival a less mechanical rhythm. */
 static const NpcTuning npc_tuning[NPC_OPPONENT_COUNT] =
 {
-    { 44.0f, 16.5f, 26.0f, 12.5f, -2.55f, 0.18f, 0.0f },
-    { 44.4f, 16.8f, 26.0f, 12.5f,  2.55f, 0.14f, 1.3f },
-    { 43.4f, 15.8f, 24.0f, 12.0f, -0.95f, 0.35f, 2.1f },
-    { 43.0f, 15.6f, 24.0f, 11.8f,  0.95f, 0.42f, 3.4f },
-    { 44.8f, 17.2f, 27.0f, 13.0f,  0.00f, 0.12f, 4.2f },
-    { 43.6f, 16.1f, 24.5f, 12.2f, -2.45f, 0.30f, 5.1f },
-    { 44.2f, 16.7f, 25.5f, 12.5f,  2.45f, 0.20f, 5.9f }
+    /* Two front-runners, a mixed midfield and a more error-prone rear group.
+       All remain below the player's 45 m/s cap; no rubberband speed is used. */
+    { 44.0f, 16.5f, 26.0f, 2.05f, -2.55f, 0.38f, 0.0f, 31.0f, 0.70f, 1.8f, 0.18f },
+    { 44.4f, 16.8f, 26.0f, 2.10f,  2.55f, 0.34f, 1.3f, 28.0f, 0.75f, 2.0f, 0.20f },
+    { 43.4f, 15.8f, 24.0f, 1.90f, -0.95f, 0.52f, 2.1f, 23.0f, 0.95f, 2.5f, 0.28f },
+    { 43.0f, 15.6f, 24.0f, 1.85f,  0.95f, 0.60f, 3.4f, 21.0f, 1.05f, 2.8f, 0.32f },
+    { 44.8f, 17.2f, 27.0f, 2.20f,  0.00f, 0.30f, 4.2f, 35.0f, 0.60f, 1.5f, 0.15f },
+    { 43.6f, 16.1f, 24.5f, 1.95f, -2.45f, 0.48f, 5.1f, 24.0f, 0.90f, 2.4f, 0.26f },
+    { 44.2f, 16.7f, 25.5f, 2.05f,  2.45f, 0.40f, 5.9f, 27.0f, 0.80f, 2.1f, 0.22f }
 };
 
 static const NpcColor npc_colors[NPC_OPPONENT_COUNT] =
@@ -62,6 +75,7 @@ static const float grid_lateral[NPC_OPPONENT_COUNT] =
 };
 
 static NpcState opponents[NPC_OPPONENT_COUNT];
+static NpcBehaviorState npc_behavior[NPC_OPPONENT_COUNT];
 static bool npc_ready;
 
 static float clampf(float value, float minimum, float maximum)
@@ -233,6 +247,7 @@ static void apply_following_limit(size_t index, float target_lane,
 void npc_init(void)
 {
     memset(opponents, 0, sizeof(opponents));
+    memset(npc_behavior, 0, sizeof(npc_behavior));
     const float track_length = track_get_length();
     if (track_length <= 0.0f)
     {
@@ -248,6 +263,9 @@ void npc_init(void)
         opponents[i].steering = 0.0f;
         opponents[i].braking = false;
         opponents[i].color = npc_colors[i];
+        /* Stagger the first controlled-error opportunity so the field does
+           not all lift at the same corner or in the same lap. */
+        npc_behavior[i].mistake_clock = 5.0f + (float)i * 3.7f;
     }
 
     npc_ready = true;
@@ -282,6 +300,36 @@ void npc_update(float delta_time)
         target_lanes[i] = choose_target_lane(
             i, opponents[i].distance, opponents[i].lateral_offset,
             curvature, &target_speeds[i]);
+
+        /* A rare, driver-specific corner error produces a short lift and a
+           slightly wide line. It is deterministic, bounded and only occurs
+           on a real bend; the fastest drivers make fewer/smaller errors. */
+        NpcBehaviorState* behavior = &npc_behavior[i];
+        behavior->mistake_clock += delta_time;
+        if (behavior->mistake_remaining > 0.0f)
+        {
+            behavior->mistake_remaining -= delta_time;
+            if (behavior->mistake_remaining < 0.0f)
+                behavior->mistake_remaining = 0.0f;
+        }
+        else if (behavior->mistake_clock >= tuning->mistake_period &&
+                 fabsf(curvature) >= 0.0028f)
+        {
+            behavior->mistake_clock = 0.0f;
+            behavior->mistake_remaining = tuning->mistake_duration;
+            behavior->mistake_direction = curvature > 0.0f ? 1.0f : -1.0f;
+        }
+
+        if (behavior->mistake_remaining > 0.0f)
+        {
+            target_speeds[i] = fmaxf(
+                10.0f, target_speeds[i] - tuning->mistake_speed_loss);
+            target_lanes[i] = clampf(
+                target_lanes[i] +
+                behavior->mistake_direction * tuning->mistake_line_error,
+                -NPC_LATERAL_LIMIT, NPC_LATERAL_LIMIT);
+        }
+
         apply_following_limit(i, target_lanes[i], &target_speeds[i]);
     }
 
@@ -300,7 +348,7 @@ void npc_update(float delta_time)
         npc->speed = clampf(npc->speed, 0.0f, tuning->max_speed);
 
         const float lateral_error = target_lanes[i] - npc->lateral_offset;
-        const float max_lane_step = NPC_LANE_CHANGE_RATE *
+        const float max_lane_step = tuning->lane_change_rate *
             (0.65f + npc->speed / 45.0f * 0.35f) * delta_time;
         const float lane_step = clampf(
             lateral_error, -max_lane_step, max_lane_step);
