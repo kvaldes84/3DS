@@ -366,7 +366,8 @@ void audio_stop_race(void)
     {
         const int channels[] = {
             AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
-            AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL
+            AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL,
+            AUDIO_OFFROAD_CHANNEL
         };
         for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
             ndspChnSetPaused(channels[i], false);
