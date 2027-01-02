@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: visual/hardware-distance-fog
-- Current PR: [#41 — Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
+- Active implementation branch: tests/shadow-maestro-probe
+- Current PR: [#42 — Add an isolated PICA200 shadow-map probe](https://github.com/kvaldes84/3DS/pull/42)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -51,7 +51,8 @@
 - The PICA200 shadow path also exposes `C3D_FragOpMode(GPU_FRAGOPMODE_SHADOW)` and `C3D_FragOpShadow(scale, bias)` for writing the packed depth/shadow representation, plus `C3D_LightEnvShadowMode` and `C3D_LightEnvShadowSel` to apply the comparison to lighting. This is a real hardware path, not a CPU-generated fake.
 - The current road uses texture units 0 (albedo), 1 (normal map/bump input) and 2 (lightmap). Since only texture unit 0 supports shadow comparison, road reception requires a texture-unit redesign. A practical route is to bake the existing lightmap contribution into road vertex colour, keep the bump map on unit 1, move albedo to unit 2, and reserve unit 0 for the shadow map.
 - One shadow map can be generated once per frame and reused for both stereo eyes. It still adds a scene pass, caster draws, texture memory and receiver sampling; it is not a free lighting feature.
-- Next prototype: a 128×128 shadow texture, one occluder and one receiver, with light-space projective coordinates, packed-depth output, reversed-Z, comparison bias and stereo reuse checked independently. Keep existing contact shadows as the fallback until that prototype is correct and full-scene frame cost is measured.
+- An isolated diagnostic homebrew now lives in `tests/shadowmap/`. It creates a shadow texture render target, writes a caster triangle using the PICA shadow fragment operation, then samples the texture at two receiver depths. CI builds this probe as a separate artifact; its rendered result still requires emulator/hardware observation.
+- Next: use the probe to confirm depth encoding, compare direction and bias, then extend it to projective coordinates and stereo reuse before integrating shadows into the race renderer. Keep existing contact shadows as the fallback until the prototype is correct and full-scene frame cost is measured.
 
 ### NSX paint finish
 
@@ -107,6 +108,7 @@ The active draft sequence is:
 19. PR #39 — [Pan nearby opponent engine audio by relative lane](https://github.com/kvaldes84/3DS/pull/39)
 20. PR #40 — [Add distinct sky palettes for each circuit](https://github.com/kvaldes84/3DS/pull/40)
 21. PR #41 — [Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
+22. PR #42 — [Add an isolated PICA200 shadow-map probe](https://github.com/kvaldes84/3DS/pull/42)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
