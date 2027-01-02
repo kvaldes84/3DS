@@ -320,6 +320,9 @@ void audio_stop_race(void)
     ndspChnWaveBufClear(AUDIO_AMBIENCE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_TIRE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_CROWD_CHANNEL);
+
+    /* Restore menu/UI audio after the race channels have been cleared. */
+    ndspSetMasterVol(AUDIO_MASTER_VOLUME);
 }
 
 void audio_exit(void)
