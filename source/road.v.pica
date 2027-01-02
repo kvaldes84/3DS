@@ -10,6 +10,7 @@
 
 .out outpos position
 .out outtc0 texcoord0
+.out outtc1 texcoord1
 .out outclr color
 .out outview view
 .out outnq normalquat
@@ -18,6 +19,7 @@
 .alias inclr v1
 .alias intex v2
 .alias innrm v3
+.alias inlightmap v4
 
 .proc main
     mov r0.xyz, inpos
@@ -35,6 +37,7 @@
     dp4 outpos.w, projection[3], r1
 
     mov outtc0, intex
+    mov outtc1, inlightmap
     mov outclr, inclr
 
     ; Transform the world normal into view space and build its quaternion.
