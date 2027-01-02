@@ -11,6 +11,7 @@
 #include "environment.h"
 #include "vshader_shbin.h"
 #include "road_shbin.h"
+#include "shadow_shbin.h"
 #include "input.h"
 #include "../assets/source/vehicles/nsx/nsx_model.h"
 #include "../assets/source/vehicles/nsx/nsx_lod.h"
@@ -20,6 +21,13 @@
 #define MAX_EFFECT_VERTICES 128
 #define ROAD_LIGHTMAP_WIDTH 256u
 #define ROAD_LIGHTMAP_HEIGHT 256u
+#define SHADOW_MAP_SIZE 256u
+#define SHADOW_MAP_HALF_WIDTH 34.0f
+#define SHADOW_MAP_HALF_LENGTH 62.0f
+#define SHADOW_MAP_NEAR 0.1f
+#define SHADOW_MAP_FAR 150.0f
+#define SHADOW_MAP_BIAS 0.0015f
+#define SHADOW_CAR_RANGE 78.0f
 #define NPC_LOD_ENTER_DISTANCE 105.0f
 #define NPC_LOD_EXIT_DISTANCE 85.0f
 #define NSX_CLEARCOAT_STRENGTH 0.08f
@@ -48,7 +56,6 @@ typedef struct
     float color[4];
     float texcoord[2];
     float normal[3];
-    float lightmap_texcoord[2];
 } RoadVertex;
 
 static RenderVertex scene_vertices[MAX_SCENE_VERTICES];
@@ -63,6 +70,7 @@ static uint8_t npc_lod_vertex_part[NSX_LOD_VERTEX_COUNT];
 static bool npc_lod_active[NPC_OPPONENT_COUNT];
 static RenderVertex* npc_vertex_buffer = NULL;
 static RenderVertex* npc_lod_vertex_buffer = NULL;
+static RenderVertex* player_shadow_lod_buffer = NULL;
 static uint16_t* nsx_lod_index_buffer = NULL;
 static RenderVertex* npc_shadow_buffer = NULL;
 static size_t npc_shadow_vertex_count = 0;
@@ -78,14 +86,18 @@ static C3D_Tex asphalt_texture;
 static bool asphalt_texture_ready = false;
 static C3D_Tex asphalt_normal_texture;
 static bool asphalt_normal_texture_ready = false;
-static C3D_Tex road_lightmap_texture;
-static bool road_lightmap_texture_ready = false;
+static C3D_Tex shadow_texture;
+static bool shadow_texture_ready = false;
+static C3D_RenderTarget* shadow_target = NULL;
+static C3D_Mtx shadow_view_projection;
+static bool shadow_map_ready = false;
 
 static DVLB_s* road_vertex_shader = NULL;
 static shaderProgram_s road_shader_program;
 static bool road_shader_ready = false;
 static int road_projection_location = -1;
 static int road_model_view_location = -1;
+static int road_shadow_matrix_location = -1;
 static C3D_AttrInfo road_attributes;
 static C3D_LightEnv road_light_env;
 static C3D_Light road_light;
@@ -93,6 +105,11 @@ static C3D_LightLut road_phong_lut;
 static bool road_light_ready = false;
 static C3D_FogLut scene_fog_lut;
 static u32 scene_fog_color = 0xABBABD;
+
+static DVLB_s* shadow_vertex_shader = NULL;
+static shaderProgram_s shadow_shader_program;
+static bool shadow_shader_ready = false;
+static int shadow_projection_location = -1;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
