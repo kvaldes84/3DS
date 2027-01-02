@@ -323,6 +323,16 @@ void audio_start_race(void)
                       0.0f, AUDIO_SAMPLE_RATE);
     configure_channel(AUDIO_CROWD_CHANNEL, AUDIO_BUFFER_CROWD,
                       0.045f, AUDIO_SAMPLE_RATE);
+    configure_channel(AUDIO_ROAD_CHANNEL, AUDIO_BUFFER_ROAD,
+                      0.0f, AUDIO_SAMPLE_RATE);
+
+    ndspChnWaveBufClear(AUDIO_COLLISION_CHANNEL);
+    ndspChnSetFormat(AUDIO_COLLISION_CHANNEL, NDSP_FORMAT_MONO_PCM16);
+    ndspChnSetInterp(AUDIO_COLLISION_CHANNEL, NDSP_INTERP_LINEAR);
+    ndspChnSetRate(AUDIO_COLLISION_CHANNEL, AUDIO_SAMPLE_RATE);
+    set_channel_stereo_volume(AUDIO_COLLISION_CHANNEL, 0.0f, 0.0f);
+    collision_wave_buffer.status = NDSP_WBUF_FREE;
+    last_collision_time_ms = 0u;
 }
 
 void audio_update(const VehicleState* player,
