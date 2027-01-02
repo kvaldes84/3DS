@@ -15,6 +15,7 @@ typedef enum
     NPC_COLOR_BLUE,
     NPC_COLOR_BLACK,
     NPC_COLOR_WHITE,
+    NPC_COLOR_PURPLE,
     NPC_COLOR_COUNT
 } NpcColor;
 

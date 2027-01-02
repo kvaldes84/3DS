@@ -67,7 +67,8 @@ static const char* const color_names[NPC_COLOR_COUNT] =
     "SUNBURST YELLOW",
     "RACING BLUE",
     "ONYX BLACK",
-    "PEARL WHITE"
+    "PEARL WHITE",
+    "MIDNIGHT PURPLE"
 };
 
 static const u8 color_values[NPC_COLOR_COUNT][3] =
@@ -76,7 +77,8 @@ static const u8 color_values[NPC_COLOR_COUNT][3] =
     { 232, 174, 20 },
     { 18, 70, 176 },
     { 23, 26, 32 },
-    { 224, 228, 232 }
+    { 224, 228, 232 },
+    { 96, 54, 151 }
 };
 
 static void format_record_time(uint32_t milliseconds,
@@ -265,14 +267,14 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
 
         for (unsigned i = 0; i < NPC_COLOR_COUNT; i++)
         {
-            const float x = 35.0f + (float)i * 66.0f;
-            draw_rect(x, 151.0f, 58.0f, 34.0f,
+            const float x = 26.0f + (float)i * 58.0f;
+            draw_rect(x, 151.0f, 52.0f, 34.0f,
                       selected_color == i ? gold : border);
-            draw_rect(x + 3.0f, 154.0f, 52.0f, 28.0f,
+            draw_rect(x + 3.0f, 154.0f, 46.0f, 28.0f,
                       C2D_Color32(color_values[i][0], color_values[i][1],
                                   color_values[i][2], 255));
             if (selected_color == i)
-                draw_rect(x + 4.0f, 183.0f, 50.0f, 3.0f, gold);
+                draw_rect(x + 4.0f, 183.0f, 44.0f, 3.0f, gold);
         }
 
         draw_text(buffer, color_names[selected_color], 31.0f, 194.0f,

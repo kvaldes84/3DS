@@ -10,6 +10,9 @@ models_c = read("source/vehicle_models.c")
 menu = read("source/menu.c")
 game = read("source/game.c")
 render = read("source/render.c")
+npc_header = read("source/npc.h")
+save_header = read("source/save.h")
+save_test = read("tests/save_test.c")
 collision = read("source/collision.c")
 makefile = read("Makefile")
 generator = read("tools/asset_pipeline/generate_original_vehicle_models.py")
@@ -39,4 +42,13 @@ if "generate-vehicle-models" not in makefile or "generate_original_vehicle_model
 if "vehicle_model_get_mesh" not in models_c or "VehicleModelMesh" not in models_h:
     raise SystemExit("Reusable vehicle mesh registry is incomplete")
 
-print("Vehicle platform audit passed: selection, data definitions, model registry, rendering and collision bounds.")
+if "NPC_COLOR_PURPLE" not in npc_header or "SAVE_PAINT_COUNT 6u" not in save_header:
+    raise SystemExit("Expanded paint selection is not represented in NPC and save data")
+if '"MIDNIGHT PURPLE"' not in menu or "{ 96, 54, 151 }" not in menu:
+    raise SystemExit("Midnight Purple paint is missing from the menu")
+if render.count("{ 96.0f / 255.0f, 54.0f / 255.0f, 151.0f / 255.0f }") != 3:
+    raise SystemExit("Midnight Purple is not present in player, NPC and LOD palettes")
+if "save_unlock_paint(2u, 5u)" not in save_test:
+    raise SystemExit("Save-data test does not cover the sixth paint")
+
+print("Vehicle platform audit passed: model selection, six paint finishes, rendering and collision bounds.")
