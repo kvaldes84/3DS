@@ -50,14 +50,22 @@ static void generate_engine_loop(s16* output)
        original arcade-engine tone without external copyrighted samples. */
     for (u32 i = 0; i < AUDIO_LOOP_SAMPLES; i++)
     {
-        const float phase = 6.28318530718f * 11.0f *
+        /* Sixteen 80 Hz cycles fit exactly in the 200 ms loop. A clipped
+           harmonic pulse plus upper harmonics gives the motor a stronger
+           exhaust character than a single smooth oscillator. */
+        const float phase = 6.28318530718f * 16.0f *
             (float)i / (float)AUDIO_LOOP_SAMPLES;
-        const float value =
-            0.48f * sinf(phase) +
-            0.25f * sinf(phase * 2.0f) +
+        const float cycle = (float)i * 16.0f /
+                            (float)AUDIO_LOOP_SAMPLES;
+        const float saw = 2.0f * (cycle - floorf(cycle)) - 1.0f;
+        const float combustion = 0.88f + 0.12f * sinf(phase * 0.5f);
+        const float value = combustion * (
+            0.38f * sinf(phase) +
+            0.24f * sinf(phase * 2.0f) +
             0.15f * sinf(phase * 3.0f) +
-            0.08f * sinf(phase * 4.0f) +
-            0.04f * sinf(phase * 6.0f);
+            0.10f * sinf(phase * 4.0f) +
+            0.07f * sinf(phase * 6.0f) +
+            0.04f * saw);
         output[i] = sample_from_float(value * 0.58f);
     }
 }
@@ -165,6 +173,7 @@ bool audio_init(void)
     if (R_FAILED(ndspInit()))
         return false;
     ndsp_started = true;
+    ndspSetOutputMode(NDSP_OUTPUT_STEREO);
 
     if (!allocate_audio_buffer(AUDIO_BUFFER_ENGINE) ||
         !allocate_audio_buffer(AUDIO_BUFFER_OPPONENT) ||
@@ -222,6 +231,8 @@ void audio_update(const VehicleState* player,
     ndspChnSetRate(AUDIO_ENGINE_CHANNEL, engine_rate);
     set_channel_volume(AUDIO_ENGINE_CHANNEL,
                        0.16f + speed_ratio * 0.13f);
+    set_channel_volume(AUDIO_AMBIENCE_CHANNEL,
+                       0.025f + speed_ratio * 0.075f);
 
     float nearest_distance = 100000.0f;
     float nearest_speed = 0.0f;
