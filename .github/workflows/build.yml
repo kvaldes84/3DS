@@ -127,6 +127,13 @@ jobs:
           test -s ArcadeRacer.smdh
           test -s ArcadeRacer.elf
 
+      - name: Build isolated PICA200 shadow-map probe
+        run: |
+          make -C tests/shadowmap clean
+          make -C tests/shadowmap -j2
+          test -s tests/shadowmap/ShadowMapProbe.3dsx
+          test -s tests/shadowmap/ShadowMapProbe.elf
+
       - name: Assemble SD-card application folder
         run: |
           mkdir -p release/3ds/ArcadeRacer
@@ -148,5 +155,13 @@ jobs:
         with:
           name: ArcadeRacer-SD-Package
           path: release/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload PICA200 shadow-map probe
+        uses: actions/upload-artifact@v4
+        with:
+          name: PICA200-ShadowMap-Probe
+          path: tests/shadowmap/ShadowMapProbe.3dsx
           if-no-files-found: error
           retention-days: 14
