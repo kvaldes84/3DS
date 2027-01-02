@@ -688,7 +688,7 @@ static bool build_vertex_part_map(
 
 static void build_player_model_local_vertices(void)
 {
-    static const float palette[NPC_TRAFFIC_COLOR_COUNT][3] =
+    static const float palette[NPC_COLOR_COUNT][3] =
     {
         { 190.0f / 255.0f, 8.0f / 255.0f, 16.0f / 255.0f },
         { 232.0f / 255.0f, 174.0f / 255.0f, 20.0f / 255.0f },
