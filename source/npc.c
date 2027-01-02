@@ -7,7 +7,6 @@
 #include "vehicle.h"
 
 #define NPC_LATERAL_LIMIT 3.85f
-#define NPC_LANE_CHANGE_RATE 2.0f
 #define NPC_PASSING_GAP 13.0f
 #define NPC_PASSING_CLEARANCE 2.55f
 #define NPC_COLLISION_GAP 6.0f
