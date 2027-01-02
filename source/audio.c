@@ -111,7 +111,6 @@ static void generate_offroad_loop(s16* output)
        low mechanical pulse. Crossfade the loop tail to avoid a click. */
     u32 random_state = 0x71C4A29Bu;
     float low_pass = 0.0f;
-    s16 raw[AUDIO_LOOP_SAMPLES];
     for (u32 i = 0; i < AUDIO_LOOP_SAMPLES; i++)
     {
         random_state = random_state * 1664525u + 1013904223u;
@@ -121,18 +120,17 @@ static void generate_offroad_loop(s16* output)
         const float grit = noise - low_pass;
         const float pulse = sinf(6.28318530718f * 38.0f *
             (float)i / (float)AUDIO_LOOP_SAMPLES);
-        raw[i] = sample_from_float(
+        output[i] = sample_from_float(
             (low_pass * 0.38f + grit * 0.22f + pulse * 0.12f) * 0.42f);
     }
     for (u32 i = 0; i < 96u; i++)
     {
         const float blend = (float)(i + 1u) / 96.0f;
-        const float tail = (float)raw[AUDIO_LOOP_SAMPLES - 96u + i];
-        const float head = (float)raw[i];
+        const float tail = (float)output[AUDIO_LOOP_SAMPLES - 96u + i];
+        const float head = (float)output[i];
         output[AUDIO_LOOP_SAMPLES - 96u + i] =
             (s16)(tail * (1.0f - blend) + head * blend);
     }
-    memcpy(output, raw, AUDIO_LOOP_SAMPLES * sizeof(s16));
 }
 
 static void generate_crowd_loop(s16* output)
@@ -327,10 +325,11 @@ void audio_update(const VehicleState* player,
                    AUDIO_SAMPLE_RATE * (0.85f + speed_ratio * 0.50f));
     set_channel_volume(AUDIO_TIRE_CHANNEL, scrub * 0.19f);
 
-    const float half_road = track_get_road_width() * 0.5f;
-    const float offroad = clampf(
+    const float road_width = track_get_road_width();
+    const float half_road = road_width * 0.5f;
+    const float offroad = road_width > 0.0f ? clampf(
         (fabsf(player->lateral_offset) - half_road + 0.25f) / 0.90f,
-        0.0f, 1.0f);
+        0.0f, 1.0f) : 0.0f;
     ndspChnSetRate(AUDIO_OFFROAD_CHANNEL,
         AUDIO_SAMPLE_RATE * (0.85f + speed_ratio * 0.55f));
     set_channel_volume(AUDIO_OFFROAD_CHANNEL,
