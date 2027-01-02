@@ -23,10 +23,13 @@ for token in (
     "SaveDataV2",
     "save_validate_v2",
     "save_migrate_v2",
-    "SAVE_LEGACY_VERSION",
+    "SaveDataV3",
+    "save_validate_v3",
+    "save_migrate_v3",
+    "SAVE_LEGACY_VERSION_V2",
+    "SAVE_LEGACY_VERSION_V3",
     "selected_vehicle",
     "selected_paint",
-    "added_paint_unlock",
 ):
     if token not in save:
         raise SystemExit(f"Save-data implementation is missing: {token}")
@@ -52,14 +55,19 @@ for token in (
     if token not in game:
         raise SystemExit(f"Game/save integration is missing: {token}")
 if "SAVE_PAINT_COUNT 6u" not in save_h or \
-   "SAVE_VEHICLE_COUNT 4u" not in save_h:
+   "SAVE_VEHICLE_COUNT 4u" not in save_h or \
+   "SAVE_TRACK_COUNT 5u" not in save_h:
     raise SystemExit("Save data does not support the expanded vehicle/paint roster")
-if "SAVE_VERSION 3u" not in save:
-    raise SystemExit("Save format was not versioned for the fourth vehicle")
+if "SAVE_VERSION 4u" not in save:
+    raise SystemExit("Save format was not versioned for the fifth circuit and expanded roster")
 if "LegacySaveDataV2" not in test or \
+   "LegacySaveDataV3" not in test or \
    "legacy.version = 2u" not in test or \
+   "legacy_v3.version = 3u" not in test or \
+   "data->version == 4u" not in test or \
    "save_is_vehicle_unlocked(3u)" not in test or \
-   "save_is_paint_unlocked(2u, 5u)" not in test:
+   "save_is_paint_unlocked(2u, 5u)" not in test or \
+   "save_record_single(4u" not in test:
     raise SystemExit("Existing save migration for the sixth paint is not tested")
 
-print("Save-data audit passed: checksummed persistence, mode records and paint migration are integrated.")
+print("Save-data audit passed: checksummed persistence, five-track records, and v2/v3 migrations are integrated.")

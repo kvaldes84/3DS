@@ -22,14 +22,15 @@
 
 #define GAME_FIXED_STEP (1.0f / 60.0f)
 #define GAME_MAX_FRAME_DELTA 0.25f
-#define GAME_CHAMPIONSHIP_ROUNDS 4u
+#define GAME_CHAMPIONSHIP_ROUNDS 5u
 
 static const char* const game_track_ids[GAME_CHAMPIONSHIP_ROUNDS] =
 {
     "north_ridge_circuit",
     "long_beach_1983",
     "laguna_seca_1987",
-    "mesa_run_desert"
+    "mesa_run_desert",
+    "silverpine_pass"
 };
 
 static const uint32_t championship_points_table[8] =

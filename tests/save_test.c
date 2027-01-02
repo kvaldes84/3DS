@@ -4,20 +4,53 @@
 #include <stdio.h>
 #include <string.h>
 
+#define LEGACY_TRACK_COUNT 4u
+
 typedef struct
 {
     uint32_t magic;
     uint32_t version;
-    SaveSingleRecord single[SAVE_TRACK_COUNT];
-    SaveTimeTrialRecord time_trial[SAVE_TRACK_COUNT][3u];
+    SaveSingleRecord single[LEGACY_TRACK_COUNT];
+    SaveTimeTrialRecord time_trial[LEGACY_TRACK_COUNT][3u];
     SaveChampionshipRecord championship;
-    SaveEndlessRecord endless[SAVE_TRACK_COUNT];
+    SaveEndlessRecord endless[LEGACY_TRACK_COUNT];
     uint32_t unlocked_vehicle_mask;
     uint32_t unlocked_paint_mask[3u];
     uint32_t selected_vehicle;
     uint32_t selected_paint[3u];
     uint32_t checksum;
 } LegacySaveDataV2;
+
+typedef struct
+{
+    uint32_t magic;
+    uint32_t version;
+    SaveSingleRecord single[LEGACY_TRACK_COUNT];
+    SaveTimeTrialRecord time_trial[LEGACY_TRACK_COUNT][SAVE_VEHICLE_COUNT];
+    SaveChampionshipRecord championship;
+    SaveEndlessRecord endless[LEGACY_TRACK_COUNT];
+    uint32_t unlocked_vehicle_mask;
+    uint32_t unlocked_paint_mask[SAVE_VEHICLE_COUNT];
+    uint32_t selected_vehicle;
+    uint32_t selected_paint[SAVE_VEHICLE_COUNT];
+    uint32_t checksum;
+} LegacySaveDataV3;
+
+static uint32_t legacy_save_checksum_v3(const LegacySaveDataV3* data)
+{
+    const unsigned char* bytes = (const unsigned char*)data;
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0u; i < offsetof(LegacySaveDataV3, checksum); i++)
+    {
+        crc ^= bytes[i];
+        for (unsigned bit = 0u; bit < 8u; bit++)
+        {
+            const uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+            crc = (crc >> 1u) ^ (0xEDB88320u & mask);
+        }
+    }
+    return ~crc;
+}
 
 static uint32_t legacy_save_checksum(const LegacySaveDataV2* data)
 {
@@ -56,9 +89,10 @@ int main(void)
     assert(!save_record_single(SAVE_TRACK_COUNT, 100000u, 30000u, 1u));
     assert(!save_record_single(0u, 100000u, 30000u, 9u));
     assert(!save_record_time_trial(0u, 0u, 500u, 400u));
-    assert(!save_record_championship(41u, false));
+    assert(!save_record_championship(51u, false));
     assert(save_record_time_trial(1u, 0u, 35000u, 109000u));
     assert(save_record_championship(32u, true));
+    assert(save_record_championship(50u, false));
     assert(save_record_endless(2u, 15000u, 240000u));
     assert(save_unlock_vehicle(2u));
     assert(save_unlock_paint(1u, 4u));
@@ -70,7 +104,7 @@ int main(void)
     assert(data->single[0].best_lap_ms == 39000u);
     assert(data->single[0].best_position == 2u);
     assert(data->time_trial[1][0].best_lap_ms == 35000u);
-    assert(data->championship.best_points == 32u);
+    assert(data->championship.best_points == 50u);
     assert(data->championship.championships_won == 1u);
     assert(data->endless[2].best_distance_m == 15000u);
     assert(save_is_vehicle_unlocked(2u));
@@ -93,15 +127,50 @@ int main(void)
     assert(data->selected_vehicle == 2u);
     assert(data->selected_paint[2] == 5u);
 
+    LegacySaveDataV3 legacy_v3;
+    memset(&legacy_v3, 0, sizeof(legacy_v3));
+    legacy_v3.magic = 0x41524352u;
+    legacy_v3.version = 3u;
+    memcpy(legacy_v3.single, data->single, sizeof(legacy_v3.single));
+    for (unsigned track = 0u; track < LEGACY_TRACK_COUNT; track++)
+        memcpy(legacy_v3.time_trial[track], data->time_trial[track],
+               sizeof(legacy_v3.time_trial[track]));
+    legacy_v3.championship = data->championship;
+    legacy_v3.championship.best_points = 32u;
+    memcpy(legacy_v3.endless, data->endless, sizeof(legacy_v3.endless));
+    legacy_v3.unlocked_vehicle_mask = data->unlocked_vehicle_mask;
+    memcpy(legacy_v3.unlocked_paint_mask, data->unlocked_paint_mask,
+           sizeof(legacy_v3.unlocked_paint_mask));
+    legacy_v3.selected_vehicle = data->selected_vehicle;
+    memcpy(legacy_v3.selected_paint, data->selected_paint,
+           sizeof(legacy_v3.selected_paint));
+    legacy_v3.checksum = legacy_save_checksum_v3(&legacy_v3);
+    save_exit();
+
+    FILE* v3_file = fopen(SAVE_DATA_PATH, "wb");
+    assert(v3_file != NULL);
+    assert(fwrite(&legacy_v3, sizeof(legacy_v3), 1u, v3_file) == 1u);
+    assert(fclose(v3_file) == 0);
+    assert(save_init());
+    data = save_get_data();
+    assert(data->version == 4u);
+    assert(data->single[0].best_finish_ms == 120000u);
+    assert(data->time_trial[1][0].best_lap_ms == 35000u);
+    assert(data->endless[2].best_distance_m == 15000u);
+    assert(data->single[4].best_finish_ms == 0u);
+    assert(save_record_single(4u, 118000u, 38000u, 1u));
+    assert(save_get_data()->single[4].best_finish_ms == 118000u);
+
     LegacySaveDataV2 legacy;
     memset(&legacy, 0, sizeof(legacy));
     legacy.magic = 0x41524352u;
     legacy.version = 2u;
     memcpy(legacy.single, data->single, sizeof(legacy.single));
-    for (unsigned track = 0u; track < SAVE_TRACK_COUNT; track++)
+    for (unsigned track = 0u; track < LEGACY_TRACK_COUNT; track++)
         memcpy(legacy.time_trial[track], data->time_trial[track],
                sizeof(legacy.time_trial[track]));
     legacy.championship = data->championship;
+    legacy.championship.best_points = 32u;
     memcpy(legacy.endless, data->endless, sizeof(legacy.endless));
     legacy.unlocked_vehicle_mask = 0x07u;
     for (unsigned i = 0u; i < 3u; i++)
@@ -119,7 +188,7 @@ int main(void)
     assert(fclose(legacy_file) == 0);
     assert(save_init());
     data = save_get_data();
-    assert(data->version == 3u);
+    assert(data->version == 4u);
     assert(data->selected_vehicle == 2u);
     assert(data->selected_paint[2] == 4u);
     assert(save_is_vehicle_unlocked(3u));

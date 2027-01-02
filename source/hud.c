@@ -20,7 +20,7 @@ static bool citro2d_ready = false;
 static bool race_paused = false;
 static bool championship_summary_active;
 static uint32_t championship_summary_points;
-static uint32_t championship_summary_positions[4];
+static uint32_t championship_summary_positions[5];
 
 #define HUD_MINIMAP_POINT_COUNT 40u
 #define HUD_MINIMAP_CENTER_X 266.0f
@@ -193,7 +193,7 @@ static void hud_draw_championship_summary(void)
                    (unsigned)championship_summary_points);
     draw_dynamic_text(points, 24.0f, 75.0f, 0.62f, 0.4f, accent);
 
-    for (unsigned i = 0u; i < 4u; i++)
+    for (unsigned i = 0u; i < 5u; i++)
     {
         char line[48];
         (void)snprintf(line, sizeof(line), "ROUND %u   FINISHED %u",
@@ -317,7 +317,7 @@ bool hud_init(void)
 }
 
 void hud_set_championship_summary(
-    uint32_t points, const uint32_t positions[4])
+    uint32_t points, const uint32_t positions[5])
 {
     if (positions == NULL)
         return;

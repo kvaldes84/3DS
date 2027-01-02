@@ -5,7 +5,7 @@ hud = Path("source/hud.c").read_text(encoding="utf-8")
 hud_h = Path("source/hud.h").read_text(encoding="utf-8")
 
 for token in (
-    "GAME_CHAMPIONSHIP_ROUNDS 4u",
+    "GAME_CHAMPIONSHIP_ROUNDS 5u",
     "game_track_ids[GAME_CHAMPIONSHIP_ROUNDS]",
     "championship_points_table[8]",
     "game_record_championship_heat(void)",
@@ -24,4 +24,4 @@ if "hud_draw_championship_summary" not in hud or \
     raise SystemExit("Championship final results presentation is missing")
 if "hud_set_championship_summary" not in hud_h:
     raise SystemExit("HUD championship summary API is missing")
-print("Championship audit passed: four circuit rounds, points and final summary are integrated.")
+print("Championship audit passed: five circuit rounds, points and final summary are integrated.")

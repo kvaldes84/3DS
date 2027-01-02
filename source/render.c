@@ -2607,8 +2607,7 @@ bool render_init(void)
             { 0.18f, 0.31f, 0.49f },
             { 0.48f, 0.56f, 0.62f },
             { 0.82f, 0.68f, 0.50f }
-        }
-,
+        },
         /* Silverpine: cooler high-altitude blue with a crisp pale ridge horizon. */
         {
             { 0.12f, 0.25f, 0.45f },

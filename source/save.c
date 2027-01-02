@@ -5,8 +5,10 @@
 #include <stddef.h>
 
 #define SAVE_MAGIC 0x41524352u /* ARCR */
-#define SAVE_VERSION 3u
-#define SAVE_LEGACY_VERSION 2u
+#define SAVE_VERSION 4u
+#define SAVE_LEGACY_VERSION_V3 3u
+#define SAVE_LEGACY_VERSION_V2 2u
+#define SAVE_LEGACY_TRACK_COUNT 4u
 #define SAVE_LEGACY_VEHICLE_COUNT 3u
 #define SAVE_ALL_VEHICLES ((1u << SAVE_VEHICLE_COUNT) - 1u)
 #define SAVE_ALL_PAINTS ((1u << SAVE_PAINT_COUNT) - 1u)
@@ -19,11 +21,10 @@ typedef struct
 {
     uint32_t magic;
     uint32_t version;
-    SaveSingleRecord single[SAVE_TRACK_COUNT];
-    SaveTimeTrialRecord time_trial[SAVE_TRACK_COUNT]
-                                      [SAVE_LEGACY_VEHICLE_COUNT];
+    SaveSingleRecord single[SAVE_LEGACY_TRACK_COUNT];
+    SaveTimeTrialRecord time_trial[SAVE_LEGACY_TRACK_COUNT][SAVE_LEGACY_VEHICLE_COUNT];
     SaveChampionshipRecord championship;
-    SaveEndlessRecord endless[SAVE_TRACK_COUNT];
+    SaveEndlessRecord endless[SAVE_LEGACY_TRACK_COUNT];
     uint32_t unlocked_vehicle_mask;
     uint32_t unlocked_paint_mask[SAVE_LEGACY_VEHICLE_COUNT];
     uint32_t selected_vehicle;
@@ -31,10 +32,26 @@ typedef struct
     uint32_t checksum;
 } SaveDataV2;
 
-static uint32_t save_checksum_v2(const SaveDataV2* data)
+typedef struct
 {
+    uint32_t magic;
+    uint32_t version;
+    SaveSingleRecord single[SAVE_LEGACY_TRACK_COUNT];
+    SaveTimeTrialRecord time_trial[SAVE_LEGACY_TRACK_COUNT][SAVE_VEHICLE_COUNT];
+    SaveChampionshipRecord championship;
+    SaveEndlessRecord endless[SAVE_LEGACY_TRACK_COUNT];
+    uint32_t unlocked_vehicle_mask;
+    uint32_t unlocked_paint_mask[SAVE_VEHICLE_COUNT];
+    uint32_t selected_vehicle;
+    uint32_t selected_paint[SAVE_VEHICLE_COUNT];
+    uint32_t checksum;
+} SaveDataV3;
+
+static uint32_t save_checksum_bytes(const void* data, size_t count)
+{
+    if (data == NULL)
+        return 0u;
     const uint8_t* bytes = (const uint8_t*)data;
-    const size_t count = offsetof(SaveDataV2, checksum);
     uint32_t crc = 0xFFFFFFFFu;
     for (size_t i = 0u; i < count; i++)
     {
@@ -48,18 +65,28 @@ static uint32_t save_checksum_v2(const SaveDataV2* data)
     return ~crc;
 }
 
+static uint32_t save_checksum_v2(const SaveDataV2* data)
+{
+    return data == NULL ? 0u :
+        save_checksum_bytes(data, offsetof(SaveDataV2, checksum));
+}
+
+static uint32_t save_checksum_v3(const SaveDataV3* data)
+{
+    return data == NULL ? 0u :
+        save_checksum_bytes(data, offsetof(SaveDataV3, checksum));
+}
+
 static bool save_validate_v2(const SaveDataV2* data)
 {
     if (data == NULL || data->magic != SAVE_MAGIC ||
-        data->version != SAVE_LEGACY_VERSION ||
+        data->version != SAVE_LEGACY_VERSION_V2 ||
         data->checksum != save_checksum_v2(data) ||
         data->selected_vehicle >= SAVE_LEGACY_VEHICLE_COUNT ||
-        (data->unlocked_vehicle_mask &
-         (1u << data->selected_vehicle)) == 0u ||
+        (data->unlocked_vehicle_mask & (1u << data->selected_vehicle)) == 0u ||
         (data->unlocked_vehicle_mask &
          ~((1u << SAVE_LEGACY_VEHICLE_COUNT) - 1u)) != 0u)
         return false;
-
     for (unsigned i = 0u; i < SAVE_LEGACY_VEHICLE_COUNT; i++)
     {
         if ((data->unlocked_paint_mask[i] & ~SAVE_ALL_PAINTS) != 0u ||
@@ -68,12 +95,54 @@ static bool save_validate_v2(const SaveDataV2* data)
              (1u << data->selected_paint[i])) == 0u)
             return false;
     }
-    for (unsigned i = 0u; i < SAVE_TRACK_COUNT; i++)
-    {
+    for (unsigned i = 0u; i < SAVE_LEGACY_TRACK_COUNT; i++)
         if (data->single[i].best_position > 8u)
             return false;
-    }
     return data->championship.best_points <= 40u;
+}
+
+static bool save_validate_v3(const SaveDataV3* data)
+{
+    if (data == NULL || data->magic != SAVE_MAGIC ||
+        data->version != SAVE_LEGACY_VERSION_V3 ||
+        data->checksum != save_checksum_v3(data) ||
+        data->selected_vehicle >= SAVE_VEHICLE_COUNT ||
+        (data->unlocked_vehicle_mask & (1u << data->selected_vehicle)) == 0u ||
+        (data->unlocked_vehicle_mask & ~SAVE_ALL_VEHICLES) != 0u)
+        return false;
+    for (unsigned i = 0u; i < SAVE_VEHICLE_COUNT; i++)
+    {
+        if ((data->unlocked_paint_mask[i] & ~SAVE_ALL_PAINTS) != 0u ||
+            data->selected_paint[i] >= SAVE_PAINT_COUNT ||
+            (data->unlocked_paint_mask[i] &
+             (1u << data->selected_paint[i])) == 0u)
+            return false;
+    }
+    for (unsigned i = 0u; i < SAVE_LEGACY_TRACK_COUNT; i++)
+        if (data->single[i].best_position > 8u)
+            return false;
+    return data->championship.best_points <= 40u;
+}
+
+static void save_migrate_v3(const SaveDataV3* legacy)
+{
+    memset(&save_data, 0, sizeof(save_data));
+    save_data.magic = SAVE_MAGIC;
+    save_data.version = SAVE_VERSION;
+    memcpy(save_data.single, legacy->single, sizeof(legacy->single));
+    for (unsigned track = 0u; track < SAVE_LEGACY_TRACK_COUNT; track++)
+        memcpy(save_data.time_trial[track], legacy->time_trial[track],
+               sizeof(legacy->time_trial[track]));
+    save_data.championship = legacy->championship;
+    memcpy(save_data.endless, legacy->endless, sizeof(legacy->endless));
+    save_data.unlocked_vehicle_mask = legacy->unlocked_vehicle_mask;
+    memcpy(save_data.unlocked_paint_mask, legacy->unlocked_paint_mask,
+           sizeof(legacy->unlocked_paint_mask));
+    save_data.selected_vehicle = legacy->selected_vehicle;
+    memcpy(save_data.selected_paint, legacy->selected_paint,
+           sizeof(legacy->selected_paint));
+    save_data.checksum = save_checksum(&save_data);
+    save_dirty = true;
 }
 
 static void save_migrate_v2(const SaveDataV2* legacy)
@@ -82,24 +151,20 @@ static void save_migrate_v2(const SaveDataV2* legacy)
     save_data.magic = SAVE_MAGIC;
     save_data.version = SAVE_VERSION;
     memcpy(save_data.single, legacy->single, sizeof(legacy->single));
-    for (unsigned track = 0u; track < SAVE_TRACK_COUNT; track++)
+    for (unsigned track = 0u; track < SAVE_LEGACY_TRACK_COUNT; track++)
         memcpy(save_data.time_trial[track], legacy->time_trial[track],
                sizeof(legacy->time_trial[track]));
     save_data.championship = legacy->championship;
     memcpy(save_data.endless, legacy->endless, sizeof(legacy->endless));
     save_data.unlocked_vehicle_mask =
-        legacy->unlocked_vehicle_mask |
-        (1u << (SAVE_VEHICLE_COUNT - 1u));
-
+        legacy->unlocked_vehicle_mask | (1u << (SAVE_VEHICLE_COUNT - 1u));
     for (unsigned i = 0u; i < SAVE_LEGACY_VEHICLE_COUNT; i++)
     {
         save_data.unlocked_paint_mask[i] =
-            legacy->unlocked_paint_mask[i] |
-            (1u << (SAVE_PAINT_COUNT - 1u));
+            legacy->unlocked_paint_mask[i] | (1u << (SAVE_PAINT_COUNT - 1u));
         save_data.selected_paint[i] = legacy->selected_paint[i];
     }
-    save_data.unlocked_paint_mask[SAVE_VEHICLE_COUNT - 1u] =
-        SAVE_ALL_PAINTS;
+    save_data.unlocked_paint_mask[SAVE_VEHICLE_COUNT - 1u] = SAVE_ALL_PAINTS;
     save_data.selected_paint[SAVE_VEHICLE_COUNT - 1u] = 0u;
     save_data.selected_vehicle = legacy->selected_vehicle;
     save_data.checksum = save_checksum(&save_data);
@@ -205,7 +270,23 @@ bool save_init(void)
         return true;
     }
 
-    if (header[1] == SAVE_LEGACY_VERSION)
+    if (header[1] == SAVE_LEGACY_VERSION_V3)
+    {
+        SaveDataV3 legacy;
+        const size_t read_count = fread(&legacy, sizeof(legacy), 1u, file);
+        const int trailing = fgetc(file);
+        const bool read_error = ferror(file) != 0;
+        const int close_result = fclose(file);
+        if (read_count == 1u && trailing == EOF && !read_error &&
+            close_result == 0 && save_validate_v3(&legacy))
+        {
+            save_migrate_v3(&legacy);
+            (void)save_flush();
+        }
+        return true;
+    }
+
+    if (header[1] == SAVE_LEGACY_VERSION_V2)
     {
         SaveDataV2 legacy;
         const size_t read_count = fread(&legacy, sizeof(legacy), 1u, file);
