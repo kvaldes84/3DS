@@ -2135,6 +2135,8 @@ bool environment_init(void)
 {
     environment_ready = false;
     environment_vertex_count = 0;
+    environment_ground_vertex_count = 0u;
+    environment_shadow_caster_count = 0u;
     environment_vertex_overflow = false;
 
     const bool long_beach =
@@ -2151,6 +2153,7 @@ bool environment_init(void)
         build_laguna_terrain();
         build_grass_verges();
         build_gravel_runoff();
+        environment_ground_vertex_count = environment_vertex_count;
         /* Laguna's own mapped guardrail zones replace the generic second
            barrier line used by the other permanent-circuit environments. */
         build_laguna_woodland();
@@ -2165,6 +2168,7 @@ bool environment_init(void)
     else if (long_beach)
     {
         build_long_beach_ground();
+        environment_ground_vertex_count = environment_vertex_count;
         build_long_beach_waterfront();
         build_grass_verges();
         build_gravel_runoff();
@@ -2179,6 +2183,7 @@ bool environment_init(void)
         build_inland_terrain();
         build_grass_verges();
         build_gravel_runoff();
+        environment_ground_vertex_count = environment_vertex_count;
         build_safety_barriers();
         build_woodland();
         build_pit_lane_and_paddock();
@@ -2209,6 +2214,8 @@ void environment_exit(void)
 {
     environment_ready = false;
     environment_vertex_count = 0u;
+    environment_ground_vertex_count = 0u;
+    environment_shadow_caster_count = 0u;
     terrain_route_count = 0u;
     terrain_route_cache_ready = false;
 }
@@ -2221,4 +2228,17 @@ const EnvironmentVertex* environment_get_vertices(void)
 size_t environment_get_vertex_count(void)
 {
     return environment_ready ? environment_vertex_count : 0u;
+}
+
+size_t environment_get_ground_vertex_count(void)
+{
+    return environment_ready ? environment_ground_vertex_count : 0u;
+}
+
+const EnvironmentShadowCaster* environment_get_shadow_casters(
+    size_t* out_count)
+{
+    if (out_count != NULL)
+        *out_count = environment_ready ? environment_shadow_caster_count : 0u;
+    return environment_ready ? environment_shadow_casters : NULL;
 }
