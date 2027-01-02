@@ -36,6 +36,7 @@
 #define STATIC_SHADOW_LIGHT_DIR_Z 0.36f
 #define NPC_LOD_ENTER_DISTANCE 105.0f
 #define NPC_LOD_EXIT_DISTANCE 85.0f
+#define NPC_SHADOW_SEGMENTS 24u
 #define NSX_CLEARCOAT_STRENGTH 0.08f
 #define NSX_CLEARCOAT_POWER 6.0f
 #define NSX_CLEARCOAT_HALF_Y 0.8f
@@ -76,6 +77,11 @@ static uint8_t npc_lod_vertex_part[NSX_LOD_VERTEX_COUNT];
 static bool npc_lod_active[NPC_OPPONENT_COUNT];
 static bool npc_render_buffers_initialized = false;
 static bool player_vertex_attributes_dirty = true;
+static float npc_shadow_ring_cos[NPC_SHADOW_SEGMENTS];
+static float npc_shadow_ring_sin[NPC_SHADOW_SEGMENTS];
+static float nsx_pod_down_cos = 1.0f;
+static float nsx_pod_down_sin = 0.0f;
+static bool cached_render_trig_ready = false;
 /* One track pose per opponent is shared by the car and contact-shadow updates. */
 static TrackPose npc_render_poses[NPC_OPPONENT_COUNT];
 static bool npc_render_pose_valid[NPC_OPPONENT_COUNT];
@@ -153,6 +159,25 @@ typedef struct
 } StaticShadowProjection;
 
 static StaticShadowProjection static_shadow_projection;
+
+static void initialize_cached_render_trig(void)
+{
+    if (cached_render_trig_ready)
+        return;
+
+    const float full_turn = 6.28318530718f;
+    for (unsigned segment = 0; segment < NPC_SHADOW_SEGMENTS; segment++)
+    {
+        const float angle = (float)segment * full_turn /
+                            (float)NPC_SHADOW_SEGMENTS;
+        npc_shadow_ring_cos[segment] = cosf(angle);
+        npc_shadow_ring_sin[segment] = sinf(angle);
+    }
+
+    nsx_pod_down_cos = cosf(NSX_POD_DOWN_RAD);
+    nsx_pod_down_sin = sinf(NSX_POD_DOWN_RAD);
+    cached_render_trig_ready = true;
+}
 
 static float static_shadow_dot3(const float a[3], const float b[3])
 {
@@ -833,12 +858,13 @@ static void npc_shadow_quad(const TrackPose* pose,
                             float inner_x, float inner_z,
                             float red, float green, float blue)
 {
-    for (unsigned segment = 0; segment < 24u; segment++)
+    for (unsigned segment = 0; segment < NPC_SHADOW_SEGMENTS; segment++)
     {
-        const float a0 = (float)segment * 6.28318530718f / 24.0f;
-        const float a1 = (float)(segment + 1u) * 6.28318530718f / 24.0f;
-        const float c0 = cosf(a0), s0 = sinf(a0);
-        const float c1 = cosf(a1), s1 = sinf(a1);
+        const unsigned next = (segment + 1u) % NPC_SHADOW_SEGMENTS;
+        const float c0 = npc_shadow_ring_cos[segment];
+        const float s0 = npc_shadow_ring_sin[segment];
+        const float c1 = npc_shadow_ring_cos[next];
+        const float s1 = npc_shadow_ring_sin[next];
 
         npc_shadow_vertex(pose, c0 * outer_x, s0 * outer_z,
                           red, green, blue);
@@ -1066,7 +1092,7 @@ static void update_npc_car_transforms(void)
         {
             cosf(wheel_spin), sinf(wheel_spin),
             cosf(steering), sinf(steering),
-            cosf(NSX_POD_DOWN_RAD), sinf(NSX_POD_DOWN_RAD)
+            nsx_pod_down_cos, nsx_pod_down_sin
         };
         RenderVertex* output_vertices;
         const RenderVertex* local_vertices;
@@ -1179,9 +1205,8 @@ static void update_player_car_transform(const TrackPose* pose)
     const float wheel_sin = sinf(wheel_spin);
     const float steer_cos = cosf(steering);
     const float steer_sin = sinf(steering);
-    const float pod_angle = headlights_on ? 0.0f : NSX_POD_DOWN_RAD;
-    const float pod_cos = cosf(pod_angle);
-    const float pod_sin = sinf(pod_angle);
+    const float pod_cos = headlights_on ? 1.0f : nsx_pod_down_cos;
+    const float pod_sin = headlights_on ? 0.0f : nsx_pod_down_sin;
 
     for (size_t i = 0; i < player_car_vertex_count; i++)
     {
@@ -1815,6 +1840,7 @@ bool render_init(void)
         return false;
 
     citro3d_ready = true;
+    initialize_cached_render_trig();
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
