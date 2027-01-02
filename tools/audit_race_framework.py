@@ -26,7 +26,7 @@ for token in (
 for token in (
     "GAME_STATE_COUNTDOWN",
     "GAME_STATE_RESULTS",
-    "race_init()",
+    "race_init_mode(selected_mode)",
     "race_update(",
     "race_restart()",
     "audio_start_race()",
