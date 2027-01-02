@@ -105,6 +105,9 @@ jobs:
       - name: Validate 1987 Laguna Seca route geometry
         run: python3 tools/laguna_seca_route_audit.py source/track.c
 
+      - name: Validate PICA200 global shadow map
+        run: python3 tools/audit_pica_shadow_map.py
+
   build:
     name: Build .3dsx and Homebrew Launcher package
     needs: audit-nsx
