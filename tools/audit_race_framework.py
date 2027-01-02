@@ -50,8 +50,16 @@ if "npc_set_grid_position" not in npc or "vehicle_set_grid_position" not in vehi
 if "malloc(" in race or "linearAlloc(" in race:
     raise SystemExit("Race update must not allocate memory per frame")
 
-if "(mode == GAME_MODE_TIME_TRIAL || mode == GAME_MODE_SPRINT)" not in race:
-    raise SystemExit("Time Trial and Sprint do not both use a single lap")
+mode_setup = race.split("bool race_init_mode(GameMode mode)", 1)[1].split(
+    "bool race_restart(void)", 1
+)[0]
+for mode_token in (
+    "mode == GAME_MODE_TIME_TRIAL",
+    "mode == GAME_MODE_SPRINT",
+    "mode == GAME_MODE_DRIFT_CHALLENGE",
+):
+    if mode_token not in mode_setup:
+        raise SystemExit(f"Single-lap mode setup is missing {mode_token}")
 if "race_manager.mode != GAME_MODE_ENDLESS" not in race:
     raise SystemExit("Endless mode still uses lap-based finish logic")
 if "(mode == GAME_MODE_TIME_TRIAL ||" not in race or \
