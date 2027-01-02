@@ -24,6 +24,8 @@ required_render = (
     "GPU_FRAGOPMODE_SHADOW",
     "C3D_FragOpShadow",
     "C3D_LightEnvShadowMode",
+    "C3D_LightEnvShadowSel(&road_light_env, 0)",
+    "C3D_TexBind(0, &shadow_texture)",
     "C3D_TexShadowParams(false, SHADOW_MAP_BIAS)",
     "C3D_TexShadowParams(false, 0.0f)",
     "shadow_matrix_location",
@@ -69,6 +71,18 @@ if "road_shadow_texture" in render[render.index("static void update_car_shadow_m
     draw_code = render[draw_start:]
     if "C3D_TexBind(0, &road_shadow_texture)" in draw_code:
         raise SystemExit("Temporary static map is still bound during the race")
+
+static_bake_end = render.index("C3D_TexDelete(&road_shadow_texture)")
+road_bake = render.index("sample_shadow_strength(source->position)")
+ground_bake = render.index("sample_shadow_strength(environment_mesh[i].position)")
+if static_bake_end < max(road_bake, ground_bake):
+    raise SystemExit("Static map is released before road/ground vertex baking")
+
+render_draw = render[render.index("void render_draw("):]
+if render_draw.count("update_car_shadow_map(&pose)") != 1:
+    raise SystemExit("Dynamic car shadow map must be generated once per frame")
+if render_draw.index("update_car_shadow_map(&pose)") > render_draw.index("render_draw_eye(target_left"):
+    raise SystemExit("Dynamic shadow map is updated after the left-eye draw")
 
 exit_start = render.index("void render_exit(void)")
 exit_code = render[exit_start:]
