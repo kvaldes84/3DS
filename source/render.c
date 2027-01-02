@@ -290,6 +290,14 @@ static void build_npc_color_variants(void)
 
             *output = *original;
 
+            const float clearcoat =
+                player_car_vertex_part[i] == NSX_BODY
+                ? powf(fmaxf(0.0f,
+                    source->normal[1] * NSX_CLEARCOAT_HALF_Y +
+                    source->normal[2] * NSX_CLEARCOAT_HALF_Z),
+                    NSX_CLEARCOAT_POWER) * NSX_CLEARCOAT_STRENGTH
+                : 0.0f;
+
             /* Only the two red paint shades are recoloured. Silver, black,
                glass, wheels, lamps and all other original model colours stay. */
             if (player_car_vertex_part[i] == NSX_BODY &&
@@ -307,24 +315,21 @@ static void build_npc_color_variants(void)
                 const float rim = powf(fmaxf(
                     0.0f, 1.0f - fabsf(source->normal[1])), 3.0f);
                 const float intensity = 0.66f + 0.34f * diffuse;
-                const float clearcoat =
-                    player_car_vertex_part[i] == NSX_BODY
-                    ? powf(fmaxf(0.0f,
-                        source->normal[1] * NSX_CLEARCOAT_HALF_Y +
-                        source->normal[2] * NSX_CLEARCOAT_HALF_Z),
-                        NSX_CLEARCOAT_POWER) * NSX_CLEARCOAT_STRENGTH
-                    : 0.0f;
 
                 output->color[0] = fminf(1.0f,
-                    palette[color][0] * paint_shade * intensity * 1.055f +
-                    clearcoat);
+                    palette[color][0] * paint_shade * intensity * 1.055f);
                 output->color[1] = fminf(1.0f,
-                    palette[color][1] * paint_shade * intensity * 1.015f +
-                    clearcoat);
+                    palette[color][1] * paint_shade * intensity * 1.015f);
                 output->color[2] = fminf(1.0f,
                     palette[color][2] * paint_shade * intensity * 1.025f +
-                    rim * 0.045f + clearcoat);
+                    rim * 0.045f);
             }
+
+            /* Match the player and LOD finish on every body vertex, including
+               original non-red trim panels that are not recoloured. */
+            output->color[0] = fminf(1.0f, output->color[0] + clearcoat);
+            output->color[1] = fminf(1.0f, output->color[1] + clearcoat);
+            output->color[2] = fminf(1.0f, output->color[2] + clearcoat);
         }
     }
 }
