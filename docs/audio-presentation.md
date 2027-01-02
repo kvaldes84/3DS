@@ -8,7 +8,7 @@ The game uses libctru NDSP with stereo output. Short PCM loops for engine, oppon
 
 An original four-bar synth cue is generated as an eight-second, 22,050 Hz mono PCM loop during initialization. It uses a repeating A-minor / F / C / G progression, a lead arpeggio, bass, chord tones and simple kick/snare/hat accents. It uses no third-party or copyrighted composition or recording.
 
-The music runs on its own NDSP channel at a restrained mix level, starts with the race, pauses/resumes with all race audio, and is cleared during race shutdown. Its PCM buffer is allocated through libctru's linear allocator and freed only after NDSP shuts down. A short end-to-start blend reduces loop-boundary clicks.
+The same original cue plays on a quieter dedicated NDSP channel while the title/menu is open, then fades out before track loading. A separate race channel starts the cue at race start, pauses/resumes with all race audio, and is cleared during race shutdown. Its PCM buffer is allocated through libctru's linear allocator and freed only after NDSP shuts down. A short end-to-start blend reduces loop-boundary clicks.
 
 ## Runtime behaviour and limits
 
@@ -21,4 +21,4 @@ The music runs on its own NDSP channel at a restrained mix level, starts with th
 - Pause/resume applies to the complete race mix, including music.
 - Race stop clears all channel buffers and restores the master volume.
 
-The current menu remains silent; menu music and a more varied multi-track race soundtrack remain presentation work. The procedural cue is an original functional soundtrack bed, not a substitute for final authored music production.
+A single procedural cue now covers the menu and race. A more varied multi-track soundtrack and authored venue-specific themes remain presentation work. The procedural cue is an original functional soundtrack bed, not a substitute for final authored music production.

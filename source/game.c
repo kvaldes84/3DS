@@ -40,12 +40,19 @@ bool game_init(void)
     simulation_accumulator = 0.0f;
 
     gfxSet3D(false);
+    audio_ready = audio_init();
+    if (audio_ready)
+        audio_start_menu();
+
     if (!menu_run(selected_track, sizeof(selected_track),
                   &selected_vehicle, &selected_color))
     {
         game_state = GAME_STATE_EXITING;
         return false;
     }
+
+    if (audio_ready)
+        audio_stop_menu();
 
     if (!vehicle_set_selected_model(selected_vehicle))
     {
@@ -60,7 +67,6 @@ bool game_init(void)
         return false;
     }
 
-    audio_ready = audio_init();
     gfxSet3D(true);
 
     render_attempted = true;

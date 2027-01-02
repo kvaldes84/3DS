@@ -20,6 +20,10 @@
 #define AUDIO_ROAD_CHANNEL 5
 #define AUDIO_COLLISION_CHANNEL 6
 #define AUDIO_MUSIC_CHANNEL 7
+#define AUDIO_MENU_MUSIC_CHANNEL 8
+#define AUDIO_MENU_MUSIC_VOLUME 0.055f
+#define AUDIO_MENU_FADE_STEPS 5
+#define AUDIO_MENU_FADE_STEP_NS 8000000LL
 #define AUDIO_MUSIC_SAMPLES 176400u
 #define AUDIO_MUSIC_VOLUME 0.105f
 #define AUDIO_COLLISION_SAMPLES 3969u
@@ -47,6 +51,7 @@ static bool audio_ready;
 static bool ndsp_started;
 static bool race_active;
 static bool audio_paused;
+static bool menu_music_active;
 
 static float clampf(float value, float minimum, float maximum)
 {
@@ -415,11 +420,43 @@ bool audio_init(void)
     return true;
 }
 
+void audio_start_menu(void)
+{
+    if (!audio_ready || music_samples == NULL)
+        return;
+
+    ndspChnWaveBufClear(AUDIO_MENU_MUSIC_CHANNEL);
+    ndspChnSetFormat(AUDIO_MENU_MUSIC_CHANNEL, NDSP_FORMAT_MONO_PCM16);
+    ndspChnSetInterp(AUDIO_MENU_MUSIC_CHANNEL, NDSP_INTERP_LINEAR);
+    ndspChnSetRate(AUDIO_MENU_MUSIC_CHANNEL, AUDIO_SAMPLE_RATE);
+    set_channel_volume(AUDIO_MENU_MUSIC_CHANNEL, AUDIO_MENU_MUSIC_VOLUME);
+    ndspChnWaveBufAdd(AUDIO_MENU_MUSIC_CHANNEL, &music_wave_buffer);
+    menu_music_active = true;
+}
+
+void audio_stop_menu(void)
+{
+    if (!audio_ready || !menu_music_active)
+        return;
+
+    for (int step = AUDIO_MENU_FADE_STEPS; step >= 0; step--)
+    {
+        const float fade = (float)step / (float)AUDIO_MENU_FADE_STEPS;
+        set_channel_volume(AUDIO_MENU_MUSIC_CHANNEL,
+                           AUDIO_MENU_MUSIC_VOLUME * fade);
+        svcSleepThread(AUDIO_MENU_FADE_STEP_NS);
+    }
+    ndspChnWaveBufClear(AUDIO_MENU_MUSIC_CHANNEL);
+    music_wave_buffer.status = NDSP_WBUF_FREE;
+    menu_music_active = false;
+}
+
 void audio_start_race(void)
 {
     if (!audio_ready)
         return;
 
+    audio_stop_menu();
     race_active = true;
     audio_paused = false;
     ndspSetMasterVol(AUDIO_MASTER_VOLUME);
@@ -636,7 +673,10 @@ void audio_exit(void)
         return;
 
     if (audio_ready)
+    {
         audio_stop_race();
+        audio_stop_menu();
+    }
 
     /* Stop the DSP service before releasing PCM memory. The official
        devkitPro streaming example follows this same shutdown order. */

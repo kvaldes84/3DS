@@ -15,11 +15,14 @@ required_audio = (
     "AUDIO_ROAD_CHANNEL",
     "AUDIO_COLLISION_CHANNEL",
     "AUDIO_MUSIC_CHANNEL",
+    "AUDIO_MENU_MUSIC_CHANNEL",
     "AUDIO_MUSIC_SAMPLES",
     "AUDIO_BUFFER_ROAD",
     "generate_road_loop",
     "generate_collision_sound",
     "generate_music_loop",
+    "audio_start_menu",
+    "audio_stop_menu",
     "allocate_collision_buffer",
     "allocate_music_buffer",
     "music_wave_buffer.looping = true",
@@ -32,6 +35,7 @@ required_audio = (
     "ndspChnWaveBufClear(AUDIO_ROAD_CHANNEL)",
     "ndspChnWaveBufClear(AUDIO_COLLISION_CHANNEL)",
     "ndspChnWaveBufClear(AUDIO_MUSIC_CHANNEL)",
+    "ndspChnWaveBufClear(AUDIO_MENU_MUSIC_CHANNEL)",
     "linearFree(collision_samples)",
     "linearFree(music_samples)",
     "track_get_road_width()",
@@ -44,6 +48,9 @@ for token in required_audio:
 
 if "audio_play_collision(float intensity, float pan);" not in audio_h:
     raise SystemExit("Collision sound API is missing from audio.h")
+if "void audio_start_menu(void);" not in audio_h or \
+   "void audio_stop_menu(void);" not in audio_h:
+    raise SystemExit("Menu music API is missing from audio.h")
 
 if "npc_apply_collision" not in npc_c or \
    "impact_lateral_speed" not in npc_h:
@@ -64,6 +71,9 @@ if "collision_update(GAME_FIXED_STEP)" not in game_c or \
    "collision_consume_event(" not in game_c or \
    "audio_play_collision(collision_intensity, collision_pan)" not in game_c:
     raise SystemExit("The fixed-step game loop does not forward collision events to audio")
+if not (game_c.index("audio_start_menu();") < game_c.index("menu_run(") <
+        game_c.index("audio_stop_menu();")):
+    raise SystemExit("Menu music does not start/stop around the menu lifecycle")
 
 exit_start = audio_c.index("void audio_exit(void)")
 ndsp_exit = audio_c.index("ndspExit()", exit_start)
