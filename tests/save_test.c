@@ -256,7 +256,7 @@ int main(void)
     assert(fclose(legacy_file) == 0);
     assert(save_init());
     data = save_get_data();
-    assert(data->version == 4u);
+    assert(data->version == 5u);
     assert(data->selected_vehicle == 2u);
     assert(data->selected_paint[2] == 4u);
     assert(save_is_vehicle_unlocked(3u));
