@@ -425,6 +425,32 @@ void audio_update(const VehicleState* player,
     set_channel_volume(AUDIO_CROWD_CHANNEL, 0.045f);
 }
 
+void audio_play_collision(float intensity, float pan)
+{
+    if (!audio_ready || !race_active || audio_paused ||
+        collision_samples == NULL)
+        return;
+
+    const u64 now = osGetTime();
+    if (last_collision_time_ms != 0u &&
+        now - last_collision_time_ms < AUDIO_COLLISION_RETRIGGER_MS)
+        return;
+    if (collision_wave_buffer.status != NDSP_WBUF_FREE &&
+        collision_wave_buffer.status != NDSP_WBUF_DONE)
+        return;
+
+    intensity = clampf(intensity, 0.0f, 1.0f);
+    pan = clampf(pan, -1.0f, 1.0f);
+    const float volume = 0.22f + intensity * 0.32f;
+    const float left = volume * (pan > 0.0f ? 1.0f - pan * 0.68f : 1.0f);
+    const float right = volume * (pan < 0.0f ? 1.0f + pan * 0.68f : 1.0f);
+
+    ndspChnSetRate(AUDIO_COLLISION_CHANNEL, AUDIO_SAMPLE_RATE);
+    set_channel_stereo_volume(AUDIO_COLLISION_CHANNEL, left, right);
+    ndspChnWaveBufAdd(AUDIO_COLLISION_CHANNEL, &collision_wave_buffer);
+    last_collision_time_ms = now;
+}
+
 void audio_set_paused(bool paused)
 {
     if (!audio_ready || !race_active)
@@ -433,7 +459,8 @@ void audio_set_paused(bool paused)
     audio_paused = paused;
     const int channels[] = {
         AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
-        AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL
+        AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL,
+        AUDIO_ROAD_CHANNEL, AUDIO_COLLISION_CHANNEL
     };
     for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
         ndspChnSetPaused(channels[i], paused);
@@ -450,7 +477,8 @@ void audio_stop_race(void)
     {
         const int channels[] = {
             AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
-            AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL
+            AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL,
+            AUDIO_ROAD_CHANNEL, AUDIO_COLLISION_CHANNEL
         };
         for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
             ndspChnSetPaused(channels[i], false);
@@ -470,6 +498,10 @@ void audio_stop_race(void)
     ndspChnWaveBufClear(AUDIO_AMBIENCE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_TIRE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_CROWD_CHANNEL);
+    ndspChnWaveBufClear(AUDIO_ROAD_CHANNEL);
+    ndspChnWaveBufClear(AUDIO_COLLISION_CHANNEL);
+    collision_wave_buffer.status = NDSP_WBUF_FREE;
+    last_collision_time_ms = 0u;
 
     /* Restore menu/UI audio after the race channels have been cleared. */
     ndspSetMasterVol(AUDIO_MASTER_VOLUME);
@@ -477,9 +509,10 @@ void audio_stop_race(void)
 
 void audio_exit(void)
 {
-    if (!ndsp_started && audio_samples[0] == NULL &&
-        audio_samples[1] == NULL && audio_samples[2] == NULL &&
-        audio_samples[3] == NULL && audio_samples[4] == NULL)
+    bool any_audio_samples = collision_samples != NULL;
+    for (unsigned i = 0; i < AUDIO_BUFFER_COUNT; i++)
+        any_audio_samples = any_audio_samples || audio_samples[i] != NULL;
+    if (!ndsp_started && !any_audio_samples)
         return;
 
     if (audio_ready)
@@ -502,6 +535,14 @@ void audio_exit(void)
         }
         memset(&audio_wave_buffers[i], 0, sizeof(ndspWaveBuf));
     }
+
+    if (collision_samples != NULL)
+    {
+        linearFree(collision_samples);
+        collision_samples = NULL;
+    }
+    memset(&collision_wave_buffer, 0, sizeof(collision_wave_buffer));
+    last_collision_time_ms = 0u;
 
     audio_ready = false;
     race_active = false;
