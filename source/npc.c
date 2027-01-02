@@ -341,10 +341,8 @@ void npc_update(float delta_time)
        update-order bias in passing and collision-avoidance decisions. */
     for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
     {
-        TrackPose pose;
         float curvature = 0.0f;
-        if (track_sample(opponents[i].distance, 0.0f, &pose))
-            curvature = pose.curvature;
+        (void)track_sample_curvature(opponents[i].distance, &curvature);
 
         /* Cornering alone does not demand braking in the current player
            handling model. Keep rivals at their individual cruise speeds;
