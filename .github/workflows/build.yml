@@ -205,8 +205,16 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -Isource source/environment_state.c tests/environment_state_test.c -lm -o /tmp/environment_state_test
           /tmp/environment_state_test
 
+      - name: Test multiplayer packet protocol
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/multiplayer_protocol.c tests/multiplayer_protocol_test.c -o /tmp/multiplayer_protocol_test
+          /tmp/multiplayer_protocol_test
+
       - name: Audit race framework integration
         run: python3 tools/audit_race_framework.py
+
+      - name: Audit multiplayer packet protocol
+        run: python3 tools/audit_multiplayer_protocol.py
 
       - name: Audit game mode selection
         run: python3 tools/audit_game_modes.py
