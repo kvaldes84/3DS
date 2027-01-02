@@ -53,7 +53,8 @@ for required in (
     "active_track_is_long_beach = active_track == &long_beach_circuit;",
     "active_track_is_desert = active_track == &mesa_run_circuit;",
     "active_track_has_elevation = active_track == &laguna_seca_circuit ||",
-    "active_track_is_desert;",
+    "active_track_is_desert ||",
+    "active_track == &silverpine_pass_circuit;",
 ):
     if required not in track:
         raise SystemExit(f"Cached track profile flag is missing: {required}")
