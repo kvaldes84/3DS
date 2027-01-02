@@ -19,7 +19,7 @@
 
 - libctru application lifecycle, Home Menu-aware loop, controller input, fixed 60 Hz vehicle/NPC simulation and stereo-aware chase camera.
 - Four selectable circuits: North Ridge, Long Beach 1983, Laguna Seca 1987 and Mesa Run Desert.
-- Three selectable player vehicles (NSX, Aero GT and Rally Compact) with per-vehicle paint selection, animated wheels, brake lights and contact shadows. The NSX retains its pop-up headlight pods.
+- Four selectable player vehicles (NSX, Aero GT, Rally Compact and the original V8 Grand Tourer) with six paint finishes, animated wheels, brake lights and contact shadows. The NSX retains its pop-up headlight pods.
 - Seven AI opponents, giving eight racers including the player. NPCs use the shared NSX opponent model with distinct pace/handling profiles.
 - Opponents use individual pace profiles, lane selection, passing attempts, collision-aware following and restrained defensive line choices.
 - Deterministic corner errors give each opponent a short speed lift and small line deviation. The target lane is checked against the player and nearby opponents before the deviation is applied. The lateral controller returns the rival to its normal line.
@@ -29,7 +29,7 @@
 
 - Four selectable modes: Single Race (three laps, seven rivals), Time Trial (one lap, no NPCs), Championship (four circuits once each, three laps per round, cumulative points) and Endless (no lap/checkpoint finish, distance/time score).
 - Championship points use 10/8/6/5/4/3/2/1 for finishing positions 1–8. The final screen displays total player points and each round's finishing position.
-- Versioned save data uses CRC-32 validation and temporary-file/rename writes. It stores Single Race, Time Trial, Championship and Endless records, unlock masks, and selected vehicle/paint. Existing vehicles/paints remain unlocked by default.
+- Version 3 save data uses CRC-32 validation and temporary-file/rename writes. It stores Single Race, Time Trial, Championship and Endless records, unlock masks, and selected vehicle/paint. Version 2 saves migrate while preserving existing records and unlocks; the new V8 Grand Tourer and Midnight Purple paint are unlocked during migration.
 - The mode menu displays saved records for the selected mode and circuit.
 
 ### Terrain and scene integration
@@ -103,8 +103,40 @@
 - Select pauses/resumes vehicle/NPC simulation and race audio channels.
 - Race shutdown briefly fades master volume before clearing race buffers, including when paused, then restores master volume for menu/UI sounds.
 - Adds a speed-responsive road-rumble loop and a 180 ms spatialized collision transient. New player/NPC contact entries are latched per opponent with exit hysteresis; a short cooldown and NDSP buffer-state check prevent repeated collision playback. Collision audio does not alter race physics.
-- Original procedural audio includes engine/effects plus an eight-second synth cue used for both menu and race music. Music uses separate NDSP channels for menu fade-out and race pause/resume; no third-party recording or copyrighted composition is used.
+- Original procedural audio includes engine/effects, a rain ambience loop driven by precipitation intensity, plus an eight-second synth cue used for both menu and race music. Music uses separate NDSP channels for menu fade-out and race pause/resume; no third-party recording or copyrighted composition is used.
 - The bottom screen includes a 40-point circuit minimap with live player/opponent markers.
+
+## Stage 11 — Advanced expansion (active)
+
+### Weather and time of day
+
+- Added `source/environment_state.c/.h` with deterministic Clear, Overcast, Rain, Dusk and Night presets, a 600-second day/night cycle, bounded fixed-step updates, pause freeze and restart reset.
+- Added a weather/time-of-day selection page to race setup. Clear daytime remains the default.
+- Sky colours transition using the existing 12-vertex gradient. Road and world rendering receive an ambient brightness multiplier through existing Citro3D texture-environment stages; no new render pass or texture allocation is introduced.
+- Rain uses a bounded procedural streak batch in the existing effect buffer and an original procedural PCM ambience loop on the NDSP channel shared with menu music (never active concurrently).
+- Rain affects both player surface grip and NPC corner-speed limits through one shared wet-grip multiplier.
+- Host tests cover preset bounds, deterministic time progression, pause/reset, wet-grip values, player grip response and NPC corner-speed response.
+- Workflows #53305873635 and #53306396747 passed the menu/weather, renderer/audio and wet-grip integration builds. Workflow #53308076137 exposed a source-audit boundary issue after ambient tint insertion; the render helper linkage was corrected in commit `b8b1299` and workflow #53308273440 is the rerun.
+
+### Vehicle and customization expansion
+
+- Added the original V8 Grand Tourer, with generated full/LOD geometry, bonnet scoop/front grille details, dedicated handling profile and model-sized collision bounds.
+- Added Midnight Purple as a sixth paint finish across player, NPC and LOD palettes.
+- Save format version 3 migrates version 2 records. The migration preserves existing circuit/mode records and original vehicle/paint selections, then unlocks the new vehicle and paint.
+- Workflow #53307105439 passed save migration tests and a clean devkitPro build. Workflow #53307757340 passed the fourth-vehicle mesh, LOD, handling and collision platform checks and clean build/package.
+
+### Multiplayer and further content research
+
+- `docs/stage-11-multiplayer-feasibility.md` records verified libctru UDS local-wireless APIs and recommends a host-authoritative 2–8-player architecture with bounded packets and non-blocking network processing. Internet SOC transport is documented as a separate higher-cost extension.
+- `docs/stage-11-vehicle-track-race-expansion.md` records the technical path for a fifth circuit, further vehicle additions and Sprint/Elimination/Drift formats. It calls out the existing 81,920-vertex environment allocation and the required save-format migration for future content.
+- A fifth circuit and additional race formats are not yet implemented.
+
+### Current verification boundary
+
+- Latest code branch head: `b8b129996cc032b8fefde614d603c99008677bbe`.
+- Latest CI rerun: workflow #53308273440. All source audits and the clean devkitPro build/package passed. Artifacts: ArcadeRacer-build 18469633683; ArcadeRacer-SD-Package 18469802048; PICA200-ShadowMap-Probe 18470002099.
+- No emulator visual test or physical New Nintendo 3DS XL performance test has been completed. The final consolidated runtime verification remains required.
+- Stage 11 is still active; Stage 12 Release Certification has not started.
 
 ## Current stacked pull-request chain
 
@@ -442,9 +474,9 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Emulator visuals, handling, camera framing and full-scene performance remain unverified until the consolidated final test pass.
 
 
-## Latest roadmap execution update — 2027-01-02
+## Previous roadmap execution update — 2027-01-02
 
-- Latest branch HEAD: `0f44195035760c980f50812b0379314b517b882b`. The latest code-bearing build was tested at `c8e9b6cbc6572799ca88a50bb1143c8175964de0`; the later HEAD commit only updated README and roadmap documentation.
+- This earlier checkpoint was superseded by the Stage 11 updates above. The active branch now includes weather, V8 Grand Tourer, six-paint customization, save v3 migration and multiplayer feasibility research.
 - Workflow [#53303802792](https://github.com/kvaldes84/3DS/actions/runs/53303802792) passed all source audits and the clean devkitPro build/package.
 - Artifacts: `ArcadeRacer-build` 18468142192; `ArcadeRacer-SD-Package` 18468501315; `PICA200-ShadowMap-Probe` 18468266288.
 - Stage 10 code includes four modes, configurable active NPC count, championship heat/points progression, versioned CRC-checked SD saves, per-mode record persistence and saved record display in the menu.

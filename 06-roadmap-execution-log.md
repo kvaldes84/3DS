@@ -2,7 +2,7 @@
 
 > Last updated: 2027-01-02
 > Active branch: `roadmap/full-game-development`
-> Latest implementation commit: `c8e9b6cbc6572799ca88a50bb1143c8175964de0`
+> Latest implementation commit: `b8b129996cc032b8fefde614d603c99008677bbe`
 > Stacked pull request: [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
 
 This log records progress against `05-master-roadmap.md`. The roadmap remains owner-directed and is not a feature ceiling. CI success is not a substitute for the consolidated emulator and New Nintendo 3DS XL runtime verification reserved for the end.
@@ -17,13 +17,47 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 | 3 | Collisions | IMPLEMENTED + CI PASS | SAT player/NPC and NPC/NPC response, mass-weighted impulses, one-shot events, shoulder recovery and outer barrier response. Host tests pass. |
 | 4 | Race Framework | IMPLEMENTED + CI PASS | Eight-car grid, countdown, three-lap timing, ordered checkpoints, standings, finish/results and restart. Host tests pass. |
 | 5 | Opponent AI | IMPLEMENTED + CI PASS | Seven tuned rivals, distinct pace/cornering/personality profiles, curvature-aware racing lines and braking, passing, defending, TTC following and collision recovery. |
-| 6 | Vehicle Platform | IMPLEMENTED + CI PASS | Three selectable vehicles (NSX, Aero GT, Rally Compact), per-model handling/collision dimensions, original generated models, paint selection and full/shadow-LOD integration. |
+| 6 | Vehicle Platform | IMPLEMENTED + CI PASS | Four selectable vehicles (NSX, Aero GT, Rally Compact, V8 Grand Tourer), per-model handling/collision dimensions, original generated full/LOD models, six paint finishes and save-v3 migration. |
 | 7 | Tracks and Environments | IMPLEMENTED + CI PASS | Four circuits, JSON route source-of-truth, deterministic generation/validation, Mesa Run desert environment and all-track host mesh integration. |
-| 8 | Rendering | ACTIVE — CI PASS, RUNTIME PENDING | Stereo rendering, road normal mapping/lightmap, sky atmosphere, static/dynamic shadows, NPC frustum culling/LOD and pose reuse. Draw/triangle/visible-NPC/stereo/shadow counters, current/minimum free-memory telemetry and cached NPC animation metadata pass CI. |
-| 9 | Audio and Presentation | ACTIVE — CI PASS, RUNTIME PENDING | Procedural effects, original menu/race synth cue, live circuit minimap and corrected circuit-selection wraparound. Multi-track soundtrack variation and presentation polish remain. |
-| 10 | Modes and Progression | ACTIVE — MODE FOUNDATION + PERSISTENCE CI PASS | Four mode selection, mode-specific race rules, four-round championship, persistent records, selected vehicle/paint persistence and record display in the mode menu. Unlock flags exist; progression-driven unlock rules remain. |
-| 11 | Advanced Expansion | RESEARCH / NOT STARTED | Weather, day/night, additional content and multiplayer require integrated-game feasibility research and implementation. |
+| 8 | Rendering | ACTIVE — CI PASS, RUNTIME PENDING | Stereo rendering, road normal mapping/lightmap, sky atmosphere, static/dynamic shadows, NPC frustum culling/LOD, pose reuse and weather/time-of-day ambient tint. Draw/triangle/visible-NPC/stereo/shadow counters, current/minimum free-memory telemetry and cached NPC animation metadata pass CI. |
+| 9 | Audio and Presentation | ACTIVE — CI PASS, RUNTIME PENDING | Procedural effects, original menu/race synth cue, rain ambience, live circuit minimap and corrected circuit-selection wraparound. Multi-track soundtrack variation and presentation polish remain. |
+| 10 | Modes and Progression | ACTIVE — MODE FOUNDATION + PERSISTENCE CI PASS | Four mode selection, mode-specific race rules, four-round championship, persistent records, selected vehicle/paint persistence, version-2-to-3 migration and record display in the mode menu. Unlock flags exist; progression-driven unlock rules remain. |
+| 11 | Advanced Expansion | ACTIVE — PARTIAL IMPLEMENTATION + RESEARCH | Five weather/time presets, rain ambience and grip, day/night sky/world tint, fourth vehicle, sixth paint and multiplayer/vehicle/track/race-format feasibility. Local wireless prototype, fifth circuit and further race formats remain. |
 | 12 | Release Certification | NOT STARTED | Final CI, emulator, physical hardware, performance, memory, licensing and release checks remain. |
+
+## Stage 11 — Advanced expansion
+
+### Weather and time of day
+
+- Added `source/environment_state.c/.h` with Clear, Overcast, Rain, Dusk and Night presets, a deterministic 600-second day/night cycle, bounded fixed-step updates, pause freeze and race restart reset.
+- Added a weather/time-of-day selection page after vehicle and paint selection. Clear daytime remains the default.
+- Sky gradient colours transition with time. Road and world brightness are modulated through existing Citro3D texture-environment stages; no new render pass or texture allocation is added.
+- Rain uses a bounded procedural streak batch in the existing effect buffer and an original procedural PCM ambience loop on the NDSP channel shared with menu music. The channel is not used for both at once.
+- A single wet-grip multiplier affects player surface grip and NPC corner-speed limits.
+- Host tests cover preset bounds, deterministic progression, pause/reset, wet-grip values, player grip response and NPC corner-speed response.
+- PASSED: weather menu/render integration workflow [#53305873635](https://github.com/kvaldes84/3DS/actions/runs/53305873635); rain audio and wet-grip workflow [#53306396747](https://github.com/kvaldes84/3DS/actions/runs/53306396747).
+- Workflow [#53308076137](https://github.com/kvaldes84/3DS/actions/runs/53308076137) caught an audit boundary issue after the ambient tint helper was inserted. The helper and render-eye linkage were corrected in commit `b8b1299`; rerun [#53308273440](https://github.com/kvaldes84/3DS/actions/runs/53308273440) passed all source audits and the clean devkitPro build/package. Artifacts: ArcadeRacer-build 18469633683; ArcadeRacer-SD-Package 18469802048; PICA200-ShadowMap-Probe 18470002099.
+
+### Vehicle and customization
+
+- Added the original V8 Grand Tourer: a front-engine long-hood fastback coupe with generated full/LOD geometry, bonnet scoop/grille, dedicated handling profile and matching collision dimensions.
+- Added Midnight Purple as a sixth paint finish across player, NPC and LOD palettes.
+- Save format v3 migrates version-2 saves, preserving the original three vehicles, their selected paints, existing records and unlock masks. The V8 Grand Tourer and Midnight Purple are unlocked during migration.
+- PASSED: save migration and paint workflow [#53307105439](https://github.com/kvaldes84/3DS/actions/runs/53307105439).
+- PASSED: V8 mesh, LOD, handling and collision platform workflow [#53307757340](https://github.com/kvaldes84/3DS/actions/runs/53307757340).
+
+### Multiplayer and further content research
+
+- Added `docs/stage-11-multiplayer-feasibility.md`. Official libctru UDS APIs support local wireless discovery, connection, packet send/receive and disconnect. The first recommended implementation is a host-authoritative 2–8-player race with bounded packets and non-blocking processing. Internet SOC sockets are documented as a separate higher-cost transport requiring external matchmaking/relay infrastructure.
+- Added `docs/stage-11-vehicle-track-race-expansion.md` describing the fourth-vehicle pipeline, a future elevated mountain-pass circuit, Sprint/Elimination/Drift formats, save migration requirements and environment vertex-budget considerations.
+- The fifth circuit, new race formats and live UDS multiplayer prototype remain unimplemented. These remain Stage 11 work rather than being represented as complete.
+
+### Stage 11 verification boundary
+
+- Latest code branch HEAD: `b8b129996cc032b8fefde614d603c99008677bbe`.
+- Host tests and source audits for the fourth vehicle and save migration passed. Ambient-tint rerun passed source audits and the clean devkitPro build/package.
+- No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified.
+- Stage 11 remains active. Stage 12 Release Certification remains not started.
 
 ## Stage 8 — Rendering and performance instrumentation
 

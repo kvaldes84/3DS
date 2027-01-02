@@ -107,18 +107,18 @@ Build a complete, enjoyable and expandable 3D arcade racing game for the New Nin
 
 | Stage | Status | Evidence / remaining work |
 |---|---|---|
-| 0. Integrated Baseline | COMPLETE | Repository, PR, CI, assets, model conversion, renderer and diagnostics audited. |
-| 1. Architecture | COMPLETE | Modular game, input, rendering, HUD, vehicle, track, camera, audio, assets and diagnostics interfaces; CI audits in place. |
+| 0. Integrated Baseline | AUDITED — INTEGRATION OPEN | Active branch, PR stack, CI, assets and artifacts audited. Final integration into `main` remains open. |
+| 1. Architecture | IMPLEMENTED + CI PASS | Modular game-state orchestration, resource ownership, cleanup and performance diagnostics. Runtime verification remains. |
 | 2. Vehicle Dynamics | IMPLEMENTED + CI PASS | Dynamic bicycle model, independent heading, grip, braking, drift and elevation response. Runtime tuning remains. |
-| 3. Collisions | IMPLEMENTED + CI PASS | SAT vehicle contact, impact response, shoulder recovery and outer barrier envelope. Visible barrier geometry/runtime feel remain. |
+| 3. Collisions | IMPLEMENTED + CI PASS | SAT vehicle contact, impact response, shoulder recovery and outer barrier envelope. Runtime feel remains. |
 | 4. Race Framework | IMPLEMENTED + CI PASS | Grid, countdown, checkpoints, lap timing, standings, finish/results and restart. Runtime verification remains. |
-| 5. Opponent AI | IMPLEMENTED + CI PASS | NPC-specific profiles, curvature-preview racing lines, corner braking, passing/defence and recovery implemented. Host tests, audits and clean build passed; runtime balance remains. |
-| 6. Vehicle Platform | IMPLEMENTED + CI PASS | Three selectable models, data-driven handling/collision profiles, shared mesh interface, original generated Aero GT and Rally Compact meshes, vehicle menu and paint selection. Host tests, audits and clean .3dsx build passed; runtime verification remains. |
-| 7. Tracks and Environments | IN PROGRESS | JSON route source-of-truth, deterministic C route generation and unified geometry validation underway; existing-circuit runtime regression and additional circuit/environment content remain. |
-| 8. Rendering | IN PROGRESS | Existing renderer, NSX conversion, scene visibility, shadow mapping and performance diagnostics are being refined. |
-| 9. Audio and Presentation | PARTIAL | Engine/impact audio and HUD exist; music, minimap and presentation polish remain. |
-| 10. Modes and Progression | PARTIAL | Single-race flow exists; championships, time trials, endless mode, records, unlocks and saves remain. |
-| 11. Advanced Expansion | RESEARCH PENDING | Additional cars/tracks, weather, day/night, customization and multiplayer feasibility. |
-| 12. Release Certification | NOT STARTED | Consolidated emulator/hardware, performance, memory, licensing and release checks. |
+| 5. Opponent AI | IMPLEMENTED + CI PASS | NPC profiles, curvature-preview racing lines, corner braking, passing/defence and recovery. Runtime balance remains. |
+| 6. Vehicle Platform | IMPLEMENTED + CI PASS | Four selectable vehicles, original V8 Grand Tourer full/LOD mesh, six paint finishes, per-model handling/collision dimensions and version-3 save migration. Runtime appearance and handling remain. |
+| 7. Tracks and Environments | IMPLEMENTED + CI PASS | Four JSON-defined circuits, deterministic route pipeline, desert environment and all-track host mesh integration. Fifth circuit and runtime regression remain. |
+| 8. Rendering | IMPLEMENTED + CI PASS | Stereo rendering, road normal mapping, sky, static/dynamic shadows, LOD, culling, cached transforms and weather/time-of-day ambient tint. Full-scene hardware profiling remains. |
+| 9. Audio and Presentation | IMPLEMENTED + CI PASS | Procedural effects/music, minimap, pause lifecycle, weather rain ambience and expanded weather menu. Runtime audio/visual review remains. |
+| 10. Modes and Progression | IMPLEMENTED + CI PASS | Single Race, Time Trial, Championship, Endless, per-mode records, unlock masks and persistent save data. Additional race formats remain. |
+| 11. Advanced Expansion | ACTIVE — PARTIAL IMPLEMENTATION + RESEARCH | Five weather/time presets, rain handling/audio, day/night rendering, fourth vehicle, sixth paint and multiplayer/vehicle/track/race-format feasibility documents. Local wireless prototype, fifth circuit and further race formats remain. |
+| 12. Release Certification | NOT STARTED | Consolidated emulator and physical hardware testing, frame pacing, memory, stereo, licensing and release documentation. |
 
 CI acceptance does not substitute for the final emulator and physical New Nintendo 3DS XL verification required by the roadmap.
