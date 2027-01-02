@@ -243,6 +243,7 @@ static bool build_scene_shadow_map(const TrackVertex* track_mesh,
                                    const EnvironmentVertex* environment_mesh,
                                    size_t environment_vertex_count)
 {
+    road_shadow_projection.ready = false;
     if (track_mesh == NULL || track_vertex_count == 0u ||
         environment_mesh == NULL || environment_vertex_count == 0u)
         return false;
@@ -1941,6 +1942,7 @@ void render_exit(void)
     {
         C3D_TexDelete(&road_shadow_texture);
         road_shadow_texture_ready = false;
+        road_shadow_projection.ready = false;
     }
 
     if (npc_vertex_buffer != NULL)
