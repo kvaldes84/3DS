@@ -18,6 +18,9 @@ static C2D_Text status_text;
 static C2D_Text depth_label_text;
 static bool citro2d_ready = false;
 static bool race_paused = false;
+static bool championship_summary_active;
+static uint32_t championship_summary_points;
+static uint32_t championship_summary_positions[4];
 
 #define HUD_MINIMAP_POINT_COUNT 40u
 #define HUD_MINIMAP_CENTER_X 266.0f
@@ -162,8 +165,55 @@ static void hud_draw_minimap(void)
     }
 }
 
-static void hud_draw_results(const RaceSnapshot* race)
+static static void hud_draw_championship_summary(void)
 {
+    const u32 background = C2D_Color32(5, 10, 18, 255);
+    const u32 panel = C2D_Color32(15, 25, 38, 255);
+    const u32 edge = C2D_Color32(35, 51, 68, 255);
+    const u32 white = C2D_Color32(247, 249, 245, 255);
+    const u32 muted = C2D_Color32(174, 190, 203, 255);
+    const u32 accent = C2D_Color32(239, 164, 54, 255);
+
+    C2D_Prepare();
+    C2D_TargetClear(bottom_target, background);
+    C2D_SceneBegin(bottom_target);
+    C2D_DrawRectangle(8.0f, 8.0f, 0.0f, 304.0f, 224.0f,
+                      edge, edge, edge, edge);
+    C2D_DrawRectangle(10.0f, 10.0f, 0.1f, 300.0f, 220.0f,
+                      panel, panel, panel, panel);
+    C2D_DrawRectangle(10.0f, 10.0f, 0.2f, 300.0f, 4.0f,
+                      accent, accent, accent, accent);
+
+    draw_dynamic_text("CHAMPIONSHIP COMPLETE", 24.0f, 23.0f,
+                      0.48f, 0.4f, white);
+    draw_dynamic_text("FINAL POINTS", 24.0f, 52.0f,
+                      0.28f, 0.4f, muted);
+    char points[40];
+    (void)snprintf(points, sizeof(points), "%u POINTS",
+                   (unsigned)championship_summary_points);
+    draw_dynamic_text(points, 24.0f, 75.0f, 0.62f, 0.4f, accent);
+
+    for (unsigned i = 0u; i < 4u; i++)
+    {
+        char line[48];
+        (void)snprintf(line, sizeof(line), "ROUND %u   FINISHED %u",
+                       i + 1u,
+                       (unsigned)championship_summary_positions[i]);
+        draw_dynamic_text(line, 24.0f, 112.0f + (float)i * 18.0f,
+                          0.30f, 0.4f, muted);
+    }
+    draw_dynamic_text("A RESTART CHAMPIONSHIP    START QUIT",
+                      24.0f, 205.0f, 0.25f, 0.4f, white);
+}
+
+void hud_draw_results(const RaceSnapshot* race)
+{
+    if (championship_summary_active)
+    {
+        hud_draw_championship_summary();
+        return;
+    }
+
     const u32 background = C2D_Color32(5, 10, 18, 255);
     const u32 panel = C2D_Color32(15, 25, 38, 255);
     const u32 panel_edge = C2D_Color32(35, 51, 68, 255);
@@ -258,8 +308,24 @@ bool hud_init(void)
     C2D_TextOptimize(&title_text);
     C2D_TextOptimize(&detail_text);
     C2D_TextOptimize(&depth_label_text);
+    championship_summary_active = false;
+    championship_summary_points = 0u;
+    memset(championship_summary_positions, 0,
+           sizeof(championship_summary_positions));
     minimap_ready = hud_build_minimap();
     return true;
+}
+
+void hud_set_championship_summary(
+    uint32_t points, const uint32_t positions[4])
+{
+    if (positions == NULL)
+        return;
+
+    championship_summary_points = points;
+    memcpy(championship_summary_positions, positions,
+           sizeof(championship_summary_positions));
+    championship_summary_active = true;
 }
 
 void hud_set_paused(bool paused)
@@ -435,4 +501,8 @@ void hud_exit(void)
     bottom_target = NULL;
     minimap_ready = false;
     race_paused = false;
+    championship_summary_active = false;
+    championship_summary_points = 0u;
+    memset(championship_summary_positions, 0,
+           sizeof(championship_summary_positions));
 }

@@ -3,6 +3,8 @@
 #include <3ds.h>
 #include <citro3d.h>
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "audio.h"
 #include "camera.h"
@@ -18,6 +20,20 @@
 
 #define GAME_FIXED_STEP (1.0f / 60.0f)
 #define GAME_MAX_FRAME_DELTA 0.25f
+#define GAME_CHAMPIONSHIP_ROUNDS 4u
+
+static const char* const game_track_ids[GAME_CHAMPIONSHIP_ROUNDS] =
+{
+    "north_ridge_circuit",
+    "long_beach_1983",
+    "laguna_seca_1987",
+    "mesa_run_desert"
+};
+
+static const uint32_t championship_points_table[8] =
+{
+    10u, 8u, 6u, 5u, 4u, 3u, 2u, 1u
+};
 
 static GameState game_state = GAME_STATE_MENU;
 static bool audio_ready;
@@ -25,6 +41,128 @@ static bool render_attempted;
 static bool hud_attempted;
 static bool npc_initialized;
 static float simulation_accumulator;
+static GameMode active_mode = GAME_MODE_SINGLE_RACE;
+static NpcColor active_color = NPC_COLOR_RED;
+static char active_track_id[32];
+static unsigned championship_start_track;
+static unsigned championship_heat;
+static uint32_t championship_points;
+static uint32_t championship_positions[GAME_CHAMPIONSHIP_ROUNDS];
+static bool championship_heat_scored;
+
+static unsigned game_find_track_index(const char* track_id)
+{
+    if (track_id == NULL)
+        return 0u;
+
+    for (unsigned i = 0u; i < GAME_CHAMPIONSHIP_ROUNDS; i++)
+    {
+        if (strcmp(track_id, game_track_ids[i]) == 0)
+            return i;
+    }
+    return 0u;
+}
+
+static void game_unload_track(void)
+{
+    race_exit();
+
+    if (npc_initialized)
+    {
+        collision_exit();
+        npc_exit();
+        npc_initialized = false;
+    }
+
+    if (hud_attempted)
+    {
+        hud_exit();
+        hud_attempted = false;
+    }
+
+    if (render_attempted)
+    {
+        render_exit();
+        render_attempted = false;
+    }
+}
+
+static bool game_load_track(const char* track_id)
+{
+    game_state = GAME_STATE_LOADING;
+    if (!track_select(track_id))
+        return false;
+
+    render_attempted = true;
+    if (!render_init())
+        return false;
+
+    hud_attempted = true;
+    if (!hud_init())
+        return false;
+
+    render_set_player_color(active_color);
+    if (!race_init_mode(active_mode))
+        return false;
+
+    npc_initialized = true;
+    collision_init();
+    simulation_accumulator = 0.0f;
+    hud_set_paused(false);
+    game_state = GAME_STATE_COUNTDOWN;
+    return true;
+}
+
+static uint32_t game_championship_points(unsigned position)
+{
+    if (position == 0u)
+        return 0u;
+    if (position > 8u)
+        position = 8u;
+    return championship_points_table[position - 1u];
+}
+
+static void game_record_championship_heat(void)
+{
+    if (active_mode != GAME_MODE_CHAMPIONSHIP || championship_heat_scored)
+        return;
+
+    const RaceSnapshot* race = race_get_snapshot();
+    if (race == NULL)
+        return;
+
+    const unsigned position = race->position;
+    championship_positions[championship_heat] = position;
+    championship_points += game_championship_points(position);
+    championship_heat_scored = true;
+
+    if (championship_heat + 1u == GAME_CHAMPIONSHIP_ROUNDS)
+        hud_set_championship_summary(championship_points,
+                                     championship_positions);
+}
+
+static bool game_advance_championship(void)
+{
+    if (championship_heat + 1u < GAME_CHAMPIONSHIP_ROUNDS)
+    {
+        championship_heat++;
+        championship_heat_scored = false;
+    }
+    else
+    {
+        championship_heat = 0u;
+        championship_points = 0u;
+        championship_heat_scored = false;
+        memset(championship_positions, 0,
+               sizeof(championship_positions));
+    }
+
+    const unsigned track_index =
+        (championship_start_track + championship_heat) %
+        GAME_CHAMPIONSHIP_ROUNDS;
+    game_unload_track();
+    return game_load_track(game_track_ids[track_index]);
+}
 
 bool game_init(void)
 {
@@ -61,39 +199,22 @@ bool game_init(void)
         return false;
     }
 
-    game_state = GAME_STATE_LOADING;
-    if (!track_select(selected_track))
-    {
-        game_state = GAME_STATE_EXITING;
-        return false;
-    }
+    active_mode = selected_mode;
+    active_color = selected_color;
+    (void)snprintf(active_track_id, sizeof(active_track_id), "%s",
+                   selected_track);
+    championship_start_track = game_find_track_index(active_track_id);
+    championship_heat = 0u;
+    championship_points = 0u;
+    championship_heat_scored = false;
+    memset(championship_positions, 0, sizeof(championship_positions));
 
     gfxSet3D(true);
-
-    render_attempted = true;
-    if (!render_init())
+    if (!game_load_track(active_track_id))
     {
         game_state = GAME_STATE_EXITING;
         return false;
     }
-
-    hud_attempted = true;
-    if (!hud_init())
-    {
-        game_state = GAME_STATE_EXITING;
-        return false;
-    }
-
-    render_set_player_color(selected_color);
-    if (!race_init_mode(selected_mode))
-    {
-        game_state = GAME_STATE_EXITING;
-        return false;
-    }
-    npc_initialized = true;
-    collision_init();
-
-    game_state = GAME_STATE_COUNTDOWN;
     return true;
 }
 
@@ -131,17 +252,27 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
 
     if (game_state == GAME_STATE_RESULTS)
     {
-        if ((keys_down & KEY_A) != 0u && race_restart())
+        if ((keys_down & KEY_A) != 0u)
         {
-            collision_init();
-            simulation_accumulator = 0.0f;
-            hud_set_paused(false);
-            if (audio_ready)
+            if (active_mode == GAME_MODE_CHAMPIONSHIP)
             {
-                audio_stop_race();
-                audio_set_paused(false);
+                if (audio_ready)
+                    audio_stop_race();
+                if (!game_advance_championship())
+                    game_state = GAME_STATE_EXITING;
             }
-            game_state = GAME_STATE_COUNTDOWN;
+            else if (race_restart())
+            {
+                collision_init();
+                simulation_accumulator = 0.0f;
+                hud_set_paused(false);
+                if (audio_ready)
+                {
+                    audio_stop_race();
+                    audio_set_paused(false);
+                }
+                game_state = GAME_STATE_COUNTDOWN;
+            }
         }
         return 0u;
     }
@@ -182,6 +313,7 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
         {
             game_state = GAME_STATE_RESULTS;
             simulation_accumulator = 0.0f;
+            game_record_championship_heat();
             if (audio_ready)
                 audio_stop_race();
             break;
@@ -215,14 +347,7 @@ void game_draw(float slider)
 
 void game_exit(void)
 {
-    race_exit();
-
-    if (npc_initialized)
-    {
-        collision_exit();
-        npc_exit();
-        npc_initialized = false;
-    }
+    game_unload_track();
 
     if (audio_ready)
     {

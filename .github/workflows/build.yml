@@ -201,6 +201,9 @@ jobs:
       - name: Audit game mode selection
         run: python3 tools/audit_game_modes.py
 
+      - name: Audit championship progression
+        run: python3 tools/audit_championship_flow.py
+
       - name: Test production opponent AI
         run: |
           cc -std=c11 -Wall -Wextra -Werror -Isource source/npc.c tests/npc_ai_test.c -lm -o /tmp/npc_ai_test
