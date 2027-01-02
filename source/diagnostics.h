@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "render_stats.h"
+
 typedef struct
 {
     uint64_t frame_count;
@@ -19,6 +21,9 @@ typedef struct
     float last_render_ms;
     float average_render_ms;
     float maximum_render_ms;
+    uint32_t application_free_bytes;
+    uint32_t linear_free_bytes;
+    RenderStats render;
 } DiagnosticsSnapshot;
 
 void diagnostics_reset(void);
@@ -28,6 +33,7 @@ void diagnostics_update_end(void);
 void diagnostics_render_begin(void);
 void diagnostics_render_end(void);
 void diagnostics_frame_end(unsigned simulation_steps);
+void diagnostics_set_render_stats(const RenderStats* stats);
 const DiagnosticsSnapshot* diagnostics_get_snapshot(void);
 
 #endif

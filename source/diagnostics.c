@@ -1,6 +1,7 @@
 #include "diagnostics.h"
 
 #include <3ds.h>
+#include <3ds/allocator/linear.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -67,6 +68,9 @@ void diagnostics_reset(void)
     frame_sample_count = 0u;
     frame_sample_cursor = 0u;
     frame_sample_total = 0.0f;
+    snapshot.application_free_bytes =
+        osGetMemRegionFree(MEMREGION_APPLICATION);
+    snapshot.linear_free_bytes = linearSpaceFree();
 }
 
 void diagnostics_frame_begin(void)
@@ -128,6 +132,19 @@ void diagnostics_frame_end(unsigned simulation_steps)
     if (frame_sample_count > 0u)
         snapshot.rolling_average_frame_ms =
             frame_sample_total / (float)frame_sample_count;
+
+    if ((snapshot.frame_count % 60u) == 0u)
+    {
+        snapshot.application_free_bytes =
+            osGetMemRegionFree(MEMREGION_APPLICATION);
+        snapshot.linear_free_bytes = linearSpaceFree();
+    }
+}
+
+void diagnostics_set_render_stats(const RenderStats* stats)
+{
+    if (stats != NULL)
+        snapshot.render = *stats;
 }
 
 const DiagnosticsSnapshot* diagnostics_get_snapshot(void)

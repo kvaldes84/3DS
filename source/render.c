@@ -5,6 +5,7 @@
 
 #include "render.h"
 #include "render_visibility.h"
+#include "diagnostics.h"
 #include "camera.h"
 #include "track.h"
 #include "vehicle.h"
@@ -66,6 +67,22 @@ typedef struct
     float texcoord[2];
     float normal[3];
 } RoadVertex;
+
+static RenderStats render_stats;
+
+#define RENDER_DRAW_ARRAYS(primitive, first, count) do { \
+    const int render_count_ = (int)(count); \
+    render_stats.draw_calls++; \
+    render_stats.triangles += (uint32_t)(render_count_ / 3); \
+    C3D_DrawArrays((primitive), (first), render_count_); \
+} while (0)
+
+#define RENDER_DRAW_ELEMENTS(primitive, count, format, indices) do { \
+    const int render_count_ = (int)(count); \
+    render_stats.draw_calls++; \
+    render_stats.triangles += (uint32_t)(render_count_ / 3); \
+    C3D_DrawElements((primitive), render_count_, (format), (indices)); \
+} while (0)
 
 static RenderVertex scene_vertices[MAX_SCENE_VERTICES];
 static size_t scene_vertex_count = 0;
@@ -1280,6 +1297,11 @@ static void update_npc_car_transforms(const TrackPose* player_pose)
             npc_lod_active[npc_index] = false;
 
         const bool use_lod = npc_lod_active[npc_index];
+        render_stats.visible_npcs++;
+        if (use_lod)
+            render_stats.lod_npcs++;
+        else
+            render_stats.full_detail_npcs++;
         const float wheel_spin = fmodf(
             npc->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
         const float steering = npc->steering * 0.436332313f;
@@ -1778,7 +1800,7 @@ static void update_car_shadow_map(const TrackPose* player_pose)
     BufInfo_Add(&render_buffers, player_shadow_lod_buffer,
                 sizeof(RenderVertex), 3, 0x210);
     C3D_SetBufInfo(&render_buffers);
-    C3D_DrawElements(GPU_TRIANGLES, (int)player_car_lod_index_count,
+    RENDER_DRAW_ELEMENTS(GPU_TRIANGLES, (int)player_car_lod_index_count,
                      C3D_UNSIGNED_SHORT, player_car_lod_index_buffer);
 
     const NpcState* states = npc_get_states();
@@ -1798,7 +1820,7 @@ static void update_car_shadow_map(const TrackPose* player_pose)
                 npc_lod_vertex_buffer + i * NSX_LOD_VERTEX_COUNT,
                 sizeof(RenderVertex), 3, 0x210);
             C3D_SetBufInfo(&render_buffers);
-            C3D_DrawElements(GPU_TRIANGLES, NSX_LOD_INDEX_COUNT,
+            RENDER_DRAW_ELEMENTS(GPU_TRIANGLES, NSX_LOD_INDEX_COUNT,
                              C3D_UNSIGNED_SHORT, nsx_lod_index_buffer);
         }
     }
@@ -1806,6 +1828,7 @@ static void update_car_shadow_map(const TrackPose* player_pose)
     C3D_FragOpMode(GPU_FRAGOPMODE_GL);
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+    render_stats.shadow_map_updates++;
 }
 
 /* PICA200 state is shared across render targets and stereo eyes. The
@@ -1852,6 +1875,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
 
     if (player_pose == NULL)
         return;
+    render_stats.stereo_eyes++;
 
     camera_build_follow_matrices(
         &projection,
@@ -1885,7 +1909,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
         BufInfo_Add(&render_buffers, sky_buffer,
                     sizeof(RenderVertex), 3, 0x210);
         C3D_SetBufInfo(&render_buffers);
-        C3D_DrawArrays(GPU_TRIANGLES, 0, 12);
+        RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, 12);
         C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
         C3D_FVUnifMtx4x4(
             GPU_VERTEX_SHADER, projection_location, &projection);
@@ -1935,7 +1959,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
     BufInfo_Add(&render_buffers, track_vertex_buffer,
                 sizeof(RoadVertex), 4, 0x3210);
     C3D_SetBufInfo(&render_buffers);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count);
+    RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)track_vertex_count);
 
     /* Restore the lightweight vertex-colour path for the world and cars. */
     render_restore_scene_state();
@@ -1957,7 +1981,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
     BufInfo_Add(&render_buffers, environment_vertex_buffer,
                 sizeof(RenderVertex), 3, 0x210);
     C3D_SetBufInfo(&render_buffers);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count);
+    RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)environment_vertex_count);
 
     /* All visible opponent contact shadows are batched into one draw. */
     if (npc_shadow_buffer != NULL && npc_shadow_vertex_count > 0u)
@@ -1968,7 +1992,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
         BufInfo_Add(&render_buffers, npc_shadow_buffer,
                     sizeof(RenderVertex), 3, 0x210);
         C3D_SetBufInfo(&render_buffers);
-        C3D_DrawArrays(GPU_TRIANGLES, 0, (int)npc_shadow_vertex_count);
+        RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)npc_shadow_vertex_count);
     }
 
     /* Opponents share the indexed NSX source mesh. Their CPU-side
@@ -1989,7 +2013,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
                             npc_lod_vertex_buffer + i * NSX_LOD_VERTEX_COUNT,
                             sizeof(RenderVertex), 3, 0x210);
                 C3D_SetBufInfo(&render_buffers);
-                C3D_DrawElements(GPU_TRIANGLES, NSX_LOD_INDEX_COUNT,
+                RENDER_DRAW_ELEMENTS(GPU_TRIANGLES, NSX_LOD_INDEX_COUNT,
                                  C3D_UNSIGNED_SHORT, nsx_lod_index_buffer);
             }
             else
@@ -1998,7 +2022,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
                             npc_vertex_buffer + i * NSX_VERTEX_COUNT,
                             sizeof(RenderVertex), 3, 0x210);
                 C3D_SetBufInfo(&render_buffers);
-                C3D_DrawElements(GPU_TRIANGLES, NSX_INDEX_COUNT,
+                RENDER_DRAW_ELEMENTS(GPU_TRIANGLES, NSX_INDEX_COUNT,
                                  C3D_UNSIGNED_SHORT, nsx_index_buffer);
             }
         }
@@ -2009,10 +2033,10 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
     BufInfo_Add(&render_buffers, vertex_buffer,
                 sizeof(RenderVertex), 3, 0x210);
     C3D_SetBufInfo(&render_buffers);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)player_shadow_vertex_start);
+    RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)player_shadow_vertex_start);
 
     /* Soft-edged nested ellipses are rendered immediately below the car. */
-    C3D_DrawArrays(GPU_TRIANGLES, (int)player_shadow_vertex_start,
+    RENDER_DRAW_ARRAYS(GPU_TRIANGLES, (int)player_shadow_vertex_start,
                    (int)player_shadow_vertex_count);
 
     /* Use the original 10,010-vertex indexed mesh. Each part owns a
@@ -2027,7 +2051,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
     /* All ten animated parts have already been transformed into their
        final world-space positions. The audited part ranges are contiguous
        and share one material, so submit the complete indexed model once. */
-    C3D_DrawElements(GPU_TRIANGLES, (int)player_car_index_count,
+    RENDER_DRAW_ELEMENTS(GPU_TRIANGLES, (int)player_car_index_count,
                      C3D_UNSIGNED_SHORT, player_car_index_buffer);
 
     if (effect_vertex_count > 0)
@@ -2042,7 +2066,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
         BufInfo_Add(&render_buffers, effect_buffer,
                     sizeof(RenderVertex), 3, 0x210);
         C3D_SetBufInfo(&render_buffers);
-        C3D_DrawArrays(GPU_TRIANGLES, 0, (int)effect_vertex_count);
+        RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)effect_vertex_count);
         C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
                        GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
@@ -2553,6 +2577,13 @@ void render_set_player_color(NpcColor color)
 
 void render_draw(float slider)
 {
+    memset(&render_stats, 0, sizeof(render_stats));
+    render_stats.environment_vertices = (uint32_t)environment_vertex_count;
+    render_stats.track_vertices = (uint32_t)track_vertex_count;
+    size_t shadow_caster_count = 0u;
+    (void)environment_get_shadow_casters(&shadow_caster_count);
+    render_stats.shadow_casters = (uint32_t)shadow_caster_count;
+
     const float iod = slider / 3.0f;
     TrackPose player_pose;
     const bool player_pose_valid = vehicle_get_track_pose(&player_pose);
@@ -2561,6 +2592,7 @@ void render_draw(float slider)
     if (player_pose_valid)
     {
         update_speed_effects(&player_pose, vehicle_get_state());
+        render_stats.effect_vertices = (uint32_t)effect_vertex_count;
         update_car_shadow_map(&player_pose);
     }
 
@@ -2576,6 +2608,12 @@ void render_draw(float slider)
     C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
     C3D_FogLutBind(NULL);
     C3D_DepthMap(true, -1.0f, 0.0f);
+    diagnostics_set_render_stats(&render_stats);
+}
+
+const RenderStats* render_get_stats(void)
+{
+    return &render_stats;
 }
 
 void render_exit(void)
@@ -2592,6 +2630,7 @@ void render_exit(void)
     track_exit();
     npc_render_buffers_initialized = false;
     player_vertex_attributes_dirty = true;
+    memset(&render_stats, 0, sizeof(render_stats));
 
     if (shadow_target != NULL)
     {

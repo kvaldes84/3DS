@@ -121,6 +121,9 @@ jobs:
           /tmp/render_visibility_test
           python3 tools/audit_npc_render_frustum_culling.py
 
+      - name: Audit render and memory telemetry
+        run: python3 tools/audit_render_stats.py
+
       - name: Validate permanent circuit geometry and lap length
         run: python3 tools/track_audit.py
 
