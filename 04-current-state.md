@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: performance/curvature-only-track-sampling
-- Current stacked PRs: [#54 — Restore visibility of the race scene](https://github.com/kvaldes84/3DS/pull/54), [#55 — Cache static vehicle vertex attributes](https://github.com/kvaldes84/3DS/pull/55), and [#56 — Avoid full track-pose work in NPC curvature queries](https://github.com/kvaldes84/3DS/pull/56)
+- Active implementation branch: roadmap/full-game-development
+- Current stacked PRs: [#54 — Restore visibility of the race scene](https://github.com/kvaldes84/3DS/pull/54), [#55 — Cache static vehicle vertex attributes](https://github.com/kvaldes84/3DS/pull/55), [#56 — Avoid full track-pose work in NPC curvature queries](https://github.com/kvaldes84/3DS/pull/56), and [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -258,3 +258,23 @@ These changes are not yet CI-validated and are not visually/runtime verified. No
 - Community examples reviewed: CTR 3D racing port (New 3DS with stereoscopic 3D, reported 30 FPS) https://gbatemp.net/threads/release-ctr-3d-crash-team-racing-for-the-new-nintendo-3ds-family-of-systems.684475/; Mario Kart 64 3DS port (reported course-dependent frame rate and render-distance settings) https://gbatemp.net/threads/release-mario-kart-64-3ds-port-complete.685070/; RubyDung native port (reported 60 FPS on Old and New 3DS for a much simpler scene) https://gbatemp.net/threads/release-rd-132211-old-minecraft-ported-to-the-3ds.680316/.
 - GBAtemp's Unity-specific 3DS development thread discusses memory and shadow trade-offs, but those engine-specific recommendations are treated as anecdotal context, not native Citro3D rules: https://gbatemp.net/threads/first-attempt-at-3ds-unity-development-some-tips-and-tricks-ive-discovered.678859/.
 - Community frame-rate reports are not directly comparable benchmarks. They reinforce that full-scene complexity, render distance, stereo and hardware model must be measured on this game rather than inferred from another port.
+
+
+## Master roadmap execution update — 2027-01-02
+
+The complete roadmap is now tracked in `05-master-roadmap.md`; implementation progress and verification gates are recorded in `06-roadmap-execution-log.md`.
+
+### Stage 1 architecture change
+
+- Added `source/game.h` and `source/game.c` as the owner of menu/loading/racing/paused/results/exit states, fixed-step simulation orchestration, camera/audio updates, drawing and gameplay subsystem cleanup.
+- `source/app.c` now owns only libctru startup/shutdown, `aptMainLoop()`, input scanning, frame timing and calls into the game manager.
+- Added `source/diagnostics.h` and `source/diagnostics.c`. The monitor records full-frame, update and render-submission durations, rolling frame averages, 60/30 FPS budget overruns and simulation-step counts using the documented libctru `TickCounter` API. Render timing includes CPU submission and synchronization; it is not an independent GPU timer.
+- Added `tools/audit_game_architecture.py` and `tools/audit_performance_monitor.py` to CI.
+- PR #57 contains this change set and is stacked on the current implementation branch. CI validation is pending; no runtime claim is made.
+- The owner requested one consolidated emulator/hardware verification only after all roadmap implementation and internal checks are complete.
+
+### Roadmap status
+
+- Stage 0 — Integrated Baseline: repository and active feature stack audited; integration/merge readiness remains open.
+- Stage 1 — Architecture: in progress; CI and cleanup review pending.
+- Stages 2–12: remain open as detailed in `06-roadmap-execution-log.md`.
