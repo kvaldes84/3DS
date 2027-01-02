@@ -74,6 +74,9 @@ static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
 static RenderVertex npc_lod_local_vertices[NPC_COLOR_COUNT][NSX_LOD_VERTEX_COUNT];
 static uint8_t npc_lod_vertex_part[NSX_LOD_VERTEX_COUNT];
 static bool npc_lod_active[NPC_OPPONENT_COUNT];
+/* One track pose per opponent is shared by the car and contact-shadow updates. */
+static TrackPose npc_render_poses[NPC_OPPONENT_COUNT];
+static bool npc_render_pose_valid[NPC_OPPONENT_COUNT];
 static RenderVertex* npc_vertex_buffer = NULL;
 static RenderVertex* npc_lod_vertex_buffer = NULL;
 static RenderVertex* player_shadow_lod_buffer = NULL;
@@ -854,16 +857,15 @@ static void update_npc_contact_shadows(void)
         if (!npc_is_visible(&states[i]))
             continue;
 
-        TrackPose pose;
-        if (!track_sample(states[i].distance,
-                          states[i].lateral_offset, &pose))
+        if (!npc_render_pose_valid[i])
             continue;
 
+        const TrackPose* pose = &npc_render_poses[i];
         /* Two opaque, nested contact-shadow bands avoid alpha sorting and
            shadow-map render passes while grounding every visible rival. */
-        npc_shadow_quad(&pose, 1.08f, 2.18f, 0.78f, 1.75f,
+        npc_shadow_quad(pose, 1.08f, 2.18f, 0.78f, 1.75f,
                         0.018f, 0.022f, 0.030f);
-        npc_shadow_quad(&pose, 0.78f, 1.75f, 0.48f, 1.30f,
+        npc_shadow_quad(pose, 0.78f, 1.75f, 0.48f, 1.30f,
                         0.010f, 0.014f, 0.022f);
     }
 
@@ -970,13 +972,15 @@ static void update_npc_car_transforms(void)
 
     for (size_t npc_index = 0; npc_index < npc_get_count(); npc_index++)
     {
+        npc_render_pose_valid[npc_index] = false;
         const NpcState* npc = &states[npc_index];
         if (!npc_is_visible(npc))
             continue;
 
-        TrackPose pose;
-        if (!track_sample(npc->distance, npc->lateral_offset, &pose))
+        TrackPose* pose = &npc_render_poses[npc_index];
+        if (!track_sample(npc->distance, npc->lateral_offset, pose))
             continue;
+        npc_render_pose_valid[npc_index] = true;
 
         const VehicleState* player = vehicle_get_state();
         if (player == NULL)
@@ -1016,7 +1020,7 @@ static void update_npc_car_transforms(void)
             vertex_count = NSX_VERTEX_COUNT;
         }
 
-        transform_npc_mesh(npc, &pose, local_vertices, output_vertices,
+        transform_npc_mesh(npc, pose, local_vertices, output_vertices,
                            vertex_parts, parts, vertex_count);
         GSPGPU_FlushDataCache(
             output_vertices,
@@ -1029,7 +1033,7 @@ static void update_npc_car_transforms(void)
             RenderVertex* shadow_lod = npc_lod_vertex_buffer +
                 npc_index * NSX_LOD_VERTEX_COUNT;
             transform_npc_mesh(
-                npc, &pose, npc_lod_local_vertices[npc->color], shadow_lod,
+                npc, pose, npc_lod_local_vertices[npc->color], shadow_lod,
                 npc_lod_vertex_part, nsx_lod_parts, NSX_LOD_VERTEX_COUNT);
             GSPGPU_FlushDataCache(
                 shadow_lod,
