@@ -1608,6 +1608,18 @@ bool render_init(void)
     if (environment_mesh == NULL || environment_vertex_count == 0)
         return false;
 
+    const TrackVertex* track_mesh = track_get_vertices();
+    track_vertex_count = track_get_vertex_count();
+    if (track_mesh == NULL || track_vertex_count == 0u ||
+        (track_vertex_count % 3u) != 0u)
+        return false;
+
+    if (!build_scene_shadow_map(track_mesh, track_vertex_count,
+                                environment_mesh, environment_vertex_count))
+        return false;
+
+    const size_t ground_vertex_count =
+        environment_get_ground_vertex_count();
     environment_vertex_buffer = (RenderVertex*)linearAlloc(
         environment_vertex_count * sizeof(RenderVertex));
     if (environment_vertex_buffer == NULL)
@@ -1616,9 +1628,20 @@ bool render_init(void)
     for (size_t i = 0; i < environment_vertex_count; i++)
     {
         memcpy(environment_vertex_buffer[i].position,
-               environment_mesh[i].position, sizeof(environment_mesh[i].position));
+               environment_mesh[i].position,
+               sizeof(environment_mesh[i].position));
         memcpy(environment_vertex_buffer[i].color,
-               environment_mesh[i].color, sizeof(environment_mesh[i].color));
+               environment_mesh[i].color,
+               sizeof(environment_mesh[i].color));
+        if (i < ground_vertex_count)
+        {
+            const float shadow =
+                sample_shadow_strength(environment_mesh[i].position);
+            const float illumination = 1.0f - shadow;
+            environment_vertex_buffer[i].color[0] *= illumination;
+            environment_vertex_buffer[i].color[1] *= illumination;
+            environment_vertex_buffer[i].color[2] *= illumination;
+        }
         environment_vertex_buffer[i].texcoord[0] = 0.0f;
         environment_vertex_buffer[i].texcoord[1] = 0.0f;
     }
@@ -1626,23 +1649,9 @@ bool render_init(void)
         environment_vertex_buffer,
         (u32)(environment_vertex_count * sizeof(RenderVertex)));
 
-    const TrackVertex* track_mesh = track_get_vertices();
-    track_vertex_count = track_get_vertex_count();
-    if (track_mesh == NULL || track_vertex_count == 0)
-        return false;
-
-    if ((track_vertex_count % 3u) != 0u)
-        return false;
-
     track_vertex_buffer = (RoadVertex*)linearAlloc(
         track_vertex_count * sizeof(RoadVertex));
     if (track_vertex_buffer == NULL)
-        return false;
-
-    float shadow_depth_scale = 1.0f;
-    float shadow_depth_bias = 0.0f;
-    if (!build_road_shadow_map(track_mesh, track_vertex_count,
-                               &shadow_depth_scale, &shadow_depth_bias))
         return false;
 
     /* The track mesh is a triangle list. Build one stable, upward-facing
@@ -1689,24 +1698,22 @@ bool render_init(void)
                    sizeof(output->position));
             memcpy(output->color, source->color, sizeof(output->color));
             const float distance =
-                source->shadow_texcoord[1] * track_get_length();
+                source->track_uv[1] * track_get_length();
             TrackPose road_pose;
             float curvature = 0.0f;
             if (track_sample(distance, 0.0f, &road_pose))
                 curvature = road_pose.curvature;
             const float illumination = road_vertex_illumination(
-                source->shadow_texcoord[0],
-                source->shadow_texcoord[1], curvature);
+                source->track_uv[0], source->track_uv[1], curvature);
             output->color[0] *= illumination;
             output->color[1] *= illumination;
             output->color[2] *= illumination;
             memcpy(output->texcoord, source->texcoord,
                    sizeof(output->texcoord));
-            output->shadow_data[0] = source->shadow_texcoord[0];
-            output->shadow_data[1] = source->shadow_texcoord[1];
-            output->shadow_data[2] = fminf(fmaxf(
-                shadow_depth_raw(source->position) * shadow_depth_scale +
-                shadow_depth_bias, 0.0f), 1.0f);
+            shadow_project(source->position,
+                           &output->shadow_data[0],
+                           &output->shadow_data[1],
+                           &output->shadow_data[2]);
             output->normal[0] = nx;
             output->normal[1] = ny;
             output->normal[2] = nz;
