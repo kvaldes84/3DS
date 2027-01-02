@@ -1604,6 +1604,11 @@ void render_exit(void)
         linearFree(npc_vertex_buffer);
         npc_vertex_buffer = NULL;
     }
+    if (npc_lod_vertex_buffer != NULL)
+    {
+        linearFree(npc_lod_vertex_buffer);
+        npc_lod_vertex_buffer = NULL;
+    }
     if (npc_shadow_buffer != NULL)
     {
         linearFree(npc_shadow_buffer);
@@ -1622,6 +1627,11 @@ void render_exit(void)
     {
         linearFree(nsx_index_buffer);
         nsx_index_buffer = NULL;
+    }
+    if (nsx_lod_index_buffer != NULL)
+    {
+        linearFree(nsx_lod_index_buffer);
+        nsx_lod_index_buffer = NULL;
     }
 
     if (vertex_buffer != NULL)
