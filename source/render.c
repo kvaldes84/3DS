@@ -97,6 +97,7 @@ static shaderProgram_s shader_program;
 static C3D_RenderTarget* target_left = NULL;
 static C3D_RenderTarget* target_right = NULL;
 static RenderVertex* vertex_buffer = NULL;
+static RenderVertex* sky_buffer = NULL;
 static RenderVertex* effect_buffer = NULL;
 static size_t effect_vertex_count = 0;
 static float effect_phase = 0.0f;
@@ -1006,6 +1007,31 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
     C3D_FrameDrawOn(target);
 
+    /* Draw a screen-space atmospheric gradient before the road and world.
+       Colour-only depth state leaves the cleared scene depth untouched. */
+    if (sky_buffer != NULL)
+    {
+        C3D_Mtx identity;
+        Mtx_Identity(&identity);
+        C3D_BindProgram(&shader_program);
+        C3D_SetAttrInfo(&render_attributes);
+        C3D_FVUnifMtx4x4(
+            GPU_VERTEX_SHADER, view_projection_location, &identity);
+        C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+        C3D_TexEnv* sky_environment = C3D_GetTexEnv(0);
+        C3D_TexEnvSrc(sky_environment, C3D_Both,
+                      GPU_PRIMARY_COLOR, 0, 0);
+        C3D_TexEnvFunc(sky_environment, C3D_Both, GPU_REPLACE);
+        BufInfo_Init(&render_buffers);
+        BufInfo_Add(&render_buffers, sky_buffer,
+                    sizeof(RenderVertex), 3, 0x210);
+        C3D_SetBufInfo(&render_buffers);
+        C3D_DrawArrays(GPU_TRIANGLES, 0, 12);
+        C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+        C3D_FVUnifMtx4x4(
+            GPU_VERTEX_SHADER, view_projection_location, &view_projection);
+    }
+
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
     C3D_TexEnv* road_lighting = C3D_GetTexEnv(1);
     C3D_TexEnv* road_specular = C3D_GetTexEnv(2);
@@ -1497,6 +1523,41 @@ bool render_init(void)
     if (npc_shadow_buffer == NULL)
         return false;
 
+    sky_buffer = (RenderVertex*)linearAlloc(
+        12u * sizeof(RenderVertex));
+    if (sky_buffer == NULL)
+        return false;
+
+    static const float sky_positions[12][3] = {
+        { -1.0f,  1.0f, -0.5f }, { -1.0f,  0.10f, -0.5f },
+        {  1.0f,  0.10f, -0.5f }, { -1.0f,  1.0f, -0.5f },
+        {  1.0f,  0.10f, -0.5f }, {  1.0f,  1.0f, -0.5f },
+        { -1.0f,  0.10f, -0.5f }, { -1.0f, -1.0f, -0.5f },
+        {  1.0f, -1.0f, -0.5f }, { -1.0f,  0.10f, -0.5f },
+        {  1.0f, -1.0f, -0.5f }, {  1.0f,  0.10f, -0.5f }
+    };
+    static const float sky_colors[12][3] = {
+        { 0.16f, 0.31f, 0.55f }, { 0.34f, 0.52f, 0.68f },
+        { 0.34f, 0.52f, 0.68f }, { 0.16f, 0.31f, 0.55f },
+        { 0.34f, 0.52f, 0.68f }, { 0.16f, 0.31f, 0.55f },
+        { 0.34f, 0.52f, 0.68f }, { 0.67f, 0.73f, 0.74f },
+        { 0.67f, 0.73f, 0.74f }, { 0.34f, 0.52f, 0.68f },
+        { 0.67f, 0.73f, 0.74f }, { 0.34f, 0.52f, 0.68f }
+    };
+    for (unsigned i = 0; i < 12u; i++)
+    {
+        sky_buffer[i].position[0] = sky_positions[i][0];
+        sky_buffer[i].position[1] = sky_positions[i][1];
+        sky_buffer[i].position[2] = sky_positions[i][2];
+        sky_buffer[i].color[0] = sky_colors[i][0];
+        sky_buffer[i].color[1] = sky_colors[i][1];
+        sky_buffer[i].color[2] = sky_colors[i][2];
+        sky_buffer[i].color[3] = 1.0f;
+        sky_buffer[i].texcoord[0] = 0.0f;
+        sky_buffer[i].texcoord[1] = 0.0f;
+    }
+    GSPGPU_FlushDataCache(sky_buffer, 12u * sizeof(RenderVertex));
+
     effect_buffer = (RenderVertex*)linearAlloc(
         MAX_EFFECT_VERTICES * sizeof(RenderVertex));
     if (effect_buffer == NULL)
@@ -1619,6 +1680,12 @@ void render_exit(void)
         npc_shadow_buffer = NULL;
     }
     npc_shadow_vertex_count = 0;
+
+    if (sky_buffer != NULL)
+    {
+        linearFree(sky_buffer);
+        sky_buffer = NULL;
+    }
 
     if (effect_buffer != NULL)
     {
