@@ -14,7 +14,6 @@
 #include "input.h"
 #include "../assets/source/vehicles/nsx/nsx_model.h"
 #include "../assets/source/vehicles/nsx/nsx_lod.h"
-#include "../assets/source/vehicles/nsx/nsx_lod.h"
 
 #define CLEAR_COLOR 0x68B0D8FF
 #define MAX_SCENE_VERTICES 81920
@@ -54,11 +53,7 @@ static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
 static RenderVertex npc_lod_local_vertices[NPC_COLOR_COUNT][NSX_LOD_VERTEX_COUNT];
 static uint8_t npc_lod_vertex_part[NSX_LOD_VERTEX_COUNT];
 static bool npc_lod_active[NPC_OPPONENT_COUNT];
-static RenderVertex npc_lod_local_vertices[NPC_COLOR_COUNT][NSX_LOD_VERTEX_COUNT];
-static uint8_t npc_lod_vertex_part[NSX_LOD_VERTEX_COUNT];
 static RenderVertex* npc_vertex_buffer = NULL;
-static RenderVertex* npc_lod_vertex_buffer = NULL;
-static uint16_t* nsx_lod_index_buffer = NULL;
 static RenderVertex* npc_lod_vertex_buffer = NULL;
 static uint16_t* nsx_lod_index_buffer = NULL;
 static RenderVertex* npc_shadow_buffer = NULL;
@@ -377,73 +372,6 @@ static void build_npc_lod_color_variants(void)
     }
 }
 
-
-static void build_npc_lod_color_variants(void)
-{
-    static const float palette[NPC_COLOR_COUNT][3] =
-    {
-        { 190.0f / 255.0f, 8.0f / 255.0f, 16.0f / 255.0f },
-        { 232.0f / 255.0f, 174.0f / 255.0f, 20.0f / 255.0f },
-        { 18.0f / 255.0f, 70.0f / 255.0f, 176.0f / 255.0f },
-        { 18.0f / 255.0f, 20.0f / 255.0f, 24.0f / 255.0f },
-        { 224.0f / 255.0f, 228.0f / 255.0f, 232.0f / 255.0f }
-    };
-
-    for (size_t part = 0; part < NSX_PART_COUNT; part++)
-    {
-        const size_t first = nsx_lod_vertex_first[part];
-        const size_t end = first + nsx_lod_vertex_count[part];
-        for (size_t i = first; i < end; i++)
-            npc_lod_vertex_part[i] = (uint8_t)part;
-    }
-
-    for (unsigned color = 0; color < NPC_COLOR_COUNT; color++)
-    {
-        for (size_t i = 0; i < NSX_LOD_VERTEX_COUNT; i++)
-        {
-            const NsxVertex* source = &nsx_lod_vertices[i];
-            RenderVertex* output = &npc_lod_local_vertices[color][i];
-            const float diffuse = fabsf(
-                source->normal[0] * -0.36f +
-                source->normal[1] * 0.86f +
-                source->normal[2] * 0.36f);
-            const float rim = powf(fmaxf(
-                0.0f, 1.0f - fabsf(source->normal[1])), 3.0f);
-            const float intensity = 0.66f + 0.34f * diffuse;
-
-            output->position[0] = source->pos[0];
-            output->position[1] = source->pos[1];
-            output->position[2] = source->pos[2];
-            output->color[0] = fminf(1.0f,
-                source->rgba[0] / 255.0f * intensity * 1.055f);
-            output->color[1] = fminf(1.0f,
-                source->rgba[1] / 255.0f * intensity * 1.015f);
-            output->color[2] = fminf(1.0f,
-                source->rgba[2] / 255.0f * intensity * 1.025f +
-                rim * 0.045f);
-            output->color[3] = source->rgba[3] / 255.0f;
-            output->texcoord[0] = source->pos[0] * 0.75f + 0.5f;
-            output->texcoord[1] = source->pos[2] * 0.35f + 0.5f;
-
-            if (npc_lod_vertex_part[i] == NSX_BODY &&
-                source->rgba[0] >= 110u &&
-                source->rgba[0] <= 195u &&
-                source->rgba[1] <= 12u &&
-                source->rgba[2] <= 20u)
-            {
-                const float paint_shade =
-                    (float)source->rgba[0] / 190.0f;
-                output->color[0] = fminf(1.0f,
-                    palette[color][0] * paint_shade * intensity * 1.055f);
-                output->color[1] = fminf(1.0f,
-                    palette[color][1] * paint_shade * intensity * 1.015f);
-                output->color[2] = fminf(1.0f,
-                    palette[color][2] * paint_shade * intensity * 1.025f +
-                    rim * 0.045f);
-            }
-        }
-    }
-}
 
 static bool npc_is_visible(const NpcState* npc)
 {
