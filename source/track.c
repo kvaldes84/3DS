@@ -207,6 +207,8 @@ static const TrackDefinition laguna_seca_circuit =
 };
 
 static const TrackDefinition* active_track = &north_ridge_circuit;
+static bool active_track_is_long_beach = false;
+static bool active_track_has_elevation = false;
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
 static TrackSample track_samples[TRACK_MAX_SAMPLES + 1u];
@@ -262,12 +264,10 @@ static float catmull_rom_second_derivative(float p0, float p1,
 /* Shared inland terrain height field; the track and environment use it. */
 float track_ground_height(float x, float z)
 {
-    if (active_track != NULL &&
-        strcmp(active_track->id, "long_beach_1983") == 0)
+    if (active_track_is_long_beach)
         return 0.0f;
 
-    if (active_track != NULL &&
-        strcmp(active_track->id, "laguna_seca_1987") == 0)
+    if (active_track_has_elevation)
     {
         /* Laguna's bowl terrain is derived from the completed racing line.
            During track construction track_ready is false, so the road
@@ -472,10 +472,9 @@ static bool build_samples(void)
             return false;
 
         sample->tangent_x = dx / tangent_length;
-        sample->tangent_y =
-            strcmp(active_track->id, "laguna_seca_1987") == 0
-                ? dy / tangent_length
-                : 0.0f;
+        sample->tangent_y = active_track_has_elevation
+            ? dy / tangent_length
+            : 0.0f;
         sample->tangent_z = dz / tangent_length;
         sample->curvature = (dx * ddz - dz * ddx) /
             (tangent_length * tangent_length * tangent_length);
@@ -647,6 +646,8 @@ bool track_select(const char* track_id)
     else
         return false;
 
+    active_track_is_long_beach = active_track == &long_beach_circuit;
+    active_track_has_elevation = active_track == &laguna_seca_circuit;
     return true;
 }
 
@@ -665,10 +666,9 @@ bool track_init(void)
 
     /* North Ridge retains its 2-mile-plus design requirement. Laguna Seca
        deliberately uses the historic 1.9-mile pre-1988 configuration. */
-    const float minimum_length =
-        strcmp(active_track->id, "laguna_seca_1987") == 0
-            ? 2900.0f
-            : TRACK_MINIMUM_RACING_LINE_METRES;
+    const float minimum_length = active_track_has_elevation
+        ? 2900.0f
+        : TRACK_MINIMUM_RACING_LINE_METRES;
     if (track_length - TRACK_PI * TRACK_ROAD_WIDTH < minimum_length)
         return false;
 
@@ -721,6 +721,45 @@ float track_get_road_width(void)
 float track_get_interior_side(void)
 {
     return track_ready ? track_interior_side : 0.0f;
+}
+
+bool track_sample_curvature(float distance, float* curvature)
+{
+    if (!track_ready || curvature == NULL || track_length <= 0.0f)
+        return false;
+
+    float wrapped_distance = fmodf(distance, track_length);
+    if (wrapped_distance < 0.0f)
+        wrapped_distance += track_length;
+
+    const size_t sample_count =
+        active_track->control_point_count *
+        active_track->samples_per_span;
+    size_t low = 0u;
+    size_t high = sample_count - 1u;
+    while (low + 1u < high)
+    {
+        const size_t middle = low + (high - low) / 2u;
+        if (sample_distances[middle] <= wrapped_distance)
+            low = middle;
+        else
+            high = middle;
+    }
+
+    const size_t next = (low + 1u) % sample_count;
+    const float segment_start = sample_distances[low];
+    const float segment_end = next == 0u
+        ? track_length
+        : sample_distances[next];
+    const float segment_length = segment_end - segment_start;
+    if (segment_length <= 0.0001f)
+        return false;
+
+    const float t = (wrapped_distance - segment_start) / segment_length;
+    const TrackSample* a = &track_samples[low];
+    const TrackSample* b = &track_samples[next];
+    *curvature = a->curvature + (b->curvature - a->curvature) * t;
+    return true;
 }
 
 bool track_sample(float distance, float lateral_offset, TrackPose* pose)
@@ -776,7 +815,7 @@ bool track_sample(float distance, float lateral_offset, TrackPose* pose)
     const float right_x = -forward_z;
     const float right_z = forward_x;
     float forward_y = 0.0f;
-    if (strcmp(active_track->id, "laguna_seca_1987") == 0)
+    if (active_track_has_elevation)
     {
         const float slope = a->tangent_y + (b->tangent_y - a->tangent_y) * t;
         const float frame_length = sqrtf(1.0f + slope * slope);
