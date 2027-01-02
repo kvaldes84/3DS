@@ -24,4 +24,4 @@ Values are tuning inputs, not measured top-speed guarantees. The initial NSX tun
 
 The generated headers are build products and are ignored by Git. `make` regenerates them before compiling; CI also generates them before host mesh tests. This keeps the two original models reproducible from source without storing duplicated generated arrays in the repository.
 
-Host tests cover selection persistence through race-grid initialization, model mesh index/part integrity, LOD presence, and model-specific acceleration. CI/build results are recorded in `04-current-state.md`. Emulator visual quality and handling balance remain part of the final consolidated owner verification.
+Host tests cover selection persistence through race-grid initialization, model mesh index/part integrity, LOD presence, and model-specific acceleration. Workflow #53262043803 passed the host tests, all existing audits/regression tests, and clean devkitPro .3dsx/package build. Artifacts are recorded in `04-current-state.md`. Emulator visual quality and handling balance remain part of the final consolidated owner verification.

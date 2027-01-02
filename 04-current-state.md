@@ -371,7 +371,7 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Runtime opponent race quality, passing balance and corner-braking feel remain for consolidated final verification.
 
 
-## Stage 6 — Vehicle platform (implementation underway)
+## Stage 6 — Vehicle platform (implementation and CI passed)
 
 - Added data-driven definitions for NSX, Aero GT and Rally Compact, including handling values and collision dimensions.
 - Added a vehicle-selection page between circuit selection and paint selection.
@@ -380,3 +380,13 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Updated player collision bounds to use the selected vehicle's dimensions.
 - Added host tests for model definitions, selection persistence through grid initialization, generated mesh index/part integrity, LODs and distinct acceleration profiles.
 - Stage 6 CI/build verification is pending. No emulator or physical-hardware verification has been performed for these vehicles.
+
+
+### Stage 6 CI evidence
+
+- Workflow: [#53262043803](https://github.com/kvaldes84/3DS/actions/runs/53262043803)
+- Tested commit: `a362bac200ac78d376eee2e46f7589100a41f4f6`.
+- Vehicle platform host tests, vehicle integration audit, all existing audits/regression tests and clean devkitPro build/package: passed.
+- Artifacts: `ArcadeRacer-build` 18451590537; `ArcadeRacer-SD-Package` 18450927831; `PICA200-ShadowMap-Probe` 18451262901 (expire 2027-01-16).
+- Two linker warnings originate from the toolchain's `crtn.o` missing `.note.GNU-stack`; no project compiler errors or new source warnings were reported.
+- Runtime model appearance, collision feel and vehicle balance remain for consolidated emulator verification.

@@ -162,7 +162,7 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 
 ## Stage 6 — Vehicle Platform
 
-**Status:** Implementation underway; validation pending.
+**Status:** Implemented; host tests, audits and clean devkitPro build passed. Runtime verification remains.
 
 ### Changes prepared
 
@@ -176,8 +176,16 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 
 ### Validation plan
 
-- Generate both model headers in CI.
-- Run the vehicle platform host test and static audit.
-- Run existing collision, dynamics, NPC and track regression tests.
-- Run clean devkitPro build and package.
-- Inspect CI artifact availability. Runtime model appearance, collision feel and handling balance remain for consolidated emulator verification.
+- PASSED: generated both original model headers in CI.
+- PASSED: vehicle platform host test and static integration audit.
+- PASSED: existing collision, dynamics, NPC, track and renderer audits/regression tests.
+- PASSED: clean devkitPro .3dsx and Homebrew Launcher package.
+- PASSED: build artifacts uploaded.
+- Workflow: [#53262043803](https://github.com/kvaldes84/3DS/actions/runs/53262043803), tested commit `a362bac200ac78d376eee2e46f7589100a41f4f6`.
+- Artifacts: `ArcadeRacer-build` 18451590537; `ArcadeRacer-SD-Package` 18450927831; `PICA200-ShadowMap-Probe` 18451262901.
+- Runtime model appearance, collision feel and handling balance remain for consolidated emulator verification.
+
+
+### Stage 6 implementation checkpoint
+
+The first CI attempt exposed a Makefile recipe-placement error: the nested build recipe had become attached to the procedural mesh target. This was corrected by restoring the nested make recipe to `all`. The subsequent workflow passed the complete host audit and clean 3DS build.
