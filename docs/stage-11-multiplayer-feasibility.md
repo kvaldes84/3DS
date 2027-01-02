@@ -16,6 +16,15 @@ The UDS header defines:
 
 These declarations establish an available local-wireless transport. They do not establish measured throughput, latency, packet-loss behaviour or compatibility across actual consoles; those require a two-device test.
 
+## Prototype implemented
+
+Two isolated building blocks now exist:
+
+- `source/multiplayer_protocol.c/.h` implements fixed-width, little-endian input and race-snapshot packets, validation, eight-racer bounds and wrap-safe sequence ordering. The maximum eight-racer snapshot is 108 bytes, well below the UDS 0x5C6-byte user-data frame limit.
+- `source/multiplayer_transport.c/.h` wraps UDS initialization, host network creation, beacon scanning, client connection, send/receive, connection status and orderly shutdown. It uses a bounded scan allocation only during lobby scanning and does not wait for packets in the frame loop.
+
+Host tests cover packet round-trips, malformed input, duplicate racer IDs, packet bounds and sequence wraparound. CI compiles the protocol tests and audits the UDS API usage. This is a transport/protocol prototype only: it is not yet exposed in the game menu, connected to the race manager, or tested between physical consoles.
+
 ## Recommended first target
 
 Build local wireless first, not internet matchmaking. A host-authoritative race with up to eight human racers is within the UDS node-count limit, leaving room for a host and limited session overhead. The actual game roster must remain bounded by the eight-car race framework until a separate larger-grid design is tested.
