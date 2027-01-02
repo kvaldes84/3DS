@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "render.h"
+#include "render_visibility.h"
 #include "camera.h"
 #include "track.h"
 #include "vehicle.h"
@@ -1025,18 +1026,6 @@ static void build_npc_lod_color_variants(void)
 }
 
 
-static bool npc_is_visible(const NpcState* npc)
-{
-    if (npc == NULL)
-        return false;
-    const VehicleState* player = vehicle_get_state();
-    const float relative_distance = npc->distance - player->distance;
-    /* The chase camera looks forward. Keep a little rear visibility for
-       nearby rivals, but avoid transforming and drawing cars outside the
-       useful scene window. Their race simulation continues unchanged. */
-    return relative_distance >= -36.0f && relative_distance <= 220.0f;
-}
-
 static void npc_shadow_vertex(const TrackPose* pose, float x, float z,
                                float red, float green, float blue)
 {
@@ -1099,9 +1088,6 @@ static void update_npc_contact_shadows(void)
 
     for (size_t i = 0; i < npc_get_count(); i++)
     {
-        if (!npc_is_visible(&states[i]))
-            continue;
-
         if (!npc_render_pose_valid[i])
             continue;
 
@@ -1258,32 +1244,32 @@ static void transform_npc_mesh(const NpcState* npc,
     }
 }
 
-static void update_npc_car_transforms(void)
+static void update_npc_car_transforms(const TrackPose* player_pose)
 {
-    if (npc_vertex_buffer == NULL || npc_lod_vertex_buffer == NULL)
-        return;
+    for (size_t i = 0u; i < NPC_OPPONENT_COUNT; i++)
+        npc_render_pose_valid[i] = false;
 
     const NpcState* states = npc_get_states();
-    if (states == NULL)
+    const VehicleState* player = vehicle_get_state();
+    if (npc_vertex_buffer == NULL || npc_lod_vertex_buffer == NULL ||
+        states == NULL || player == NULL || player_pose == NULL)
         return;
 
     initialize_npc_render_attributes(states);
 
     for (size_t npc_index = 0; npc_index < npc_get_count(); npc_index++)
     {
-        npc_render_pose_valid[npc_index] = false;
         const NpcState* npc = &states[npc_index];
-        if (!npc_is_visible(npc))
+        const float relative_distance = npc->distance - player->distance;
+        if (relative_distance < -36.0f || relative_distance > 220.0f)
             continue;
 
         TrackPose* pose = &npc_render_poses[npc_index];
-        if (!track_sample(npc->distance, npc->lateral_offset, pose))
+        if (!track_sample(npc->distance, npc->lateral_offset, pose) ||
+            !render_visibility_npc(player_pose, pose, relative_distance))
             continue;
         npc_render_pose_valid[npc_index] = true;
 
-        const VehicleState* player = vehicle_get_state();
-        if (player == NULL)
-            continue;
         const float distance_from_player =
             fabsf(npc->distance - player->distance);
         if (!npc_lod_active[npc_index] &&
@@ -1801,7 +1787,7 @@ static void update_car_shadow_map(const TrackPose* player_pose)
     {
         for (size_t i = 0; i < npc_get_count(); i++)
         {
-            if (!npc_is_visible(&states[i]) ||
+            if (!npc_render_pose_valid[i] ||
                 fabsf(states[i].distance - player->distance) >
                     SHADOW_CAR_RANGE)
                 continue;
@@ -1993,7 +1979,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
         const NpcState* npc_states = npc_get_states();
         for (size_t i = 0; i < npc_get_count(); i++)
         {
-            if (npc_states == NULL || !npc_is_visible(&npc_states[i]))
+            if (npc_states == NULL || !npc_render_pose_valid[i])
                 continue;
 
             BufInfo_Init(&render_buffers);
@@ -2571,7 +2557,7 @@ void render_draw(float slider)
     TrackPose player_pose;
     const bool player_pose_valid = vehicle_get_track_pose(&player_pose);
     update_player_car_transform(player_pose_valid ? &player_pose : NULL);
-    update_npc_car_transforms();
+    update_npc_car_transforms(player_pose_valid ? &player_pose : NULL);
     if (player_pose_valid)
     {
         update_speed_effects(&player_pose, vehicle_get_state());

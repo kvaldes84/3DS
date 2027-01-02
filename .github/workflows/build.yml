@@ -115,6 +115,12 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -DENVIRONMENT_TESTING -Isource source/track.c source/environment.c tests/track_environment_test.c -lm -o /tmp/track_environment_test
           /tmp/track_environment_test
 
+      - name: Test NPC camera-frustum visibility
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/render_visibility.c tests/render_visibility_test.c -lm -o /tmp/render_visibility_test
+          /tmp/render_visibility_test
+          python3 tools/audit_npc_render_frustum_culling.py
+
       - name: Validate permanent circuit geometry and lap length
         run: python3 tools/track_audit.py
 
