@@ -1222,6 +1222,17 @@ bool render_init(void)
     C3D_RenderTargetSetOutput(target_left, GFX_TOP, GFX_LEFT, DISPLAY_TRANSFER_FLAGS);
     C3D_RenderTargetSetOutput(target_right, GFX_TOP, GFX_RIGHT, DISPLAY_TRANSFER_FLAGS);
 
+    if (!C3D_TexInitShadow(&shadow_texture, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE))
+        return false;
+    shadow_texture_ready = true;
+    shadow_target = C3D_RenderTargetCreateFromTex(
+        &shadow_texture, GPU_TEXFACE_2D, 0, GPU_RB_DEPTH24_STENCIL8);
+    if (shadow_target == NULL)
+        return false;
+    C3D_TexSetFilter(&shadow_texture, GPU_LINEAR, GPU_LINEAR);
+    C3D_TexSetWrap(&shadow_texture, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+    shadow_map_ready = true;
+
     vertex_shader = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
     if (vertex_shader == NULL)
         return false;
@@ -1249,7 +1260,22 @@ bool render_init(void)
         road_shader_program.vertexShader, "projection");
     road_model_view_location = shaderInstanceGetUniformLocation(
         road_shader_program.vertexShader, "modelView");
-    if (road_projection_location < 0 || road_model_view_location < 0)
+    road_shadow_matrix_location = shaderInstanceGetUniformLocation(
+        road_shader_program.vertexShader, "shadowMatrix");
+    if (road_projection_location < 0 || road_model_view_location < 0 ||
+        road_shadow_matrix_location < 0)
+        return false;
+
+    shadow_vertex_shader = DVLB_ParseFile(
+        (u32*)shadow_shbin, shadow_shbin_size);
+    if (shadow_vertex_shader == NULL)
+        return false;
+    shaderProgramInit(&shadow_shader_program);
+    shadow_shader_ready = true;
+    shaderProgramSetVsh(&shadow_shader_program, &shadow_vertex_shader->DVLE[0]);
+    shadow_projection_location = shaderInstanceGetUniformLocation(
+        shadow_shader_program.vertexShader, "lightViewProjection");
+    if (shadow_projection_location < 0)
         return false;
 
     AttrInfo_Init(&road_attributes);
@@ -1257,7 +1283,6 @@ bool render_init(void)
     AttrInfo_AddLoader(&road_attributes, 1, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&road_attributes, 2, GPU_FLOAT, 2);
     AttrInfo_AddLoader(&road_attributes, 3, GPU_FLOAT, 3);
-    AttrInfo_AddLoader(&road_attributes, 4, GPU_FLOAT, 2);
 
     AttrInfo_Init(&render_attributes);
     AttrInfo_AddLoader(&render_attributes, 0, GPU_FLOAT, 3);
@@ -1284,6 +1309,9 @@ bool render_init(void)
     C3D_LightEnvBumpMode(&road_light_env, GPU_BUMP_AS_TANG);
     C3D_LightEnvBumpSel(&road_light_env, 1);
     C3D_LightEnvBumpNormalZ(&road_light_env, true);
+    C3D_LightEnvShadowMode(
+        &road_light_env, GPU_SHADOW_PRIMARY | GPU_SHADOW_ALPHA);
+    C3D_LightEnvShadowSel(&road_light_env, 0);
     if (C3D_LightInit(&road_light, &road_light_env) < 0)
         return false;
     road_light_ready = true;
@@ -1555,6 +1583,11 @@ bool render_init(void)
     npc_lod_vertex_buffer = (RenderVertex*)linearAlloc(
         NPC_OPPONENT_COUNT * NSX_LOD_VERTEX_COUNT * sizeof(RenderVertex));
     if (npc_lod_vertex_buffer == NULL)
+        return false;
+
+    player_shadow_lod_buffer = (RenderVertex*)linearAlloc(
+        NSX_LOD_VERTEX_COUNT * sizeof(RenderVertex));
+    if (player_shadow_lod_buffer == NULL)
         return false;
 
     npc_shadow_buffer = (RenderVertex*)linearAlloc(
