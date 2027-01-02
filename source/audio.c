@@ -278,7 +278,9 @@ bool audio_init(void)
         !allocate_audio_buffer(AUDIO_BUFFER_OPPONENT) ||
         !allocate_audio_buffer(AUDIO_BUFFER_AMBIENCE) ||
         !allocate_audio_buffer(AUDIO_BUFFER_TIRE) ||
-        !allocate_audio_buffer(AUDIO_BUFFER_CROWD))
+        !allocate_audio_buffer(AUDIO_BUFFER_CROWD) ||
+        !allocate_audio_buffer(AUDIO_BUFFER_ROAD) ||
+        !allocate_collision_buffer())
     {
         audio_exit();
         return false;
@@ -289,10 +291,14 @@ bool audio_init(void)
     generate_ambience_loop(audio_samples[AUDIO_BUFFER_AMBIENCE]);
     generate_tire_loop(audio_samples[AUDIO_BUFFER_TIRE]);
     generate_crowd_loop(audio_samples[AUDIO_BUFFER_CROWD]);
+    generate_road_loop(audio_samples[AUDIO_BUFFER_ROAD]);
+    generate_collision_sound(collision_samples);
 
     for (unsigned i = 0; i < AUDIO_BUFFER_COUNT; i++)
         DSP_FlushDataCache(audio_samples[i],
                            AUDIO_LOOP_SAMPLES * sizeof(s16));
+    DSP_FlushDataCache(collision_samples,
+                       AUDIO_COLLISION_SAMPLES * sizeof(s16));
 
     audio_ready = true;
     ndspSetMasterVol(AUDIO_MASTER_VOLUME);
