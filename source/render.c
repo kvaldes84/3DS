@@ -1214,9 +1214,10 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_TexEnvSrc(road_lighting, C3D_Both,
                   GPU_PREVIOUS, GPU_FRAGMENT_PRIMARY_COLOR, 0);
     C3D_TexEnvFunc(road_lighting, C3D_Both, GPU_MODULATE);
-    C3D_TexEnvSrc(road_specular, C3D_Both,
-                  GPU_PREVIOUS, GPU_FRAGMENT_SECONDARY_COLOR, 0);
-    C3D_TexEnvFunc(road_specular, C3D_Both, GPU_ADD);
+    /* Keep the road's diffuse bump lighting; the shadow-depth output
+       occupies the PICA register otherwise used for view-dependent specular. */
+    C3D_TexEnvSrc(road_specular, C3D_Both, GPU_PREVIOUS, 0, 0);
+    C3D_TexEnvFunc(road_specular, C3D_Both, GPU_REPLACE);
     C3D_TexEnvSrc(road_lightmap, C3D_Both,
                   GPU_PREVIOUS, 0, 0);
     C3D_TexEnvFunc(road_lightmap, C3D_Both, GPU_REPLACE);
