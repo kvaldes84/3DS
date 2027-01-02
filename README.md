@@ -9,7 +9,7 @@ The active development branch is `roadmap/full-game-development`. It contains th
 **Current content**
 - **Five circuits:** North Ridge Circuit, Long Beach 1983, Laguna Seca 1987, Mesa Run Desert Circuit and Silverpine Mountain Pass.
 - **Four selectable vehicles:** NSX, Aero GT, Rally Compact and V8 Grand Tourer.
-- **Six paint finishes**, saved with the selected vehicle.
+- **Eight paint finishes:** six original finishes are available immediately; Championship Gold unlocks after winning a five-round Championship, and Drift Cyan unlocks after reaching the x5 Drift Challenge combo.
 - **Seven modes:** Single Race, Sprint, Time Trial, Championship, Elimination, Drift Challenge and Endless.
 - **Seven AI opponents** in conventional race modes, with distinct pace/handling profiles, passing, defensive lines and recovery.
 - **Five weather/time presets:** Clear, Overcast, Rain, Dusk and Night.
@@ -28,7 +28,7 @@ Automated source audits, host tests and the clean devkitPro build/package pass. 
 - **Drift Challenge:** solo one-lap score attack. Controlled sustained drift builds score/combo; collision, spinout and off-road events apply penalties.
 - **Endless:** no lap or checkpoint finish; distance and elapsed time are tracked.
 
-Records are saved per mode and circuit where applicable. Save format v7 uses CRC-32 validation and safe temporary-file/rename writes, and migrates older v2–v6 saves while preserving compatible records and unlock data.
+Records are saved per mode and circuit where applicable. Save format v8 uses CRC-32 validation and safe temporary-file/rename writes, and migrates older v2–v7 saves while preserving compatible records and unlock data.
 
 ## Build
 
