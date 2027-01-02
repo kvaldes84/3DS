@@ -74,6 +74,8 @@ static C3D_LightEnv road_light_env;
 static C3D_Light road_light;
 static C3D_LightLut road_phong_lut;
 static bool road_light_ready = false;
+static C3D_FogLut scene_fog_lut;
+static bool scene_fog_ready = false;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
@@ -820,6 +822,15 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
     C3D_FrameDrawOn(target);
 
+    /* Hardware depth fog softens distant geometry into the sky colour.
+       The LUT is shared by both eyes; there is no extra render pass. */
+    if (scene_fog_ready)
+    {
+        C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, true);
+        C3D_FogColor(0x68B0D8);
+        C3D_FogLutBind(&scene_fog_lut);
+    }
+
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
     C3D_TexEnv* road_lighting = C3D_GetTexEnv(1);
     C3D_TexEnv* road_specular = C3D_GetTexEnv(2);
@@ -952,6 +963,13 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
                        GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
                        GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
     }
+
+    /* Fog is disabled after the scene so it cannot affect later 2D work. */
+    if (scene_fog_ready)
+    {
+        C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, true);
+        C3D_FogLutBind(NULL);
+    }
 }
 
 bool render_init(void)
@@ -961,6 +979,8 @@ bool render_init(void)
 
     citro3d_ready = true;
     C3D_DepthMap(true, -1.0f, 0.0f);
+    FogLut_Exp(&scene_fog_lut, 0.0032f, 1.5f, 0.1f, 500.0f);
+    scene_fog_ready = true;
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
     target_left = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
@@ -1411,6 +1431,13 @@ void render_exit(void)
     {
         linearFree(vertex_buffer);
         vertex_buffer = NULL;
+    }
+
+    if (scene_fog_ready)
+    {
+        C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, true);
+        C3D_FogLutBind(NULL);
+        scene_fog_ready = false;
     }
 
     if (road_light_ready)
