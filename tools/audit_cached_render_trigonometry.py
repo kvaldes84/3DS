@@ -45,8 +45,12 @@ if "nsx_pod_down_cos" not in npc_update or "nsx_pod_down_sin" not in npc_update:
 player_update = body("static void update_player_car_transform(", "static void effect_add_vertex(")
 if "cosf(pod_angle)" in player_update or "sinf(pod_angle)" in player_update:
     raise SystemExit("Player pop-up headlights still calculate fixed pod angles per frame")
-if "headlights_on ? 1.0f : nsx_pod_down_cos" not in player_update or \
-   "headlights_on ? 0.0f : nsx_pod_down_sin" not in player_update:
-    raise SystemExit("Player pop-up headlights do not use cached rotation values")
+player_build = body("static bool build_player_car(", "static void build_npc_color_variants(")
+if "player_car_pod_down_cos = nsx_pod_down_cos" not in player_build or \
+   "player_car_pod_down_sin = nsx_pod_down_sin" not in player_build:
+    raise SystemExit("Selected player model does not initialize its cached pod rotation")
+if "headlights_on ? 1.0f : player_car_pod_down_cos" not in player_update or \
+   "headlights_on ? 0.0f : player_car_pod_down_sin" not in player_update:
+    raise SystemExit("Player pop-up headlights do not use model-specific cached rotation values")
 
 print("Cached render trigonometry audit passed: NPC shadow rings and fixed pop-up-headlight rotations are calculated once.")

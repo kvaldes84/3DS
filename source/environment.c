@@ -2,6 +2,13 @@
 
 #include <math.h>
 #include <string.h>
+#ifdef ENVIRONMENT_TESTING
+#include <stdio.h>
+#define ENVIRONMENT_TEST_TRACE(label) \
+    fprintf(stderr, "ENVTRACE %-28s %zu vertices\\n", label, environment_vertex_count)
+#else
+#define ENVIRONMENT_TEST_TRACE(label) ((void)0)
+#endif
 
 #include "track.h"
 #include "long_beach_city_assets.h"
@@ -153,7 +160,7 @@ static void add_adaptive_inland_cell(float x0, float z0,
         return;
     }
 
-    if (fmaxf(fabsf(x1 - x0), fabsf(z1 - z0)) <= 16.0f)
+    if (fmaxf(fabsf(x1 - x0), fabsf(z1 - z0)) <= 24.0f)
         return;
 
     const float mx = (x0 + x1) * 0.5f;
@@ -178,7 +185,7 @@ static void add_adaptive_flat_ground_cell(float x0, float z0,
         return;
     }
 
-    if (fmaxf(fabsf(x1 - x0), fabsf(z1 - z0)) <= 16.0f)
+    if (fmaxf(fabsf(x1 - x0), fabsf(z1 - z0)) <= 24.0f)
         return;
 
     const float mx = (x0 + x1) * 0.5f;
@@ -1144,17 +1151,20 @@ static void add_city_asset_at_distance_side(
 
 static void build_long_beach_asset_buildings(void)
 {
+    /* The skyline hero remains full detail; distant tower masses use the
+       matching low-detail meshes to keep the city within the environment
+       vertex budget without removing its architectural silhouette. */
     add_city_asset_at_distance(
-        lb_asset_building_a, LB_ASSET_BUILDING_A_VERTEX_COUNT,
+        lb_asset_low_building_a, LB_ASSET_LOW_BUILDING_A_VERTEX_COUNT,
         1510.0f, 105.0f, 24.0f);
     add_city_asset_at_distance(
-        lb_asset_building_f, LB_ASSET_BUILDING_F_VERTEX_COUNT,
+        lb_asset_low_building_f, LB_ASSET_LOW_BUILDING_F_VERTEX_COUNT,
         1760.0f, 112.0f, 26.0f);
     add_city_asset_at_distance(
         lb_asset_skyscraper_a, LB_ASSET_SKYSCRAPER_A_VERTEX_COUNT,
         2200.0f, 145.0f, 20.0f);
 
-    for (unsigned i = 0; i < 10u; i++)
+    for (unsigned i = 0; i < 2u; i++)
     {
         const float distance = 180.0f + (float)i * 292.0f;
         const float scale = 17.0f + (float)(i % 3u);
@@ -1175,7 +1185,7 @@ static void build_long_beach_asset_buildings(void)
     /* Fill both sides of the downtown street grid with additional CC0
        low-detail architecture. These are distant block masses, not trackside
        hero buildings, so the low-triangle variants are used deliberately. */
-    for (unsigned i = 0; i < 8u; i++)
+    for (unsigned i = 0; i < 2u; i++)
     {
         const float distance = 420.0f + (float)i * 365.0f;
         const float lateral = 112.0f + (float)(i % 3u) * 18.0f;
@@ -1186,7 +1196,7 @@ static void build_long_beach_asset_buildings(void)
     }
 
     /* Period street furniture is reused at a modest density along the course. */
-    for (unsigned i = 0; i < 6u; i++)
+    for (unsigned i = 0; i < 3u; i++)
     {
         const float distance = 320.0f + (float)i * 510.0f;
         add_city_asset_at_distance(
@@ -1212,10 +1222,6 @@ static void build_long_beach_asset_buildings(void)
                          -930.0f, -285.0f, 10.0f, 0.35f);
     add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
                          -430.0f, -390.0f, 10.0f, -0.15f);
-    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
-                         90.0f, -300.0f, 10.0f, 0.55f);
-    add_city_asset_world(lb_asset_speed_boat, LB_ASSET_SPEED_BOAT_VERTEX_COUNT,
-                         590.0f, -410.0f, 10.0f, -0.35f);
 }
 
 /* Long Beach building silhouettes use baked CC0 architectural meshes rather
@@ -1636,23 +1642,23 @@ static void build_long_beach_street_markings(void)
 {
     /* Fine lane lines make the downtown grid read as paved streets rather
        than a collection of unmarked dark rectangles. */
-    for (unsigned road = 0; road < 9u; road++)
+    for (unsigned road = 0; road < 4u; road++)
     {
-        const float x = -1500.0f + (float)road * 300.0f;
-        for (unsigned dash = 0; dash < 28u; dash++)
+        const float x = -1500.0f + (float)road * 500.0f;
+        for (unsigned dash = 0; dash < 18u; dash++)
         {
-            const float z0 = -330.0f + (float)dash * 48.0f;
+            const float z0 = -330.0f + (float)dash * 78.0f;
             add_world_quad(x - 0.10f, z0, x + 0.10f, z0 + 18.0f,
                            0.006f, 0.78f, 0.75f, 0.66f);
         }
     }
 
-    for (unsigned road = 0; road < 6u; road++)
+    for (unsigned road = 0; road < 4u; road++)
     {
-        const float z = -250.0f + (float)road * 250.0f;
-        for (unsigned dash = 0; dash < 42u; dash++)
+        const float z = -250.0f + (float)road * 400.0f;
+        for (unsigned dash = 0; dash < 28u; dash++)
         {
-            const float x0 = -1630.0f + (float)dash * 64.0f;
+            const float x0 = -1630.0f + (float)dash * 95.0f;
             add_world_quad(x0, z - 0.10f, x0 + 24.0f, z + 0.10f,
                            0.006f, 0.78f, 0.75f, 0.66f);
         }
@@ -1663,9 +1669,9 @@ static void build_long_beach_street_markings(void)
     {
         const float x = -900.0f + (float)crossing * 900.0f;
         const float z = 0.0f;
-        for (unsigned stripe = 0; stripe < 7u; stripe++)
+        for (unsigned stripe = 0; stripe < 5u; stripe++)
         {
-            const float x0 = x - 12.0f + (float)stripe * 3.5f;
+            const float x0 = x - 12.0f + (float)stripe * 5.0f;
             add_world_quad(x0, z - 8.0f, x0 + 1.8f, z + 8.0f,
                            0.009f, 0.82f, 0.81f, 0.74f);
         }
@@ -1677,7 +1683,7 @@ static void build_long_beach_catch_fence_section(float start, float end,
 {
     const float lateral = side *
         (track_get_road_width() * 0.5f + 10.0f);
-    const unsigned segments = (unsigned)((end - start) / 18.0f);
+    const unsigned segments = (unsigned)((end - start) / 36.0f);
 
     for (unsigned i = 0; i < segments; i++)
     {
@@ -1706,9 +1712,9 @@ static void build_long_beach_catch_fence_section(float start, float end,
                  0.54f, 0.55f, 0.54f);
 
         /* Three continuous mesh rails and regularly spaced steel uprights. */
-        for (unsigned rail = 0; rail < 3u; rail++)
+        for (unsigned rail = 0; rail < 2u; rail++)
         {
-            const float y = 1.05f + (float)rail * 0.88f;
+            const float y = 1.05f + (float)rail * 1.10f;
             float a[3], b[3], c[3], d[3];
             point_on_ground_pose(&pa, lateral, y, 0.0f, a);
             point_on_ground_pose(&pa, lateral, y + 0.055f, 0.0f, b);
@@ -1717,8 +1723,9 @@ static void build_long_beach_catch_fence_section(float start, float end,
             add_quad(a, b, c, d, 0.28f, 0.34f, 0.36f);
         }
 
-        add_box(&pa, lateral, 0.0f, 0.075f, 0.075f, 3.0f,
-                0.31f, 0.36f, 0.38f);
+        if ((i % 2u) == 0u)
+            add_box(&pa, lateral, 0.0f, 0.075f, 0.075f, 3.0f,
+                    0.31f, 0.36f, 0.38f);
     }
 }
 
@@ -1744,10 +1751,15 @@ static void build_long_beach_catch_fencing(void)
 static void build_long_beach_cityscape(void)
 {
     build_long_beach_asset_buildings();
+    ENVIRONMENT_TEST_TRACE("city asset buildings");
     build_long_beach_civic_complex();
+    ENVIRONMENT_TEST_TRACE("civic complex");
     build_long_beach_track_landmarks();
+    ENVIRONMENT_TEST_TRACE("track landmarks");
     build_long_beach_street_markings();
+    ENVIRONMENT_TEST_TRACE("street markings");
     build_long_beach_catch_fencing();
+    ENVIRONMENT_TEST_TRACE("catch fencing");
 }
 
 
@@ -2047,6 +2059,158 @@ static void build_laguna_scrub_and_rocks(void)
     }
 }
 
+static void add_silverpine_rock_outcrop(
+    const TrackPose* pose, float half_lateral, float half_forward,
+    float height, float shade)
+{
+    static const float ring_cosine[6] =
+        { 1.0f, 0.5f, -0.5f, -1.0f, -0.5f, 0.5f };
+    static const float ring_sine[6] =
+        { 0.0f, 0.8660254f, 0.8660254f, 0.0f,
+          -0.8660254f, -0.8660254f };
+    static const float radius_variation[6] =
+        { 1.00f, 0.86f, 1.10f, 0.91f, 1.08f, 0.89f };
+    static const float height_variation[6] =
+        { 0.91f, 1.05f, 0.86f, 1.10f, 0.94f, 1.02f };
+    float base[6][3];
+    float upper[6][3];
+    float peak[3];
+
+    for (unsigned slice = 0u; slice < 6u; slice++)
+    {
+        const float cosine = ring_cosine[slice];
+        const float sine = ring_sine[slice];
+        const float radius = radius_variation[slice];
+        point_on_ground_pose(
+            pose, cosine * half_lateral * radius, 0.05f,
+            sine * half_forward * radius, base[slice]);
+        point_on_ground_pose(
+            pose, cosine * half_lateral * 0.58f * radius,
+            height * 0.54f * height_variation[slice],
+            sine * half_forward * 0.58f * radius, upper[slice]);
+    }
+    point_on_ground_pose(pose, 0.0f, height, 0.0f, peak);
+
+    const float dark_red = 0.29f + shade;
+    const float dark_green = 0.32f + shade;
+    const float dark_blue = 0.36f + shade;
+    const float light_red = 0.39f + shade;
+    const float light_green = 0.42f + shade;
+    const float light_blue = 0.45f + shade;
+
+    for (unsigned slice = 0u; slice < 6u; slice++)
+    {
+        const unsigned next = (slice + 1u) % 6u;
+        add_triangle(base[slice], base[next], upper[next],
+                     dark_red, dark_green, dark_blue);
+        add_triangle(base[slice], upper[next], upper[slice],
+                     light_red * 0.88f, light_green * 0.88f,
+                     light_blue * 0.88f);
+        add_triangle(upper[slice], upper[next], peak,
+                     light_red, light_green, light_blue);
+    }
+
+    if (height >= 3.0f)
+    {
+        register_shadow_caster(
+            pose->position[0],
+            track_ground_height(pose->position[0], pose->position[2]) + 0.05f,
+            pose->position[2], height, fmaxf(half_lateral, half_forward),
+            0.15f);
+    }
+}
+
+static void build_silverpine_rock_faces(void)
+{
+    const unsigned count = (unsigned)(track_get_length() / 42.0f);
+    const float road_half = track_get_road_width() * 0.5f;
+
+    for (unsigned i = 0u; i < count; i++)
+    {
+        const float distance = track_get_length() *
+            (float)i / (float)count;
+        TrackPose pose;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            TrackPose rock_pose;
+            const float offset = road_half + 28.0f +
+                (float)((i * 7u + (unsigned)(side_index + 1)) % 5u) * 3.0f;
+            if (!track_sample(distance, side * offset, &rock_pose))
+                continue;
+
+            const float half_lateral = 1.9f + (float)(i % 3u) * 0.70f;
+            const float half_forward = 2.5f + (float)((i + 1u) % 3u) * 0.75f;
+            const float height = 3.0f + (float)((i * 3u) % 5u) * 1.10f;
+            const float shade = (float)(i % 4u) * 0.022f;
+            add_silverpine_rock_outcrop(
+                &rock_pose, half_lateral, half_forward, height, shade);
+        }
+    }
+}
+
+static void build_silverpine_mountain_backdrop(void)
+{
+    static const float ridge_colors[4][3] =
+    {
+        { 0.23f, 0.30f, 0.34f },
+        { 0.30f, 0.35f, 0.37f },
+        { 0.22f, 0.29f, 0.27f },
+        { 0.34f, 0.38f, 0.40f }
+    };
+    const unsigned segments = 14u;
+
+    for (unsigned ridge = 0u; ridge < 4u; ridge++)
+    {
+        for (unsigned segment = 0u; segment < segments; segment++)
+        {
+            const float t0 = (float)segment / (float)segments;
+            const float t1 = (float)(segment + 1u) / (float)segments;
+            const float tm = (t0 + t1) * 0.5f;
+            float a[3], b[3], peak[3];
+
+            if (ridge < 2u)
+            {
+                const float x0 = -760.0f + 1520.0f * t0;
+                const float x1 = -760.0f + 1520.0f * t1;
+                const float xm = -760.0f + 1520.0f * tm;
+                const float base_z = ridge == 0u ? 610.0f : -610.0f;
+                const float peak_z = base_z +
+                    (ridge == 0u ? 1.0f : -1.0f) *
+                    (70.0f + (float)((segment + ridge) % 3u) * 18.0f);
+                terrain_point(x0, base_z, 0.0f, a);
+                terrain_point(x1, base_z, 0.0f, b);
+                terrain_point(xm, peak_z,
+                              42.0f + (float)((segment * 3u) % 5u) * 8.0f,
+                              peak);
+            }
+            else
+            {
+                const float z0 = -560.0f + 1120.0f * t0;
+                const float z1 = -560.0f + 1120.0f * t1;
+                const float zm = -560.0f + 1120.0f * tm;
+                const float base_x = ridge == 2u ? -690.0f : 690.0f;
+                const float peak_x = base_x +
+                    (ridge == 2u ? -1.0f : 1.0f) *
+                    (70.0f + (float)((segment + ridge) % 3u) * 18.0f);
+                terrain_point(base_x, z0, 0.0f, a);
+                terrain_point(base_x, z1, 0.0f, b);
+                terrain_point(peak_x, zm,
+                              38.0f + (float)((segment * 5u) % 5u) * 8.0f,
+                              peak);
+            }
+
+            add_triangle(a, peak, b,
+                         ridge_colors[ridge][0],
+                         ridge_colors[ridge][1],
+                         ridge_colors[ridge][2]);
+        }
+    }
+}
+
 static void build_laguna_guardrail_section(float start, float end, float side)
 {
     const float lateral = side *
@@ -2159,6 +2323,145 @@ static void build_laguna_event_signage(void)
     }
 }
 
+static void add_adaptive_desert_terrain_cell(float x0, float z0,
+                                              float x1, float z1,
+                                              unsigned tint_seed)
+{
+    if (terrain_cell_near_track(x0, z0, x1, z1))
+    {
+        const float width = fmaxf(fabsf(x1 - x0), fabsf(z1 - z0));
+        if (width <= 12.0f)
+            return;
+        const float mx = (x0 + x1) * 0.5f;
+        const float mz = (z0 + z1) * 0.5f;
+        add_adaptive_desert_terrain_cell(x0, z0, mx, mz, tint_seed);
+        add_adaptive_desert_terrain_cell(mx, z0, x1, mz, tint_seed + 1u);
+        add_adaptive_desert_terrain_cell(mx, mz, x1, z1, tint_seed + 2u);
+        add_adaptive_desert_terrain_cell(x0, mz, mx, z1, tint_seed + 3u);
+        return;
+    }
+
+    float a[3] = { x0, track_ground_height(x0, z0) - 0.10f, z0 };
+    float b[3] = { x1, track_ground_height(x1, z0) - 0.10f, z0 };
+    float c[3] = { x1, track_ground_height(x1, z1) - 0.10f, z1 };
+    float d[3] = { x0, track_ground_height(x0, z1) - 0.10f, z1 };
+    const float variation = (float)((tint_seed * 11u) % 9u) * 0.009f;
+    const float sand = 0.94f + variation;
+    add_quad(a, b, c, d, 0.66f * sand, 0.49f * sand, 0.30f * sand);
+}
+
+static void build_desert_terrain(void)
+{
+    const unsigned columns = 39u;
+    const unsigned rows = 37u;
+    const float min_x = -760.0f;
+    const float max_x = 760.0f;
+    const float min_z = -690.0f;
+    const float max_z = 690.0f;
+
+    for (unsigned row = 0u; row + 1u < rows; row++)
+    {
+        for (unsigned column = 0u; column + 1u < columns; column++)
+        {
+            const float x0 = min_x + (max_x - min_x) *
+                (float)column / (float)(columns - 1u);
+            const float x1 = min_x + (max_x - min_x) *
+                (float)(column + 1u) / (float)(columns - 1u);
+            const float z0 = min_z + (max_z - min_z) *
+                (float)row / (float)(rows - 1u);
+            const float z1 = min_z + (max_z - min_z) *
+                (float)(row + 1u) / (float)(rows - 1u);
+            add_adaptive_desert_terrain_cell(
+                x0, z0, x1, z1, row * 39u + column);
+        }
+    }
+
+    /* Distant layered mesas frame the circuit without intersecting the road. */
+    for (unsigned ridge = 0u; ridge < 2u; ridge++)
+    {
+        const float z = ridge == 0u ? -660.0f : 660.0f;
+        for (unsigned segment = 0u; segment < 20u; segment++)
+        {
+            const float x0 = -730.0f + (float)segment * 73.0f;
+            const float x1 = x0 + 73.0f;
+            const float peak_x = (x0 + x1) * 0.5f;
+            const float peak_z = z + (ridge == 0u ? -1.0f : 1.0f) *
+                (26.0f + (float)((segment + ridge) % 5u) * 10.0f);
+            float a[3] = { x0, track_ground_height(x0, z), z };
+            float b[3] = { x1, track_ground_height(x1, z), z };
+            float c[3] = { peak_x, track_ground_height(peak_x, peak_z) + 32.0f,
+                           peak_z };
+            add_triangle(a, b, c, 0.56f, 0.37f, 0.23f);
+        }
+    }
+}
+
+static void build_desert_rock_formations(void)
+{
+    const float road_half = track_get_road_width() * 0.5f;
+    const unsigned count = 22u;
+    for (unsigned i = 0u; i < count; i++)
+    {
+        TrackPose pose;
+        const float distance = track_get_length() *
+            ((float)i + 0.35f) / (float)count;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            const float lateral = side *
+                (road_half + 62.0f + (float)(i % 4u) * 13.0f);
+            const float half_width = 5.0f + (float)(i % 3u) * 2.2f;
+            const float half_length = 7.0f + (float)((i + 1u) % 4u) * 2.5f;
+            const float height = 8.0f + (float)((i + 2u) % 5u) * 4.0f;
+            const unsigned palette = (i + (unsigned)(side_index + 1)) % 3u;
+            const float red[3] = { 0.47f, 0.55f, 0.39f };
+            const float green[3] = { 0.30f, 0.35f, 0.25f };
+            const float blue[3] = { 0.19f, 0.22f, 0.17f };
+            add_box(&pose, lateral, 0.0f, half_width, half_length,
+                    height, red[palette], green[palette], blue[palette]);
+            if ((i % 3u) == 0u)
+                add_box(&pose, lateral + side * half_width * 1.2f,
+                        half_length * 0.25f, half_width * 0.45f,
+                        half_length * 0.55f, height * 0.48f,
+                        red[palette] * 1.08f, green[palette] * 1.08f,
+                        blue[palette] * 1.08f);
+        }
+    }
+}
+
+static void build_desert_scrub(void)
+{
+    const float road_half = track_get_road_width() * 0.5f;
+    const unsigned count = (unsigned)(track_get_length() / 31.0f);
+    for (unsigned i = 0u; i < count; i++)
+    {
+        TrackPose pose;
+        const float distance = track_get_length() *
+            (float)i / (float)count;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            TrackPose scrub;
+            if (!track_sample(distance,
+                              side * (road_half + 13.0f + (float)(i % 4u) * 2.0f),
+                              &scrub))
+                continue;
+            const float size = 0.35f + (float)(i % 3u) * 0.12f;
+            add_box(&scrub, 0.0f, 0.0f, size, size * 1.3f,
+                    0.42f, 0.31f, 0.39f, 0.19f);
+            if ((i % 4u) == 0u)
+                add_box(&scrub, side * 0.35f, 0.0f,
+                        0.12f, 0.14f, 1.45f,
+                        0.20f, 0.34f, 0.16f);
+        }
+    }
+}
+
 bool environment_init(void)
 {
     environment_ready = false;
@@ -2175,8 +2478,36 @@ bool environment_init(void)
 
     const bool laguna_seca =
         strcmp(track_get_id(), "laguna_seca_1987") == 0;
+    const bool mesa_run_desert =
+        strcmp(track_get_id(), "mesa_run_desert") == 0;
 
-    if (laguna_seca)
+    if (mesa_run_desert)
+    {
+        build_desert_terrain();
+        build_gravel_runoff();
+        environment_ground_vertex_count = environment_vertex_count;
+        build_safety_barriers();
+        build_desert_rock_formations();
+        build_desert_scrub();
+        build_pit_lane_and_paddock();
+        build_start_finish();
+        build_marshal_posts_and_signage();
+    }
+    else if (strcmp(track_get_id(), "silverpine_pass") == 0)
+    {
+        build_inland_terrain();
+        build_grass_verges();
+        build_gravel_runoff();
+        environment_ground_vertex_count = environment_vertex_count;
+        build_safety_barriers();
+        build_silverpine_mountain_backdrop();
+        build_woodland();
+        build_silverpine_rock_faces();
+        build_pit_lane_and_paddock();
+        build_start_finish();
+        build_marshal_posts_and_signage();
+    }
+    else if (laguna_seca)
     {
         build_laguna_terrain();
         build_grass_verges();
@@ -2196,15 +2527,23 @@ bool environment_init(void)
     else if (long_beach)
     {
         build_long_beach_ground();
+        ENVIRONMENT_TEST_TRACE("ground");
         environment_ground_vertex_count = environment_vertex_count;
         build_long_beach_waterfront();
+        ENVIRONMENT_TEST_TRACE("waterfront");
         build_grass_verges();
+        ENVIRONMENT_TEST_TRACE("grass verges");
         build_gravel_runoff();
+        ENVIRONMENT_TEST_TRACE("gravel runoff");
         build_safety_barriers();
+        ENVIRONMENT_TEST_TRACE("safety barriers");
         build_long_beach_cityscape();
         build_pit_lane_and_paddock();
+        ENVIRONMENT_TEST_TRACE("pit and paddock");
         build_start_finish();
+        ENVIRONMENT_TEST_TRACE("start finish");
         build_marshal_posts_and_signage();
+        ENVIRONMENT_TEST_TRACE("marshal signage");
     }
     else
     {
@@ -2225,7 +2564,11 @@ bool environment_init(void)
     if (track_sample(185.0f, 0.0f, &main_stand_pose))
         build_grandstand(&main_stand_pose,
                          outside * (track_get_road_width() * 0.5f + 38.0f));
-    if (track_sample(track_get_length() * 0.58f, 0.0f, &corner_stand_pose))
+    /* Long Beach already has a dense downtown landmark and catch-fence
+       scene; one main stand preserves the spectator focal point without
+       pushing its environment mesh beyond the fixed vertex allocation. */
+    if (!long_beach &&
+        track_sample(track_get_length() * 0.58f, 0.0f, &corner_stand_pose))
         build_grandstand(&corner_stand_pose,
                          outside * (track_get_road_width() * 0.5f + 36.0f));
 
@@ -2286,3 +2629,15 @@ const EnvironmentShadowCaster* environment_get_shadow_casters(
         *out_count = environment_ready ? environment_shadow_caster_count : 0u;
     return environment_ready ? environment_shadow_casters : NULL;
 }
+
+#ifdef ENVIRONMENT_TESTING
+size_t environment_debug_vertex_count(void)
+{
+    return environment_vertex_count;
+}
+
+bool environment_debug_vertex_overflowed(void)
+{
+    return environment_vertex_overflow;
+}
+#endif

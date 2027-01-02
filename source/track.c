@@ -1,4 +1,5 @@
 #include "track.h"
+#include "generated_track_routes.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -31,42 +32,6 @@ typedef struct
  * is on the long southern straight; the northern section contains a flowing
  * S-bend. Coordinates and dimensions are metres.
  */
-static const TrackControlPoint track_control_points[] =
-{
-    {     0.00f, 0.0f,  -450.00f },
-    {   287.10f, 0.0f,  -445.65f },
-    {   402.10f, 0.0f,  -432.53f },
-    {   485.07f, 0.0f,  -410.83f },
-    {   546.34f, 0.0f,  -378.24f },
-    {   580.42f, 0.0f,  -328.46f },
-    {   593.70f, 0.0f,  -264.53f },
-    {   616.62f, 0.0f,  -190.39f },
-    {   652.81f, 0.0f,     0.00f },
-    {   675.40f, 0.0f,   208.54f },
-    {   672.85f, 0.0f,   299.80f },
-    {   641.80f, 0.0f,   363.20f },
-    {   572.97f, 0.0f,   396.67f },
-    {   472.73f, 0.0f,   400.38f },
-    {   368.61f, 0.0f,   396.51f },
-    {   280.00f, 0.0f,   410.00f },
-    {   120.00f, 0.0f,   360.00f },
-    {  -100.00f, 0.0f,   390.00f },
-    {  -270.00f, 0.0f,   440.00f },
-    {  -474.09f, 0.0f,   401.53f },
-    {  -548.02f, 0.0f,   379.40f },
-    {  -626.73f, 0.0f,   354.67f },
-    {  -676.09f, 0.0f,   301.24f },
-    {  -676.44f, 0.0f,   208.86f },
-    {  -647.19f, 0.0f,     0.00f },
-    {  -617.48f, 0.0f,  -190.66f },
-    {  -595.66f, 0.0f,  -265.40f },
-    {  -574.97f, 0.0f,  -325.38f },
-    {  -542.16f, 0.0f,  -375.34f },
-    {  -485.15f, 0.0f,  -410.89f },
-    {  -402.48f, 0.0f,  -432.94f },
-    {  -287.11f, 0.0f,  -445.68f }
-};
-
 static const TrackDefinition north_ridge_circuit =
 {
     "north_ridge_circuit",
@@ -104,45 +69,7 @@ static const TrackDefinition north_ridge_circuit =
  * early chicane; the old west hairpin is bypassed at Linden before the Pine
  * Avenue / Michelob / Hyatt garage / Convention Center / Seaside Way sequence.
  */
-static const TrackControlPoint long_beach_control_points[] =
-{
-    { 0.000f, 0.0f, 0.000f },
-    { -87.449f, 0.0f, -27.045f },
-    { -177.130f, 0.0f, -45.026f },
-    { -268.416f, 0.0f, -49.059f },
-    { -359.180f, 0.0f, -38.573f },
-    { -434.025f, 0.0f, 13.221f },
-    { -516.717f, 0.0f, -8.290f },
-    { -587.489f, 0.0f, -57.304f },
-    { -671.239f, 0.0f, -22.638f },
-    { -750.204f, 0.0f, 23.611f },
-    { -828.062f, 0.0f, 71.743f },
-    { -907.333f, 0.0f, 117.459f },
-    { -966.534f, 0.0f, 182.094f },
-    { -974.252f, 0.0f, 272.333f },
-    { -934.152f, 0.0f, 350.216f },
-    { -845.789f, 0.0f, 371.103f },
-    { -765.230f, 0.0f, 414.505f },
-    { -683.543f, 0.0f, 455.018f },
-    { -594.946f, 0.0f, 468.203f },
-    { -503.509f, 0.0f, 466.567f },
-    { -411.996f, 0.0f, 468.563f },
-    { -320.469f, 0.0f, 469.633f },
-    { -228.935f, 0.0f, 470.169f },
-    { -137.400f, 0.0f, 470.334f },
-    { -45.865f, 0.0f, 470.376f },
-    { 45.669f, 0.0f, 470.894f },
-    { 137.200f, 0.0f, 471.671f },
-    { 228.708f, 0.0f, 473.907f },
-    { 319.479f, 0.0f, 467.582f },
-    { 390.894f, 0.0f, 414.986f },
-    { 415.020f, 0.0f, 329.449f },
-    { 379.596f, 0.0f, 246.948f },
-    { 299.535f, 0.0f, 207.293f },
-    { 220.767f, 0.0f, 162.984f },
-    { 148.243f, 0.0f, 107.141f },
-    { 75.876f, 0.0f, 51.101f }
-};
+
 
 static const TrackDefinition long_beach_circuit =
 {
@@ -168,33 +95,7 @@ static const TrackDefinition long_beach_circuit =
  * 33 m below the entry crest by the old Turn 9 / final sector.
  * Coordinates and elevation are metres.
  */
-static const TrackControlPoint laguna_seca_control_points[] =
-{
-    {    0.000,  0.00, -539.983 } /* Start/finish straight */,
-    { -212.416,  0.00, -539.983 },
-    { -368.933,  0.00, -531.040 },
-    { -458.371,  1.00, -469.551 },
-    { -519.860,  2.00, -368.933 } /* Turn 1 */,
-    { -525.450,  3.00, -257.135 },
-    { -469.551,  5.00, -167.697 },
-    { -380.113,  7.00, -128.567 } /* Turn 2 hairpin exit */,
-    { -279.494, 10.00,  -78.258 },
-    { -229.185, 14.00,   22.360 },
-    { -206.826, 20.00,  162.107 },
-    { -145.337, 28.00,  301.854 },
-    {  -44.719, 38.00,  396.882 } /* Turn 4 / uphill crest */,
-    {   83.848, 40.00,  430.422 },
-    {  218.006, 36.00,  402.472 },
-    {  335.393, 30.00,  335.393 },
-    {  408.062, 22.00,  245.955 } /* Turn 5: Corkscrew entry */,
-    {  385.702, 14.00,  167.697 } /* Turn 6: Corkscrew exit */,
-    {  430.422,  4.00,   95.028 } /* Turn 7: downhill sweep */,
-    {  391.292, -2.00,    5.590 },
-    {  301.854, -11.00,  -89.438 } /* Turn 8: final sector */,
-    {  190.056, -5.00, -201.236 },
-    {  100.618, -2.00, -335.393 },
-    {   33.539,  0.00, -458.371 }
-};
+
 static const TrackDefinition laguna_seca_circuit =
 {
     "laguna_seca_1987",
@@ -206,8 +107,33 @@ static const TrackDefinition laguna_seca_circuit =
     TRACK_SAMPLES_PER_SPAN
 };
 
+static const TrackDefinition mesa_run_circuit =
+{
+    "mesa_run_desert",
+    "Mesa Run Desert Circuit",
+    mesa_run_control_points,
+    sizeof(mesa_run_control_points) / sizeof(mesa_run_control_points[0]),
+    12.0f,
+    2.0f,
+    TRACK_SAMPLES_PER_SPAN
+};
+
+static const TrackDefinition silverpine_pass_circuit =
+{
+    "silverpine_pass",
+    "Silverpine Mountain Pass",
+    silverpine_pass_control_points,
+    sizeof(silverpine_pass_control_points) /
+        sizeof(silverpine_pass_control_points[0]),
+    12.0f,
+    2.5f,
+    TRACK_SAMPLES_PER_SPAN
+};
+
 static const TrackDefinition* active_track = &north_ridge_circuit;
 static bool active_track_is_long_beach = false;
+static bool active_track_is_desert = false;
+static bool active_track_is_mountain = false;
 static bool active_track_has_elevation = false;
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
@@ -218,13 +144,17 @@ static size_t track_vertex_count;
 static bool track_ready;
 static float track_interior_side;
 
-/* Laguna's terrain height field needs only a coarse nearest-road profile.
-   Cache its 96 road probes once after track construction instead of calling
-   track_sample() 96 times for every generated terrain/scenery vertex. */
+/* Elevated-circuit terrain uses a coarse nearest-road profile. Cache its
+   96 road probes once after track construction instead of repeatedly
+   sampling the racing line for every generated terrain/scenery vertex. */
 #define TRACK_GROUND_PROBE_COUNT 96u
 static float ground_probe_x[TRACK_GROUND_PROBE_COUNT];
 static float ground_probe_y[TRACK_GROUND_PROBE_COUNT];
 static float ground_probe_z[TRACK_GROUND_PROBE_COUNT];
+static float ground_probe_segment_x[TRACK_GROUND_PROBE_COUNT];
+static float ground_probe_segment_z[TRACK_GROUND_PROBE_COUNT];
+static float ground_probe_segment_inverse_length_squared[
+    TRACK_GROUND_PROBE_COUNT];
 static size_t ground_probe_count;
 static bool ground_probe_cache_ready;
 
@@ -269,7 +199,7 @@ float track_ground_height(float x, float z)
 
     if (active_track_has_elevation)
     {
-        /* Laguna's bowl terrain is derived from the completed racing line.
+        /* Elevated-circuit terrain is derived from the completed racing line.
            During track construction track_ready is false, so the road
            centreline itself remains the zero-ground reference. */
         if (!track_ready)
@@ -291,24 +221,111 @@ float track_ground_height(float x, float z)
                 ground_probe_z[ground_probe_count] = pose.position[2];
                 ground_probe_count++;
             }
-            ground_probe_cache_ready = ground_probe_count > 0u;
+            if (ground_probe_count > 1u)
+            {
+                for (size_t i = 0u; i < ground_probe_count; i++)
+                {
+                    const size_t next = (i + 1u) % ground_probe_count;
+                    const float segment_x =
+                        ground_probe_x[next] - ground_probe_x[i];
+                    const float segment_z =
+                        ground_probe_z[next] - ground_probe_z[i];
+                    const float length_squared =
+                        segment_x * segment_x + segment_z * segment_z;
+                    ground_probe_segment_x[i] = segment_x;
+                    ground_probe_segment_z[i] = segment_z;
+                    ground_probe_segment_inverse_length_squared[i] =
+                        length_squared > 0.0001f
+                            ? 1.0f / length_squared : 0.0f;
+                }
+            }
+            ground_probe_cache_ready = ground_probe_count > 1u;
         }
 
         float nearest_distance_squared = 1.0e30f;
         float nearest_height = 0.0f;
-        for (size_t i = 0; i < ground_probe_count; i++)
+        if (active_track_is_mountain)
         {
-            const float dx = x - ground_probe_x[i];
-            const float dz = z - ground_probe_z[i];
-            const float distance_squared = dx * dx + dz * dz;
-            if (distance_squared < nearest_distance_squared)
+            /* Project onto the nearest cached route segment and interpolate
+               its elevation. Nearest-point sampling alone creates visible
+               height steps between the 96 coarse probes on steep terrain. */
+            for (size_t i = 0; i < ground_probe_count; i++)
             {
-                nearest_distance_squared = distance_squared;
-                nearest_height = ground_probe_y[i];
+                const size_t next = (i + 1u) % ground_probe_count;
+                const float segment_x = ground_probe_segment_x[i];
+                const float segment_z = ground_probe_segment_z[i];
+                const float inverse_length_squared =
+                    ground_probe_segment_inverse_length_squared[i];
+                if (inverse_length_squared <= 0.0f)
+                    continue;
+
+                const float relative_x = x - ground_probe_x[i];
+                const float relative_z = z - ground_probe_z[i];
+                const float projection = fminf(fmaxf(
+                    (relative_x * segment_x + relative_z * segment_z) *
+                        inverse_length_squared,
+                    0.0f), 1.0f);
+                const float closest_x =
+                    ground_probe_x[i] + segment_x * projection;
+                const float closest_z =
+                    ground_probe_z[i] + segment_z * projection;
+                const float dx = x - closest_x;
+                const float dz = z - closest_z;
+                const float distance_squared = dx * dx + dz * dz;
+                if (distance_squared < nearest_distance_squared)
+                {
+                    nearest_distance_squared = distance_squared;
+                    nearest_height = ground_probe_y[i] +
+                        (ground_probe_y[next] - ground_probe_y[i]) *
+                            projection;
+                }
+            }
+        }
+        else
+        {
+            for (size_t i = 0; i < ground_probe_count; i++)
+            {
+                const float dx = x - ground_probe_x[i];
+                const float dz = z - ground_probe_z[i];
+                const float distance_squared = dx * dx + dz * dz;
+                if (distance_squared < nearest_distance_squared)
+                {
+                    nearest_distance_squared = distance_squared;
+                    nearest_height = ground_probe_y[i];
+                }
             }
         }
 
         const float distance = sqrtf(nearest_distance_squared);
+        if (active_track_is_mountain)
+        {
+            const float mountain_rise = fminf(
+                fmaxf(distance - 8.0f, 0.0f) * 0.115f, 58.0f);
+            const float mountain_blend = fminf(
+                fmaxf((distance - 8.0f) / 145.0f, 0.0f), 1.0f);
+            const float terrain_ridges = mountain_blend *
+                (4.8f * sinf(x * 0.0040f) * cosf(z * 0.0047f) +
+                 2.8f * sinf((x + z) * 0.0055f) +
+                 1.8f * cosf((x - 1.3f * z) * 0.0038f));
+            return nearest_height + mountain_rise + terrain_ridges;
+        }
+
+        if (active_track_is_desert)
+        {
+            const float hill_rise = fminf(
+                fmaxf(distance - 8.0f, 0.0f) * 0.075f, 28.0f);
+            const float hill_blend = fminf(
+                fmaxf((distance - 8.0f) / 125.0f, 0.0f), 1.0f);
+            const float dunes = hill_blend *
+                (3.2f * sinf(x * 0.0044f) * cosf(z * 0.0058f) +
+                 2.1f * sinf((x + z) * 0.0072f) +
+                 1.4f * cosf((x - 1.7f * z) * 0.0041f));
+            const float mesa_ridge = hill_blend *
+                (4.0f * expf(-((x - 360.0f) * (x - 360.0f)) / 52000.0f) +
+                 3.0f * expf(-((x + 390.0f) * (x + 390.0f)) / 64000.0f));
+            return nearest_height + hill_rise + dunes + mesa_ridge;
+        }
+
         const float hill_rise = fminf(
             fmaxf(distance - 8.0f, 0.0f) * 0.05f, 20.0f);
         const float hill_blend = fminf(
@@ -643,11 +660,19 @@ bool track_select(const char* track_id)
         active_track = &long_beach_circuit;
     else if (strcmp(track_id, "laguna_seca_1987") == 0)
         active_track = &laguna_seca_circuit;
+    else if (strcmp(track_id, "mesa_run_desert") == 0)
+        active_track = &mesa_run_circuit;
+    else if (strcmp(track_id, "silverpine_pass") == 0)
+        active_track = &silverpine_pass_circuit;
     else
         return false;
 
     active_track_is_long_beach = active_track == &long_beach_circuit;
-    active_track_has_elevation = active_track == &laguna_seca_circuit;
+    active_track_is_desert = active_track == &mesa_run_circuit;
+    active_track_is_mountain = active_track == &silverpine_pass_circuit;
+    active_track_has_elevation = active_track == &laguna_seca_circuit ||
+                                 active_track_is_desert ||
+                                 active_track_is_mountain;
     return true;
 }
 
@@ -664,8 +689,8 @@ bool track_init(void)
 
     build_distance_table();
 
-    /* North Ridge retains its 2-mile-plus design requirement. Laguna Seca
-       deliberately uses the historic 1.9-mile pre-1988 configuration. */
+    /* North Ridge and street circuits retain the 2-mile-plus requirement.
+       The two elevation-profile circuits use their documented 1.9-mile floor. */
     const float minimum_length = active_track_has_elevation
         ? 2900.0f
         : TRACK_MINIMUM_RACING_LINE_METRES;
@@ -716,6 +741,11 @@ float track_get_length(void)
 float track_get_road_width(void)
 {
     return active_track != NULL ? active_track->road_width : 0.0f;
+}
+
+float track_get_shoulder_width(void)
+{
+    return active_track != NULL ? active_track->shoulder_width : 0.0f;
 }
 
 float track_get_interior_side(void)

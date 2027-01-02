@@ -115,10 +115,16 @@ ifneq ($(ROMFS),)
 export _3DSXFLAGS += --romfs=$(CURDIR)/$(ROMFS)
 endif
 
-.PHONY: all clean
+.PHONY: all clean generate-vehicle-models generate-track-routes
 
-all: $(ASSET_HEADER) $(CITY_ASSET_HEADER) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
+all: $(ASSET_HEADER) $(CITY_ASSET_HEADER) generate-vehicle-models generate-track-routes $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+
+generate-vehicle-models:
+	python3 tools/asset_pipeline/generate_original_vehicle_models.py --output-root .
+
+generate-track-routes:
+	python3 tools/track_route_pipeline.py --generate
 
 $(CITY_ASSET_HEADER): $(CITY_ASSET_FILES) $(CITY_ASSET_CONVERTER)
 	python3 $(CITY_ASSET_CONVERTER) --asset-root $(CITY_ASSET_ROOT) --output $@

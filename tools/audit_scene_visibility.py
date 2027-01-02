@@ -12,17 +12,17 @@ if "FogLut_Exp(" in source or "C3D_FogLutBind(&scene_fog_lut)" in source:
 if "C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);" not in source:
     raise SystemExit("Explicit no-fog state is missing")
 for token in (
-    "C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count)",
-    "C3D_DrawElements(GPU_TRIANGLES, NSX_INDEX_COUNT",
-    "C3D_DrawElements(GPU_TRIANGLES, NSX_LOD_INDEX_COUNT",
+    "RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)environment_vertex_count)",
+    "RENDER_DRAW_ELEMENTS(GPU_TRIANGLES, NSX_INDEX_COUNT",
+    "RENDER_DRAW_ELEMENTS(GPU_TRIANGLES, NSX_LOD_INDEX_COUNT",
 ):
     if token not in source:
         raise SystemExit(f"Required world/car draw path is missing: {token}")
 
 eye = source[source.index("static void render_draw_eye"):source.index("bool render_init")]
 reset = source[source.index("static void render_restore_scene_state"):source.index("static void render_draw_eye")]
-road = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count)")
-world = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count)")
+road = eye.find("RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)track_vertex_count)")
+world = eye.find("RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)environment_vertex_count)")
 reset_before_road = eye.find("render_restore_scene_state();")
 reset_after_road = eye.find("render_restore_scene_state();", road)
 if "C3D_FogGasMode(GPU_NO_FOG" not in reset or \

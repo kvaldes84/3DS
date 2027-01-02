@@ -40,7 +40,7 @@ npc_transform = function_body(
 )
 if "world->texcoord" in npc_transform or "world->color[3]" in npc_transform:
     raise SystemExit("NPC mesh transform still rewrites static UV/alpha attributes")
-if "if (part_index == NSX_TAILLAMP)" not in npc_transform:
+if "if ((flags & NPC_VERTEX_TAILLAMP) != 0u)" not in npc_transform:
     raise SystemExit("NPC brake-lamp brightness is no longer updated dynamically")
 
 npc_update = function_body(

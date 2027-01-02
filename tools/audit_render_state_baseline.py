@@ -42,8 +42,8 @@ if not re.search(r"for\s*\(int\s+stage\s*=\s*0;\s*stage\s*<\s*6;", body):
 eye_start = source.index("static void render_draw_eye")
 init_start = source.index("bool render_init")
 eye = source[eye_start:init_start]
-road = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count)")
-world = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count)")
+road = eye.find("RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)track_vertex_count)")
+world = eye.find("RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)environment_vertex_count)")
 if road < 0 or world < 0 or world < road:
     raise SystemExit("Expected road-before-world opaque draw order was not found")
 reset_before_road = eye.find("render_restore_scene_state();")

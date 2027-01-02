@@ -96,6 +96,46 @@ jobs:
       - name: Validate generated NSX distance-LOD mesh
         run: python3 tools/asset_pipeline/audit_nsx_lod.py
 
+      - name: Generate and validate data-driven track routes
+        run: |
+          python3 tools/track_route_pipeline.py --generate
+          python3 tools/track_route_pipeline.py --check
+
+      - name: Audit Mesa Run route acceptance
+        run: python3 tools/mesa_run_route_audit.py
+
+      - name: Audit Silverpine mountain-pass route acceptance
+        run: python3 tools/silverpine_route_audit.py
+
+      - name: Audit Mesa Run environment integration
+        run: python3 tools/audit_desert_environment.py
+
+      - name: Generate Long Beach environment assets for host integration
+        run: python3 tools/asset_pipeline/convert_kenney_city.py --asset-root assets/source/environment --output source/long_beach_city_assets.h
+
+      - name: Test all track and environment integrations
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -DENVIRONMENT_TESTING -Isource source/track.c source/environment.c tests/track_environment_test.c -lm -o /tmp/track_environment_test
+          /tmp/track_environment_test
+
+      - name: Test NPC camera-frustum visibility
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/render_visibility.c tests/render_visibility_test.c -lm -o /tmp/render_visibility_test
+          /tmp/render_visibility_test
+          python3 tools/audit_npc_render_frustum_culling.py
+
+      - name: Audit render and memory telemetry
+        run: python3 tools/audit_render_stats.py
+
+      - name: Audit NPC vertex-animation metadata cache
+        run: python3 tools/audit_npc_vertex_animation_cache.py
+
+      - name: Audit menu circuit navigation
+        run: python3 tools/audit_menu_navigation.py
+
+      - name: Audit HUD minimap integration
+        run: python3 tools/audit_hud_minimap.py
+
       - name: Validate permanent circuit geometry and lap length
         run: python3 tools/track_audit.py
 
@@ -103,7 +143,7 @@ jobs:
         run: python3 tools/long_beach_route_audit.py data/tracks/long-beach-1983-route.json
 
       - name: Validate 1987 Laguna Seca route geometry
-        run: python3 tools/laguna_seca_route_audit.py source/track.c
+        run: python3 tools/laguna_seca_route_audit.py data/tracks/laguna-seca-1987-route.json
 
       - name: Audit baked and dynamic PICA shadow pipeline
         run: python3 tools/audit_baked_shadow_pipeline.py
@@ -125,6 +165,79 @@ jobs:
 
       - name: Validate curvature-only NPC track sampling
         run: python3 tools/audit_track_curvature_sampling.py
+
+      - name: Validate game-state architecture
+        run: python3 tools/audit_game_architecture.py
+
+      - name: Validate performance monitoring
+        run: python3 tools/audit_performance_monitor.py
+
+      - name: Generate original selectable vehicle meshes
+        run: python3 tools/asset_pipeline/generate_original_vehicle_models.py --output-root .
+
+      - name: Test vehicle platform and generated meshes
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c source/vehicle_models.c source/environment_state.c tests/vehicle_platform_test.c -lm -o /tmp/vehicle_platform_test
+          /tmp/vehicle_platform_test
+
+      - name: Audit vehicle platform integration
+        run: python3 tools/audit_vehicle_platform.py
+
+      - name: Test production vehicle dynamics
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c source/environment_state.c tests/vehicle_dynamics_test.c -lm -o /tmp/vehicle_dynamics_test
+          /tmp/vehicle_dynamics_test
+
+      - name: Test production collision system
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/collision.c tests/collision_test.c -lm -o /tmp/collision_test
+          /tmp/collision_test
+
+      - name: Test production race framework
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/race.c tests/race_test.c -lm -o /tmp/race_test
+          /tmp/race_test
+
+      - name: Test production save-data system
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -DSAVE_TEST -Isource source/save.c tests/save_test.c -o /tmp/save_test
+          /tmp/save_test
+
+      - name: Test production environment state
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/environment_state.c tests/environment_state_test.c -lm -o /tmp/environment_state_test
+          /tmp/environment_state_test
+
+      - name: Test multiplayer packet protocol
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/multiplayer_protocol.c tests/multiplayer_protocol_test.c -o /tmp/multiplayer_protocol_test
+          /tmp/multiplayer_protocol_test
+
+      - name: Audit race framework integration
+        run: python3 tools/audit_race_framework.py
+
+      - name: Audit multiplayer packet protocol
+        run: python3 tools/audit_multiplayer_protocol.py
+
+      - name: Audit game mode selection
+        run: python3 tools/audit_game_modes.py
+
+      - name: Audit Drift Challenge integration
+        run: python3 tools/audit_drift_challenge.py
+
+      - name: Audit championship progression
+        run: python3 tools/audit_championship_flow.py
+
+      - name: Test production opponent AI
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/npc.c source/environment_state.c tests/npc_ai_test.c -lm -o /tmp/npc_ai_test
+          /tmp/npc_ai_test
+
+      - name: Audit opponent AI integration
+        run: python3 tools/audit_npc_ai.py
+
+      - name: Audit collision subsystem integration
+        run: python3 tools/audit_collision_system.py
 
       - name: Validate partial renderer initialization cleanup
         run: python3 tools/audit_renderer_lifecycle.py
@@ -171,6 +284,8 @@ jobs:
         run: |
           mkdir -p release/3ds/ArcadeRacer
           cp ArcadeRacer.3dsx ArcadeRacer.smdh release/3ds/ArcadeRacer/
+          cp THIRD_PARTY_NOTICES.md release/
+          test -s release/THIRD_PARTY_NOTICES.md
 
       - name: Upload build outputs
         uses: actions/upload-artifact@v4

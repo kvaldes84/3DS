@@ -34,6 +34,7 @@ void input_update(void)
 
     current_input.accelerate = (keys_held & KEY_A) != 0;
     current_input.brake = (keys_held & KEY_B) != 0;
+    current_input.handbrake = (keys_held & KEY_Y) != 0;
     current_input.headlights_toggle = (keys_down & KEY_X) != 0;
     current_input.steering = normalize_steering((float)circle_pad.dx);
 

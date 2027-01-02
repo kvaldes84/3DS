@@ -5,8 +5,13 @@
 #include <stddef.h>
 
 #include "npc.h"
+#include "vehicle.h"
+#include "game_mode.h"
+#include "environment_state.h"
 
 bool menu_run(char* selected_track, size_t selected_track_size,
-              NpcColor* selected_color);
+              VehicleModelId* selected_vehicle, NpcColor* selected_color,
+              GameMode* selected_mode,
+              EnvironmentPreset* selected_environment);
 
 #endif

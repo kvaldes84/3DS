@@ -3,53 +3,22 @@
 
 from __future__ import annotations
 
+import json
 import math
 import pathlib
-import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / "source" / "track.c").read_text(encoding="utf-8")
+ROUTE_DATA = json.loads(
+    (ROOT / "data" / "tracks" / "north-ridge-circuit-route.json")
+    .read_text(encoding="utf-8"))
 MILE_METRES = 1609.344
 MINIMUM_LAP_METRES = 2.0 * MILE_METRES
-
-
-def macro_float(name: str) -> float:
-    match = re.search(
-        rf"^#define\s+{re.escape(name)}\s+([0-9]+(?:\.[0-9]+)?)f",
-        SOURCE, re.MULTILINE)
-    if not match:
-        raise SystemExit(f"Missing {name}")
-    return float(match.group(1))
-
-
-def macro_int(name: str) -> int:
-    match = re.search(
-        rf"^#define\s+{re.escape(name)}\s+([0-9]+)u?",
-        SOURCE, re.MULTILINE)
-    if not match:
-        raise SystemExit(f"Missing {name}")
-    return int(match.group(1))
-
-
-block = re.search(
-    r"static const TrackControlPoint track_control_points\[\]\s*=\s*\{(.*?)\};",
-    SOURCE, re.DOTALL)
-if not block:
-    raise SystemExit("Could not find track_control_points")
-
-points = [
-    tuple(float(value) for value in match)
-    for match in re.findall(
-        r"\{\s*([-+]?[0-9]+(?:\.[0-9]+)?)f,\s*"
-        r"([-+]?[0-9]+(?:\.[0-9]+)?)f,\s*"
-        r"([-+]?[0-9]+(?:\.[0-9]+)?)f\s*\}",
-        block.group(1))
-]
+points = [tuple(map(float, point))
+          for point in ROUTE_DATA["control_points_3d"]]
 if len(points) < 8:
     raise SystemExit(f"Too few circuit control points: {len(points)}")
-
-road_width = macro_float("TRACK_ROAD_WIDTH")
-samples_per_span = macro_int("TRACK_SAMPLES_PER_SPAN")
+road_width = float(ROUTE_DATA["road_width_m"])
+samples_per_span = int(ROUTE_DATA["samples_per_span"])
 if road_width < 12.0:
     raise SystemExit(f"Permanent circuit width is below 12m: {road_width:.2f}m")
 
