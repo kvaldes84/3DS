@@ -93,7 +93,7 @@ static void generate_tire_loop(s16* output)
 {
     for (u32 i = 0; i < AUDIO_LOOP_SAMPLES; i++)
     {
-        const float phase = 6.28318530718f * 176.0f *
+        const float phase = 6.28318530718f * 180.0f *
             (float)i / (float)AUDIO_LOOP_SAMPLES;
         const float rasp = sinf(phase) * 0.55f +
                            sinf(phase * 1.5f) * 0.22f +
