@@ -51,6 +51,7 @@ float track_get_length(void);
 float track_get_road_width(void);
 float track_get_interior_side(void);
 float track_ground_height(float x, float z);
+bool track_sample_curvature(float distance, float* curvature);
 bool track_sample(float distance, float lateral_offset, TrackPose* pose);
 
 #endif
