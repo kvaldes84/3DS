@@ -1482,6 +1482,20 @@ static void update_car_shadow_map(const TrackPose* player_pose)
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 }
 
+/* PICA200 state is shared across render targets and stereo eyes. The
+   shadow pass and road lighting use fixed-function modes that must never
+   leak into the general vertex-colour scene pipeline. */
+static void render_restore_scene_state(void)
+{
+    C3D_FragOpMode(GPU_FRAGOPMODE_GL);
+    C3D_DepthMap(true, -1.0f, 0.0f);
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
+    C3D_FogLutBind(NULL);
+    C3D_LightEnvBind(NULL);
+    C3D_TexShadowParams(false, 0.0f);
+}
+
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
                             const TrackPose* player_pose)
 {
@@ -1489,11 +1503,11 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
     C3D_Mtx view;
     C3D_Mtx projection;
 
-    /* Citro2D changes active GPU state. Restore the 3D pipeline for each eye. */
+    /* Citro2D and the preceding shadow-map pass can leave global PICA200
+       state behind. Establish a complete baseline independently for each eye. */
+    render_restore_scene_state();
     C3D_BindProgram(&shader_program);
     C3D_SetAttrInfo(&render_attributes);
-    C3D_DepthMap(true, -1.0f, 0.0f);
-    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
     if (player_pose == NULL)
         return;
@@ -1536,12 +1550,9 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
             GPU_VERTEX_SHADER, view_projection_location, &view_projection);
     }
 
-    /* Keep the complete 3D scene visible while the PICA fog-depth
-       mapping is being revalidated on target hardware. The sky gradient
-       remains the atmospheric horizon treatment; no global fog is applied
-       to the player, opponents, trackside geometry or road. */
-    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
-    C3D_FogLutBind(NULL);
+    /* Keep the complete 3D scene visible while hardware fog remains
+       disabled pending target-side depth validation. */
+    render_restore_scene_state();
 
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
     C3D_TexEnv* road_lighting = C3D_GetTexEnv(1);
@@ -1584,8 +1595,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count);
 
     /* Restore the lightweight vertex-colour path for the world and cars. */
-    C3D_LightEnvBind(NULL);
-    C3D_TexShadowParams(false, 0.0f);
+    render_restore_scene_state();
     C3D_TexEnvInit(road_lighting);
     C3D_TexEnvInit(road_specular);
     C3D_TexEnvInit(road_lightmap);
