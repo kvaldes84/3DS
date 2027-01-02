@@ -1636,10 +1636,25 @@ bool render_init(void)
             memcpy(output->position, source->position,
                    sizeof(output->position));
             memcpy(output->color, source->color, sizeof(output->color));
+            const float distance =
+                source->shadow_texcoord[1] * track_get_length();
+            TrackPose road_pose;
+            float curvature = 0.0f;
+            if (track_sample(distance, 0.0f, &road_pose))
+                curvature = road_pose.curvature;
+            const float illumination = road_vertex_illumination(
+                source->shadow_texcoord[0],
+                source->shadow_texcoord[1], curvature);
+            output->color[0] *= illumination;
+            output->color[1] *= illumination;
+            output->color[2] *= illumination;
             memcpy(output->texcoord, source->texcoord,
                    sizeof(output->texcoord));
-            memcpy(output->lightmap_texcoord, source->lightmap_texcoord,
-                   sizeof(output->lightmap_texcoord));
+            output->shadow_data[0] = source->shadow_texcoord[0];
+            output->shadow_data[1] = source->shadow_texcoord[1];
+            output->shadow_data[2] = fminf(fmaxf(
+                shadow_depth_raw(source->position) * shadow_depth_scale +
+                shadow_depth_bias, 0.0f), 1.0f);
             output->normal[0] = nx;
             output->normal[1] = ny;
             output->normal[2] = nz;
