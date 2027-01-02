@@ -91,6 +91,8 @@ static C3D_LightEnv road_light_env;
 static C3D_Light road_light;
 static C3D_LightLut road_phong_lut;
 static bool road_light_ready = false;
+static C3D_FogLut scene_fog_lut;
+static u32 scene_fog_color = 0xABBABD;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
@@ -1032,6 +1034,12 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
             GPU_VERTEX_SHADER, view_projection_location, &view_projection);
     }
 
+    /* Fade distant road and scenery into the environment-matched horizon.
+       The fog LUT is shared by the left and right stereo renders. */
+    C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, false);
+    C3D_FogColor(scene_fog_color);
+    C3D_FogLutBind(&scene_fog_lut);
+
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
     C3D_TexEnv* road_lighting = C3D_GetTexEnv(1);
     C3D_TexEnv* road_specular = C3D_GetTexEnv(2);
@@ -1272,6 +1280,20 @@ bool render_init(void)
     camera_init();
     if (!track_init())
         return false;
+
+    /* Generate the PICA200 fog table once, matching the chase-camera
+       projection. The hardware performs the per-fragment distance blend. */
+    const char* selected_track_id = track_get_id();
+    if (selected_track_id != NULL &&
+        strcmp(selected_track_id, "long_beach_1983") == 0)
+        scene_fog_color = 0xD1C4A8;
+    else if (selected_track_id != NULL &&
+             strcmp(selected_track_id, "laguna_seca_1987") == 0)
+        scene_fog_color = 0xD1AE80;
+    else
+        scene_fog_color = 0xABBABD;
+    FogLut_Exp(&scene_fog_lut, 0.0030f, 1.5f, 0.1f, 500.0f);
+
     if (!environment_init())
         return false;
 
@@ -1650,6 +1672,9 @@ void render_draw(float slider)
     if (iod > 0.0f)
         render_draw_eye(target_right, iod);
 
+    /* Keep Citro2D's HUD outside the 3D distance-fog state. */
+    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
+    C3D_FogLutBind(NULL);
     C3D_DepthMap(true, -1.0f, 0.0f);
 }
 
@@ -1775,6 +1800,9 @@ void render_exit(void)
         C3D_RenderTargetDelete(target_right);
         target_right = NULL;
     }
+
+    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
+    C3D_FogLutBind(NULL);
 
     if (citro3d_ready)
     {
