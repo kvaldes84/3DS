@@ -22,7 +22,8 @@ void app_run(void)
     /* The graphical menu uses the top screen in 2D mode. */
     gfxSet3D(false);
     char selected_track[32] = {0};
-    if (!menu_run(selected_track, sizeof(selected_track)) ||
+    NpcColor selected_color = NPC_COLOR_RED;
+    if (!menu_run(selected_track, sizeof(selected_track), &selected_color) ||
         !track_select(selected_track))
     {
         gfxExit();
@@ -49,6 +50,7 @@ void app_run(void)
         return;
     }
 
+    render_set_player_color(selected_color);
     vehicle_init();
     npc_init();
 

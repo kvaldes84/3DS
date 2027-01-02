@@ -38,6 +38,7 @@ static uint16_t* nsx_index_buffer = NULL;
 static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
 static RenderVertex* npc_vertex_buffer = NULL;
 static bool headlights_on = false;
+static NpcColor player_car_color = NPC_COLOR_RED;
 static size_t player_shadow_vertex_start = 0;
 static size_t player_shadow_vertex_count = 0;
 static RenderVertex* track_vertex_buffer = NULL;
@@ -268,6 +269,18 @@ static void build_npc_color_variants(void)
     }
 }
 
+static bool npc_is_visible(const NpcState* npc)
+{
+    if (npc == NULL)
+        return false;
+    const VehicleState* player = vehicle_get_state();
+    const float relative_distance = npc->distance - player->distance;
+    /* The chase camera looks forward. Keep a little rear visibility for
+       nearby rivals, but avoid transforming and drawing cars outside the
+       useful scene window. Their race simulation continues unchanged. */
+    return relative_distance >= -36.0f && relative_distance <= 220.0f;
+}
+
 static void update_npc_car_transforms(void)
 {
     if (npc_vertex_buffer == NULL)
@@ -280,6 +293,8 @@ static void update_npc_car_transforms(void)
     for (size_t npc_index = 0; npc_index < npc_get_count(); npc_index++)
     {
         const NpcState* npc = &states[npc_index];
+        if (!npc_is_visible(npc))
+            continue;
         TrackPose pose;
         if (!track_sample(npc->distance, npc->lateral_offset, &pose))
             continue;
@@ -363,12 +378,11 @@ static void update_npc_car_transforms(void)
             world->texcoord[0] = local->texcoord[0];
             world->texcoord[1] = local->texcoord[1];
         }
-    }
 
-    GSPGPU_FlushDataCache(
-        npc_vertex_buffer,
-        (u32)(NPC_OPPONENT_COUNT * NSX_VERTEX_COUNT *
-              sizeof(RenderVertex)));
+        GSPGPU_FlushDataCache(
+            output_vertices,
+            (u32)(NSX_VERTEX_COUNT * sizeof(RenderVertex)));
+    }
 }
 
 static void update_player_car_transform(void)
@@ -412,7 +426,7 @@ static void update_player_car_transform(void)
         const bool is_lens = part_index == NSX_LENS_L ||
                              part_index == NSX_LENS_R;
 
-        const RenderVertex* local = &scene_vertices[index];
+        const RenderVertex* local = &npc_local_vertices[player_car_color][i];
         RenderVertex* world = &vertex_buffer[index];
 
         float x = local->position[0] - part->pivot[0];
@@ -691,8 +705,11 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
        transforms are built once per frame and reused by both stereo eyes. */
     if (npc_vertex_buffer != NULL)
     {
+        const NpcState* npc_states = npc_get_states();
         for (size_t i = 0; i < npc_get_count(); i++)
         {
+            if (npc_states == NULL || !npc_is_visible(&npc_states[i]))
+                continue;
             BufInfo_Init(&render_buffers);
             BufInfo_Add(&render_buffers,
                         npc_vertex_buffer + i * NSX_VERTEX_COUNT,
@@ -923,6 +940,12 @@ bool render_init(void)
     return true;
 }
 
+
+void render_set_player_color(NpcColor color)
+{
+    if ((unsigned)color < NPC_COLOR_COUNT)
+        player_car_color = color;
+}
 
 void render_draw(float slider)
 {

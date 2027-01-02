@@ -571,6 +571,53 @@ static void build_pit_lane_and_paddock(void)
     }
 }
 
+static void build_grandstand_crowd(const TrackPose* pose, float lateral)
+{
+    static const float clothing[6][3] =
+    {
+        { 0.78f, 0.19f, 0.13f }, { 0.88f, 0.69f, 0.24f },
+        { 0.18f, 0.31f, 0.48f }, { 0.82f, 0.82f, 0.73f },
+        { 0.22f, 0.42f, 0.27f }, { 0.62f, 0.28f, 0.48f }
+    };
+
+    /* Flat, two-quad spectators fill the stepped seating. The figures are
+       intentionally baked into the venue mesh: no per-frame animation,
+       transparency, skeletal updates or extra draw calls. */
+    for (unsigned row = 0; row < 5u; row++)
+    {
+        const float forward = ((float)row - 2.0f) * 7.0f;
+        const float seat_height = 2.35f + (float)row * 0.95f;
+        for (unsigned person = 0; person < 22u; person++)
+        {
+            const float across = ((float)person - 10.5f) * 2.25f;
+            const float half_width = 0.16f;
+            const unsigned palette = (person * 3u + row * 5u) % 6u;
+            const float* color = clothing[palette];
+            float a[3], b[3], c[3], d[3];
+            point_on_ground_pose(pose, lateral + across - half_width,
+                                 seat_height, forward, a);
+            point_on_ground_pose(pose, lateral + across + half_width,
+                                 seat_height, forward, b);
+            point_on_ground_pose(pose, lateral + across + half_width,
+                                 seat_height + 0.62f, forward, c);
+            point_on_ground_pose(pose, lateral + across - half_width,
+                                 seat_height + 0.62f, forward, d);
+            add_quad(a, b, c, d, color[0], color[1], color[2]);
+
+            const float head_width = 0.105f;
+            point_on_ground_pose(pose, lateral + across - head_width,
+                                 seat_height + 0.64f, forward, a);
+            point_on_ground_pose(pose, lateral + across + head_width,
+                                 seat_height + 0.64f, forward, b);
+            point_on_ground_pose(pose, lateral + across + head_width,
+                                 seat_height + 0.86f, forward, c);
+            point_on_ground_pose(pose, lateral + across - head_width,
+                                 seat_height + 0.86f, forward, d);
+            add_quad(a, b, c, d, 0.72f, 0.59f, 0.43f);
+        }
+    }
+}
+
 static void build_grandstand(const TrackPose* pose, float lateral)
 {
     /* Five stepped seating rows and a light roof create a permanent venue
@@ -601,6 +648,8 @@ static void build_grandstand(const TrackPose* pose, float lateral)
     point_on_ground_pose(pose, lateral + 33.0f, 9.0f, 22.0f, c);
     point_on_ground_pose(pose, lateral - 33.0f, 9.0f, 22.0f, d);
     add_quad(a, b, c, d, 0.64f, 0.66f, 0.65f);
+
+    build_grandstand_crowd(pose, lateral);
 }
 
 static void build_start_finish(void)
