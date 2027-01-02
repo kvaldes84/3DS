@@ -47,11 +47,11 @@
 
 ### Shadow Maestro feasibility
 
-- Verified in official citro3d: `C3D_TexInitShadow` creates a `GPU_TEX_SHADOW_2D` texture and `C3D_TexShadowParams` configures the shadow comparison on texture unit 0.
-- Citro3d's framebuffer API attaches a texture as a colour target and accepts a separate depth-buffer attachment. A shadow pass can therefore render light-space depth into the shadow texture while using a separate depth buffer for occluder visibility; the exact packed-depth encoding and comparison bias still need a small hardware-accurate prototype.
-- The current road uses texture units 0 (albedo), 1 (normal map/bump input) and 2 (lightmap). Since shadow comparison is restricted to unit 0, road reception requires a texture-unit redesign. A practical route is to bake the existing lightmap contribution into road vertex colour, keep the bump map on unit 1, move albedo to unit 2, and reserve unit 0 for the shadow map.
+- Verified in official citro3d: `C3D_TexInitShadow` creates a VRAM-backed `GPU_TEX_SHADOW_2D` texture; `C3D_RenderTargetCreateFromTex` can attach that texture to a render target with a separate depth buffer; and `C3D_TexShadowParams` configures shadow comparison on texture unit 0.
+- The PICA200 shadow path also exposes `C3D_FragOpMode(GPU_FRAGOPMODE_SHADOW)` and `C3D_FragOpShadow(scale, bias)` for writing the packed depth/shadow representation, plus `C3D_LightEnvShadowMode` and `C3D_LightEnvShadowSel` to apply the comparison to lighting. This is a real hardware path, not a CPU-generated fake.
+- The current road uses texture units 0 (albedo), 1 (normal map/bump input) and 2 (lightmap). Since only texture unit 0 supports shadow comparison, road reception requires a texture-unit redesign. A practical route is to bake the existing lightmap contribution into road vertex colour, keep the bump map on unit 1, move albedo to unit 2, and reserve unit 0 for the shadow map.
 - One shadow map can be generated once per frame and reused for both stereo eyes. It still adds a scene pass, caster draws, texture memory and receiver sampling; it is not a free lighting feature.
-- Next prototype: a 128×128 shadow texture, one occluder and one receiver, with reversed-Z, depth encoding and bias checked independently. Keep existing contact shadows as the fallback until that prototype is correct and full-scene frame cost is measured.
+- Next prototype: a 128×128 shadow texture, one occluder and one receiver, with light-space projective coordinates, packed-depth output, reversed-Z, comparison bias and stereo reuse checked independently. Keep existing contact shadows as the fallback until that prototype is correct and full-scene frame cost is measured.
 
 ### NSX paint finish
 
