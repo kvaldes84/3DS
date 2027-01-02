@@ -17,6 +17,7 @@ typedef enum
     AUDIO_BUFFER_OPPONENT,
     AUDIO_BUFFER_AMBIENCE,
     AUDIO_BUFFER_TIRE,
+    AUDIO_BUFFER_CROWD,
     AUDIO_BUFFER_COUNT
 } AudioBufferId;
 
@@ -90,6 +91,35 @@ static void generate_tire_loop(s16* output)
     }
 }
 
+static void generate_crowd_loop(s16* output)
+{
+    /* A quiet, original stadium murmur built from several softly modulated
+       tonal groups. All carriers and envelopes complete whole cycles in the
+       200 ms buffer, avoiding a hard phase jump at the loop boundary. */
+    static const float frequencies[] = {
+        140.0f, 185.0f, 225.0f, 270.0f, 310.0f, 365.0f
+    };
+    static const float phases[] = {
+        0.2f, 1.1f, 2.0f, 2.8f, 3.7f, 4.5f
+    };
+    for (u32 i = 0; i < AUDIO_LOOP_SAMPLES; i++)
+    {
+        const float time = (float)i / AUDIO_SAMPLE_RATE;
+        float murmur = 0.0f;
+        for (unsigned voice = 0;
+             voice < sizeof(frequencies) / sizeof(frequencies[0]); voice++)
+        {
+            const float envelope = 0.45f + 0.55f * sinf(
+                6.28318530718f * 5.0f * time + phases[voice]);
+            const float syllable = sinf(
+                6.28318530718f * frequencies[voice] * time +
+                0.12f * sinf(6.28318530718f * 5.0f * time + phases[voice]));
+            murmur += envelope * syllable;
+        }
+        output[i] = sample_from_float(murmur * 0.055f);
+    }
+}
+
 static bool allocate_audio_buffer(AudioBufferId id)
 {
     audio_samples[id] = (s16*)linearAlloc(
@@ -139,7 +169,8 @@ bool audio_init(void)
     if (!allocate_audio_buffer(AUDIO_BUFFER_ENGINE) ||
         !allocate_audio_buffer(AUDIO_BUFFER_OPPONENT) ||
         !allocate_audio_buffer(AUDIO_BUFFER_AMBIENCE) ||
-        !allocate_audio_buffer(AUDIO_BUFFER_TIRE))
+        !allocate_audio_buffer(AUDIO_BUFFER_TIRE) ||
+        !allocate_audio_buffer(AUDIO_BUFFER_CROWD))
     {
         audio_exit();
         return false;
@@ -149,6 +180,7 @@ bool audio_init(void)
     generate_engine_loop(audio_samples[AUDIO_BUFFER_OPPONENT]);
     generate_ambience_loop(audio_samples[AUDIO_BUFFER_AMBIENCE]);
     generate_tire_loop(audio_samples[AUDIO_BUFFER_TIRE]);
+    generate_crowd_loop(audio_samples[AUDIO_BUFFER_CROWD]);
 
     for (unsigned i = 0; i < AUDIO_BUFFER_COUNT; i++)
         DSP_FlushDataCache(audio_samples[i],
@@ -174,6 +206,8 @@ void audio_start_race(void)
                       0.075f, AUDIO_SAMPLE_RATE);
     configure_channel(AUDIO_TIRE_CHANNEL, AUDIO_BUFFER_TIRE,
                       0.0f, AUDIO_SAMPLE_RATE);
+    configure_channel(4, AUDIO_BUFFER_CROWD,
+                      0.045f, AUDIO_SAMPLE_RATE);
 }
 
 void audio_update(const VehicleState* player,
@@ -220,6 +254,10 @@ void audio_update(const VehicleState* player,
     const float scrub = clampf((steering_demand - 0.58f) * 2.2f, 0.0f, 1.0f) *
                         clampf((player->speed - 18.0f) / 20.0f, 0.0f, 1.0f);
     set_channel_volume(AUDIO_TIRE_CHANNEL, scrub * 0.19f);
+
+    /* A low stadium bed is audible during a race and is ducked with the
+       other channels when the player pauses or exits the event. */
+    set_channel_volume(4, 0.045f);
 }
 
 void audio_set_paused(bool paused)
@@ -230,7 +268,7 @@ void audio_set_paused(bool paused)
     audio_paused = paused;
     const int channels[] = {
         AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
-        AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL
+        AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, 4
     };
     for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
         ndspChnSetPaused(channels[i], paused);
@@ -247,13 +285,14 @@ void audio_stop_race(void)
     ndspChnWaveBufClear(AUDIO_OPPONENT_CHANNEL);
     ndspChnWaveBufClear(AUDIO_AMBIENCE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_TIRE_CHANNEL);
+    ndspChnWaveBufClear(4);
 }
 
 void audio_exit(void)
 {
     if (!ndsp_started && audio_samples[0] == NULL &&
         audio_samples[1] == NULL && audio_samples[2] == NULL &&
-        audio_samples[3] == NULL)
+        audio_samples[3] == NULL && audio_samples[4] == NULL)
         return;
 
     if (audio_ready)
