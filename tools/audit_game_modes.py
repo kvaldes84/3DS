@@ -24,6 +24,6 @@ for token in (
         raise SystemExit(f"Mode selection flow is missing: {token}")
 if "GameMode* selected_mode" not in menu_h:
     raise SystemExit("Menu API does not return the selected game mode")
-if "race_init_mode(selected_mode)" not in game:
+if "race_init_mode(active_mode)" not in game:
     raise SystemExit("Game manager does not pass the selected mode to the race manager")
 print("Game mode menu audit passed: four modes flow from menu selection into the game manager.")
