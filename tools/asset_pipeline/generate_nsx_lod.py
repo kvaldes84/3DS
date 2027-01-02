@@ -108,7 +108,13 @@ def cluster_mesh(vertices, indices, parts):
         for accumulator in accumulators:
             count = accumulator["count"]
             normal = accumulator["n"]
-            length = math.sqrt(sum(value * value for value in normal)) or 1.0
+            length = math.sqrt(sum(value * value for value in normal))
+            if length < 0.0001:
+                # Opposing face normals can cancel when nearby vertices are
+                # clustered. Use a stable upward fallback instead of emitting
+                # a zero-length normal into the runtime lighting calculation.
+                normal = [0.0, 1.0, 0.0]
+                length = 1.0
             cluster_vertices.append({
                 "p": [value / count for value in accumulator["p"]],
                 "n": [value / length for value in normal],
