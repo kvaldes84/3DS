@@ -20,7 +20,7 @@ The active build consumes nsx_model.h directly. The other Blender/OBJ conversion
 ## Distant-opponent LOD
 
 - `nsx_lod.h` is a generated far-distance derivative of the active runtime mesh.
-- It uses deterministic 0.05-unit vertex clustering and preserves the ten animated part ranges and pivots.
-- Full mesh: 10,010 vertices / 6,949 triangles. Far LOD: 1,998 vertices / 4,377 triangles.
+- It uses deterministic 0.09-unit vertex clustering with coarse normal-direction grouping and preserves the ten animated part ranges and pivots.
+- Full mesh: 10,010 vertices / 6,949 triangles. Far LOD: 3,499 vertices / 3,591 triangles.
 - Opponents switch to LOD beyond 105 m and return to the full mesh below 85 m. The player always uses the full mesh.
 - Do not edit the generated LOD header manually. After changing `nsx_model.h`, regenerate it with `python3 tools/asset_pipeline/generate_nsx_lod.py`, then run `python3 tools/asset_pipeline/audit_nsx_lod.py`. CI also checks that the generated file is reproducible.
