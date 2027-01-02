@@ -1961,7 +1961,16 @@ static void render_restore_scene_state(void)
         C3D_TexEnvInit(C3D_GetTexEnv(stage));
 }
 
-static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
+static static u32 render_environment_tint_colour(void)
+{
+    const EnvironmentState* state = environment_state_get();
+    const float brightness = state != NULL
+        ? fminf(fmaxf(state->ambient_tint[0], 0.0f), 1.0f) : 1.0f;
+    const u32 channel = (u32)(brightness * 255.0f + 0.5f);
+    return channel | (channel << 8u) | (channel << 16u) | 0xFF000000u;
+}
+
+void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
                             const TrackPose* player_pose)
 {
     C3D_Mtx view;
@@ -2052,8 +2061,9 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
                   GPU_PREVIOUS, GPU_FRAGMENT_SECONDARY_COLOR, 0);
     C3D_TexEnvFunc(road_specular, C3D_Both, GPU_ADD);
     C3D_TexEnvSrc(road_lightmap, C3D_Both,
-                  GPU_PREVIOUS, 0, 0);
-    C3D_TexEnvFunc(road_lightmap, C3D_Both, GPU_REPLACE);
+                  GPU_PREVIOUS, GPU_CONSTANT, 0);
+    C3D_TexEnvFunc(road_lightmap, C3D_Both, GPU_MODULATE);
+    C3D_TexEnvColor(road_lightmap, render_environment_tint_colour());
 
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, track_vertex_buffer,
@@ -2071,12 +2081,16 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, projection_location,
                      &projection);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, model_view_location, &view);
-    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
-    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+    C3D_TexEnvSrc(environment, C3D_Both,
+                  GPU_PRIMARY_COLOR, GPU_CONSTANT, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
+    C3D_TexEnvColor(environment, render_environment_tint_colour());
 
     /* Permanent circuit terrain, facilities and trackside assets. */
-    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
-    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+    C3D_TexEnvSrc(environment, C3D_Both,
+                  GPU_PRIMARY_COLOR, GPU_CONSTANT, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
+    C3D_TexEnvColor(environment, render_environment_tint_colour());
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, environment_vertex_buffer,
                 sizeof(RenderVertex), 3, 0x210);

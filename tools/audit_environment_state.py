@@ -84,6 +84,9 @@ for token in (
     "sky_day_colors",
     "state->daylight",
     "state->cloud_cover",
+    "render_environment_tint_colour",
+    "GPU_CONSTANT",
+    "C3D_TexEnvColor",
     "effect_add_weather_quad",
     "environment->rain_intensity",
 ):
