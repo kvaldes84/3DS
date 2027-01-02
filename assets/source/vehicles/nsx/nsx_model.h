@@ -16,7 +16,7 @@
  *   TAILLAMP : unlit; scale vertex colour by NSX_TAIL_OFF / _ON / _BRAKE
  */
 #pragma once
-#include <stdint.h>
+#include "../vehicle_model_types.h"
 
 #define NSX_VERTEX_COUNT 10010
 #define NSX_INDEX_COUNT  20847
@@ -26,10 +26,6 @@
 #define NSX_TAIL_BRAKE 2.1f
 #define NSX_WHEEL_RADIUS 0.21555f
 
-typedef struct { float pos[3]; float normal[3]; uint8_t rgba[4]; } NsxVertex;
-typedef struct { uint16_t first, count; float pivot[3]; } NsxPart;
-
-enum { NSX_BODY, NSX_TAILLAMP, NSX_POD_L, NSX_LENS_L, NSX_POD_R, NSX_LENS_R, NSX_WHEEL_FL, NSX_WHEEL_FR, NSX_WHEEL_RL, NSX_WHEEL_RR, NSX_PART_COUNT };
 
 static const NsxPart nsx_parts[NSX_PART_COUNT] = {
   { 0, 12234, {0.00000f,0.00000f,0.00000f} }, /* BODY */

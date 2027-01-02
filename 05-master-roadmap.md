@@ -111,7 +111,7 @@ Build a complete, enjoyable and expandable 3D arcade racing game for the New Nin
 | 3. Collisions | IMPLEMENTED + CI PASS | SAT vehicle contact, impact response, shoulder recovery and outer barrier envelope. Visible barrier geometry/runtime feel remain. |
 | 4. Race Framework | IMPLEMENTED + CI PASS | Grid, countdown, checkpoints, lap timing, standings, finish/results and restart. Runtime verification remains. |
 | 5. Opponent AI | IMPLEMENTED + CI PASS | NPC-specific profiles, curvature-preview racing lines, corner braking, passing/defence and recovery implemented. Host tests, audits and clean build passed; runtime balance remains. |
-| 6. Vehicle Platform | NOT STARTED | Three selectable vehicles, customization and reusable model integration. |
+| 6. Vehicle Platform | IN PROGRESS | Three selectable models, data-driven handling/collision profiles, shared mesh interface, original generated Aero GT and Rally Compact meshes, vehicle menu and paint selection implemented; host tests/build pending. |
 | 7. Tracks and Environments | NOT STARTED | Track refinement, visible barrier alignment, production tools and content expansion. |
 | 8. Rendering | IN PROGRESS | Existing renderer, NSX conversion, scene visibility, shadow mapping and performance diagnostics are being refined. |
 | 9. Audio and Presentation | PARTIAL | Engine/impact audio and HUD exist; music, minimap and presentation polish remain. |

@@ -1,0 +1,9 @@
+{
+  "asset_id": "vehicle-rally-compact",
+  "name": "Rally Compact",
+  "asset_type": "procedural_3d_vehicle",
+  "source": "tools/asset_pipeline/generate_original_vehicle_models.py",
+  "generated_runtime_header": "assets/source/vehicles/rally_compact/rally_compact_model.h",
+  "license": "original_project_asset",
+  "third_party_content": false
+}

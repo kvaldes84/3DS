@@ -1,0 +1,9 @@
+{
+  "asset_id": "vehicle-aero-gt",
+  "name": "Aero GT",
+  "asset_type": "procedural_3d_vehicle",
+  "source": "tools/asset_pipeline/generate_original_vehicle_models.py",
+  "generated_runtime_header": "assets/source/vehicles/aero_gt/aero_gt_model.h",
+  "license": "original_project_asset",
+  "third_party_content": false
+}

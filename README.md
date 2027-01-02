@@ -68,3 +68,14 @@ The current single-race format uses a staggered eight-car grid, a 3-2-1-GO count
 - `.github/workflows/`: GitHub Actions build
 - `Makefile`: devkitPro build rules
 - `04-current-state.md`: verified project state and next work
+
+
+## Selectable vehicles
+
+The race-start flow now includes vehicle selection and paint selection. The initial roster is:
+
+- **NSX** — balanced mid-engine GT; retains the existing handling baseline.
+- **Aero GT** — original high-speed grand touring coupe.
+- **Rally Compact** — original agile hatchback with stronger acceleration and cornering.
+
+Each vehicle has a data-driven handling profile and matching collision dimensions. Five paint colours are available for each. The two new models are generated from the original, deterministic source script `tools/asset_pipeline/generate_original_vehicle_models.py`; generated headers are produced automatically by `make` and are not committed.

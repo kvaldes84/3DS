@@ -12,3 +12,7 @@ source/nsx_asset.h
 .idea/
 .DS_Store
 Thumbs.db
+
+# Deterministically generated original vehicle meshes
+assets/source/vehicles/aero_gt/aero_gt_model.h
+assets/source/vehicles/rally_compact/rally_compact_model.h

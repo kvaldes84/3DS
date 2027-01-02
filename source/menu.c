@@ -10,6 +10,7 @@ typedef enum
 {
     MENU_PAGE_HOME = 0,
     MENU_PAGE_CIRCUIT,
+    MENU_PAGE_VEHICLE,
     MENU_PAGE_PAINT
 } MenuPage;
 
@@ -62,7 +63,7 @@ static void draw_text(C2D_TextBuf buffer, const char* value,
 
 static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
                       MenuPage page, unsigned selected_circuit,
-                      unsigned selected_color)
+                      unsigned selected_vehicle, unsigned selected_color)
 {
     const u32 background = C2D_Color32(8, 15, 25, 255);
     const u32 panel = C2D_Color32(17, 29, 43, 255);
@@ -110,12 +111,47 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
         draw_text(buffer, "UP/DOWN SELECT   A CONTINUE   B BACK",
                   30.0f, 229.0f, 0.22f, gold);
     }
+    else if (page == MENU_PAGE_VEHICLE)
+    {
+        const VehicleDefinition* definition =
+            vehicle_get_definition((VehicleModelId)selected_vehicle);
+        char speed_text[48];
+        char acceleration_text[48];
+        char cornering_text[48];
+        snprintf(speed_text, sizeof(speed_text), "TOP SPEED  %u KM/H",
+                 (unsigned)(definition->max_speed * 3.6f + 0.5f));
+        snprintf(acceleration_text, sizeof(acceleration_text),
+                 "ACCELERATION  %.1f", definition->acceleration);
+        snprintf(cornering_text, sizeof(cornering_text),
+                 "CORNERING GRIP  %.1f", definition->max_lateral_acceleration);
+
+        draw_text(buffer, "SELECT VEHICLE", 31.0f, 105.0f,
+                  0.48f, white);
+        draw_rect(30.0f, 132.0f, 340.0f, 74.0f, selected_panel);
+        draw_rect(30.0f, 132.0f, 5.0f, 74.0f, gold);
+        draw_text(buffer, definition->name, 48.0f, 143.0f,
+                  0.66f, white);
+        draw_text(buffer, definition->class_name, 49.0f, 169.0f,
+                  0.30f, muted);
+        draw_text(buffer, speed_text, 218.0f, 140.0f,
+                  0.28f, white);
+        draw_text(buffer, acceleration_text, 218.0f, 160.0f,
+                  0.28f, white);
+        draw_text(buffer, cornering_text, 218.0f, 180.0f,
+                  0.28f, white);
+        draw_text(buffer, "UP/DOWN CHANGE CAR   A CONTINUE   B BACK",
+                  30.0f, 229.0f, 0.22f, gold);
+    }
     else
     {
-        draw_text(buffer, "CHOOSE YOUR NSX PAINT", 31.0f, 105.0f,
-                  0.48f, white);
-        draw_text(buffer, "1991 NSX  /  FACTORY-INSPIRED COLOURS",
-                  31.0f, 124.0f, 0.27f, muted);
+        const VehicleDefinition* definition =
+            vehicle_get_definition((VehicleModelId)selected_vehicle);
+        char title[48];
+        snprintf(title, sizeof(title), "CUSTOMIZE %s", definition->name);
+        draw_text(buffer, title, 31.0f, 105.0f,
+                  0.43f, white);
+        draw_text(buffer, "SELECT BODY PAINT", 31.0f, 124.0f,
+                  0.27f, muted);
 
         for (unsigned i = 0; i < NPC_COLOR_COUNT; i++)
         {
@@ -131,16 +167,16 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
 
         draw_text(buffer, color_names[selected_color], 31.0f, 194.0f,
                   0.42f, white);
-        draw_text(buffer, "LEFT/RIGHT  Y DRIFT  A START  B BACK",
+        draw_text(buffer, "LEFT/RIGHT PAINT   A START   B BACK",
                   30.0f, 229.0f, 0.22f, gold);
     }
 }
 
 bool menu_run(char* selected_track, size_t selected_track_size,
-              NpcColor* selected_color)
+              VehicleModelId* selected_vehicle, NpcColor* selected_color)
 {
     if (selected_track == NULL || selected_track_size == 0u ||
-        selected_color == NULL)
+        selected_vehicle == NULL || selected_color == NULL)
         return false;
 
     bool citro3d_started = false;
@@ -173,6 +209,9 @@ bool menu_run(char* selected_track, size_t selected_track_size,
 
     MenuPage page = MENU_PAGE_HOME;
     unsigned selected_circuit = 0u;
+    unsigned vehicle_index = (unsigned)*selected_vehicle;
+    if (vehicle_index >= VEHICLE_MODEL_COUNT)
+        vehicle_index = VEHICLE_MODEL_NSX;
     unsigned color_index = (unsigned)*selected_color;
     if (color_index >= NPC_COLOR_COUNT)
         color_index = NPC_COLOR_RED;
@@ -206,14 +245,26 @@ bool menu_run(char* selected_track, size_t selected_track_size,
                 if (id_length <= selected_track_size)
                 {
                     strcpy(selected_track, circuit_ids[selected_circuit]);
-                    page = MENU_PAGE_PAINT;
+                    page = MENU_PAGE_VEHICLE;
                 }
             }
+        }
+        else if (page == MENU_PAGE_VEHICLE)
+        {
+            if ((down & KEY_B) != 0u)
+                page = MENU_PAGE_CIRCUIT;
+            if ((down & KEY_UP) != 0u)
+                vehicle_index = vehicle_index == 0u
+                    ? VEHICLE_MODEL_COUNT - 1u : vehicle_index - 1u;
+            if ((down & KEY_DOWN) != 0u)
+                vehicle_index = (vehicle_index + 1u) % VEHICLE_MODEL_COUNT;
+            if ((down & KEY_A) != 0u)
+                page = MENU_PAGE_PAINT;
         }
         else
         {
             if ((down & KEY_B) != 0u)
-                page = MENU_PAGE_CIRCUIT;
+                page = MENU_PAGE_VEHICLE;
             if ((down & KEY_LEFT) != 0u)
                 color_index = color_index == 0u
                     ? NPC_COLOR_COUNT - 1u : color_index - 1u;
@@ -221,6 +272,7 @@ bool menu_run(char* selected_track, size_t selected_track_size,
                 color_index = (color_index + 1u) % NPC_COLOR_COUNT;
             if ((down & KEY_A) != 0u)
             {
+                *selected_vehicle = (VehicleModelId)vehicle_index;
                 *selected_color = (NpcColor)color_index;
                 result = true;
                 finished = true;
@@ -230,7 +282,7 @@ bool menu_run(char* selected_track, size_t selected_track_size,
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C2D_Prepare();
         draw_menu(target, text_buffer, page,
-                  selected_circuit, color_index);
+                  selected_circuit, vehicle_index, color_index);
         C3D_FrameEnd(0);
     }
 

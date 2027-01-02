@@ -132,6 +132,17 @@ jobs:
       - name: Validate performance monitoring
         run: python3 tools/audit_performance_monitor.py
 
+      - name: Generate original selectable vehicle meshes
+        run: python3 tools/asset_pipeline/generate_original_vehicle_models.py --output-root .
+
+      - name: Test vehicle platform and generated meshes
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c source/vehicle_models.c tests/vehicle_platform_test.c -lm -o /tmp/vehicle_platform_test
+          /tmp/vehicle_platform_test
+
+      - name: Audit vehicle platform integration
+        run: python3 tools/audit_vehicle_platform.py
+
       - name: Test production vehicle dynamics
         run: |
           cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c tests/vehicle_dynamics_test.c -lm -o /tmp/vehicle_dynamics_test

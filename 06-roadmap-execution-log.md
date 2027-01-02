@@ -158,3 +158,26 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 - NPC AI audit, curvature-only sampling audit, all prior audits and clean devkitPro build/package: passed.
 - Artifacts: `ArcadeRacer-build` 18450212592; `ArcadeRacer-SD-Package` 18451005411; `PICA200-ShadowMap-Probe` 18449569075.
 - Stage 5 implementation/CI acceptance is complete; runtime opponent quality remains for final consolidated verification.
+
+
+## Stage 6 — Vehicle Platform
+
+**Status:** Implementation underway; validation pending.
+
+### Changes prepared
+
+- Added `VehicleModelId` and `VehicleDefinition` with three initial vehicle profiles.
+- Generalized player mesh selection through `VehicleModelMesh`, with full and shadow-LOD geometry and common body/lamp/wheel part roles.
+- Added original procedural Aero GT and Rally Compact meshes. The deterministic Python source generator produces runtime headers during builds; no third-party model assets are used.
+- Added vehicle selection and per-vehicle paint selection to the menu flow.
+- Routed selected model tuning into acceleration, braking, steering, speed and lateral-grip calculations.
+- Updated player collision bounds to match the selected vehicle; NPC collision and rendering dimensions remain on the existing NSX baseline.
+- Added host tests and a static integration audit.
+
+### Validation plan
+
+- Generate both model headers in CI.
+- Run the vehicle platform host test and static audit.
+- Run existing collision, dynamics, NPC and track regression tests.
+- Run clean devkitPro build and package.
+- Inspect CI artifact availability. Runtime model appearance, collision feel and handling balance remain for consolidated emulator verification.

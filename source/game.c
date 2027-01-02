@@ -30,6 +30,7 @@ bool game_init(void)
 {
     char selected_track[32] = {0};
     NpcColor selected_color = NPC_COLOR_RED;
+    VehicleModelId selected_vehicle = vehicle_get_selected_model();
 
     game_state = GAME_STATE_MENU;
     audio_ready = false;
@@ -39,7 +40,14 @@ bool game_init(void)
     simulation_accumulator = 0.0f;
 
     gfxSet3D(false);
-    if (!menu_run(selected_track, sizeof(selected_track), &selected_color))
+    if (!menu_run(selected_track, sizeof(selected_track),
+                  &selected_vehicle, &selected_color))
+    {
+        game_state = GAME_STATE_EXITING;
+        return false;
+    }
+
+    if (!vehicle_set_selected_model(selected_vehicle))
     {
         game_state = GAME_STATE_EXITING;
         return false;

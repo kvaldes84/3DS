@@ -17,6 +17,18 @@ const VehicleState* vehicle_get_state(void)
     return &player_state;
 }
 
+const VehicleDefinition* vehicle_get_definition(VehicleModelId model_id)
+{
+    static const VehicleDefinition definition =
+    {
+        "Test", "Test",
+        45.0f, 16.5f, 32.0f, 9.0f, 2.55f,
+        13.0f, 0.52f, 0.22f, 2.15f, 0.95f
+    };
+    (void)model_id;
+    return &definition;
+}
+
 void vehicle_apply_collision(float delta_forward_speed,
                              float delta_lateral_speed,
                              float heading_impulse,

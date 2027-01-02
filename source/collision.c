@@ -59,14 +59,17 @@ static float dot(CollisionVector a, CollisionVector b)
 
 static float projected_radius(CollisionVector forward,
                               CollisionVector right,
-                              CollisionVector axis)
+                              CollisionVector axis,
+                              float half_length, float half_width)
 {
-    return COLLISION_CAR_HALF_LENGTH * fabsf(dot(forward, axis)) +
-           COLLISION_CAR_HALF_WIDTH * fabsf(dot(right, axis));
+    return half_length * fabsf(dot(forward, axis)) +
+           half_width * fabsf(dot(right, axis));
 }
 
 static bool obb_overlap(float delta_longitudinal, float delta_lateral,
                         float heading_a, float heading_b,
+                        float a_half_length, float a_half_width,
+                        float b_half_length, float b_half_width,
                         CollisionManifold* manifold)
 {
     const float cos_a = cosf(heading_a);
@@ -91,9 +94,9 @@ static bool obb_overlap(float delta_longitudinal, float delta_lateral,
     {
         const CollisionVector axis = axes[i];
         const float radius_a = projected_radius(
-            forward_a, right_a, axis);
+            forward_a, right_a, axis, a_half_length, a_half_width);
         const float radius_b = projected_radius(
-            forward_b, right_b, axis);
+            forward_b, right_b, axis, b_half_length, b_half_width);
         const float projection = dot(delta, axis);
         const float overlap =
             radius_a + radius_b - fabsf(projection);
@@ -221,8 +224,14 @@ static void resolve_player_npc(size_t index, float track_length)
         npc->lateral_offset - player->lateral_offset;
     CollisionManifold manifold;
 
+    const VehicleDefinition* player_definition =
+        vehicle_get_definition(player->model_id);
     if (!obb_overlap(relative_distance, relative_lateral,
-                     player->heading_angle, 0.0f, &manifold))
+                     player->heading_angle, 0.0f,
+                     player_definition->half_length,
+                     player_definition->half_width,
+                     COLLISION_CAR_HALF_LENGTH,
+                     COLLISION_CAR_HALF_WIDTH, &manifold))
     {
         player_npc_contact[index] = false;
         return;
@@ -313,7 +322,11 @@ static void resolve_npc_pair(size_t first, size_t second,
     CollisionManifold manifold;
 
     if (!obb_overlap(relative_distance, relative_lateral,
-                     0.0f, 0.0f, &manifold))
+                     0.0f, 0.0f,
+                     COLLISION_CAR_HALF_LENGTH,
+                     COLLISION_CAR_HALF_WIDTH,
+                     COLLISION_CAR_HALF_LENGTH,
+                     COLLISION_CAR_HALF_WIDTH, &manifold))
     {
         npc_pair_contact[first][second] = false;
         return;
