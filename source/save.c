@@ -233,7 +233,7 @@ bool save_validate(const SaveData* data)
         if (data->single[i].best_position > 8u)
             return false;
     }
-    if (data->championship.best_points > 40u)
+    if (data->championship.best_points > 50u)
         return false;
     return true;
 }
@@ -420,7 +420,7 @@ bool save_record_time_trial(unsigned track, unsigned vehicle,
 
 bool save_record_championship(uint32_t points, bool won)
 {
-    if (!save_initialized || points == 0u || points > 40u)
+    if (!save_initialized || points == 0u || points > 50u)
         return false;
 
     bool changed = false;
