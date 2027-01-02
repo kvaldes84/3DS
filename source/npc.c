@@ -323,10 +323,15 @@ void npc_update(float delta_time)
         {
             target_speeds[i] = fmaxf(
                 10.0f, target_speeds[i] - tuning->mistake_speed_loss);
-            target_lanes[i] = clampf(
+            const float mistake_lane = clampf(
                 target_lanes[i] +
                 behavior->mistake_direction * tuning->mistake_line_error,
                 -NPC_LATERAL_LIMIT, NPC_LATERAL_LIMIT);
+            /* Do not let a controlled error steer into a rival or the player. */
+            if (lane_is_clear(opponents[i].distance,
+                              opponents[i].lateral_offset,
+                              mistake_lane, i))
+                target_lanes[i] = mistake_lane;
         }
 
         apply_following_limit(i, target_lanes[i], &target_speeds[i]);
