@@ -151,6 +151,10 @@ static float track_interior_side;
 static float ground_probe_x[TRACK_GROUND_PROBE_COUNT];
 static float ground_probe_y[TRACK_GROUND_PROBE_COUNT];
 static float ground_probe_z[TRACK_GROUND_PROBE_COUNT];
+static float ground_probe_segment_x[TRACK_GROUND_PROBE_COUNT];
+static float ground_probe_segment_z[TRACK_GROUND_PROBE_COUNT];
+static float ground_probe_segment_inverse_length_squared[
+    TRACK_GROUND_PROBE_COUNT];
 static size_t ground_probe_count;
 static bool ground_probe_cache_ready;
 
@@ -217,7 +221,25 @@ float track_ground_height(float x, float z)
                 ground_probe_z[ground_probe_count] = pose.position[2];
                 ground_probe_count++;
             }
-            ground_probe_cache_ready = ground_probe_count > 0u;
+            if (ground_probe_count > 1u)
+            {
+                for (size_t i = 0u; i < ground_probe_count; i++)
+                {
+                    const size_t next = (i + 1u) % ground_probe_count;
+                    const float segment_x =
+                        ground_probe_x[next] - ground_probe_x[i];
+                    const float segment_z =
+                        ground_probe_z[next] - ground_probe_z[i];
+                    const float length_squared =
+                        segment_x * segment_x + segment_z * segment_z;
+                    ground_probe_segment_x[i] = segment_x;
+                    ground_probe_segment_z[i] = segment_z;
+                    ground_probe_segment_inverse_length_squared[i] =
+                        length_squared > 0.0001f
+                            ? 1.0f / length_squared : 0.0f;
+                }
+            }
+            ground_probe_cache_ready = ground_probe_count > 1u;
         }
 
         float nearest_distance_squared = 1.0e30f;
@@ -230,20 +252,18 @@ float track_ground_height(float x, float z)
             for (size_t i = 0; i < ground_probe_count; i++)
             {
                 const size_t next = (i + 1u) % ground_probe_count;
-                const float segment_x =
-                    ground_probe_x[next] - ground_probe_x[i];
-                const float segment_z =
-                    ground_probe_z[next] - ground_probe_z[i];
-                const float segment_length_squared =
-                    segment_x * segment_x + segment_z * segment_z;
-                if (segment_length_squared < 0.0001f)
+                const float segment_x = ground_probe_segment_x[i];
+                const float segment_z = ground_probe_segment_z[i];
+                const float inverse_length_squared =
+                    ground_probe_segment_inverse_length_squared[i];
+                if (inverse_length_squared <= 0.0f)
                     continue;
 
                 const float relative_x = x - ground_probe_x[i];
                 const float relative_z = z - ground_probe_z[i];
                 const float projection = fminf(fmaxf(
-                    (relative_x * segment_x + relative_z * segment_z) /
-                        segment_length_squared,
+                    (relative_x * segment_x + relative_z * segment_z) *
+                        inverse_length_squared,
                     0.0f), 1.0f);
                 const float closest_x =
                     ground_probe_x[i] + segment_x * projection;

@@ -2063,6 +2063,11 @@ static void add_silverpine_rock_outcrop(
     const TrackPose* pose, float half_lateral, float half_forward,
     float height, float shade)
 {
+    static const float ring_cosine[6] =
+        { 1.0f, 0.5f, -0.5f, -1.0f, -0.5f, 0.5f };
+    static const float ring_sine[6] =
+        { 0.0f, 0.8660254f, 0.8660254f, 0.0f,
+          -0.8660254f, -0.8660254f };
     static const float radius_variation[6] =
         { 1.00f, 0.86f, 1.10f, 0.91f, 1.08f, 0.89f };
     static const float height_variation[6] =
@@ -2073,9 +2078,8 @@ static void add_silverpine_rock_outcrop(
 
     for (unsigned slice = 0u; slice < 6u; slice++)
     {
-        const float angle = (float)slice * 1.0471975512f;
-        const float cosine = cosf(angle);
-        const float sine = sinf(angle);
+        const float cosine = ring_cosine[slice];
+        const float sine = ring_sine[slice];
         const float radius = radius_variation[slice];
         point_on_ground_pose(
             pose, cosine * half_lateral * radius, 0.05f,
