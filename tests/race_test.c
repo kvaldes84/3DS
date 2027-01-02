@@ -85,6 +85,11 @@ float track_get_length(void)
     return 1000.0f;
 }
 
+float track_get_road_width(void)
+{
+    return 12.0f;
+}
+
 static void advance_countdown(void)
 {
     for (unsigned i = 0; i < 12u; i++)
