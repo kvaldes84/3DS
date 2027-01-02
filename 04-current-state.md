@@ -45,12 +45,12 @@
 - Hardware fog blends distant scenery and road into each palette's horizon colour without an additional render pass or texture unit.
 - Full Shadow Maestro shadow mapping is not yet integrated. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
 
-### Shadow Maestro feasibility
+### Shadow Maestro integration
 
 - Verified in official citro3d: `C3D_TexInitShadow` creates a VRAM-backed `GPU_TEX_SHADOW_2D` texture; `C3D_RenderTargetCreateFromTex` can attach that texture to a render target with a separate depth buffer; and `C3D_TexShadowParams` configures shadow comparison on texture unit 0.
 - The PICA200 shadow path also exposes `C3D_FragOpMode(GPU_FRAGOPMODE_SHADOW)` and `C3D_FragOpShadow(scale, bias)` for writing the packed depth/shadow representation, plus `C3D_LightEnvShadowMode` and `C3D_LightEnvShadowSel` to apply the comparison to lighting. This is a real hardware path, not a CPU-generated fake.
-- The current road uses texture units 0 (albedo), 1 (normal map/bump input) and 2 (lightmap). Since only texture unit 0 supports shadow comparison, road reception requires a texture-unit redesign. A practical route is to bake the existing lightmap contribution into road vertex colour, keep the bump map on unit 1, move albedo to unit 2, and reserve unit 0 for the shadow map.
-- One shadow map can be generated once per frame and reused for both stereo eyes. It still adds a scene pass, caster draws, texture memory and receiver sampling; it is not a free lighting feature.
+- The road's former lightmap contribution is now baked into road vertex colours. Texture unit 0 is reserved for the dynamic shadow map, unit 1 retains the bump normal map, and unit 2 supplies asphalt albedo. The road shader uses the compact `texcoord0w`/`outtc0.p` output alias so shadow depth does not displace the normal-quaternion or view-vector outputs.
+- The dynamic car shadow map is rendered once per frame and reused by both stereo eyes. It adds one low-resolution caster pass, low-detail car draws, a 256×256 shadow texture and a separate depth buffer. Static environment shadows are baked during initialization and do not add runtime passes or texture samples.
 - An isolated diagnostic homebrew now lives in `tests/shadowmap/`. It creates a shadow texture render target, writes a caster triangle using the PICA shadow fragment operation, then samples the texture at two receiver depths. CI builds this probe as a separate artifact; its rendered result still requires emulator/hardware observation.
 - A first in-game implementation now uses a 256×256 shadow map generated once per frame and reused by both stereo eyes. The player and nearby opponents cast from low-detail NSX meshes; the road receives the shadow through texture unit 0 and the PICA lighting environment. Existing contact shadows remain as close-range grounding.
 - The road's former lightmap contribution is baked into its vertex colours so texture unit 0 can be reserved for the shadow map while unit 1 remains the bump-map input and unit 2 carries asphalt albedo. The lightmap texture is removed, reducing texture memory.
