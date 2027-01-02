@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: performance/cache-npc-render-poses
-- Current PR: [#52 — Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
+- Active implementation branch: render/guard-partial-init-cleanup
+- Current PR: [#53 — Guard renderer cleanup after partial initialization failure](https://github.com/kvaldes84/3DS/pull/53)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -122,6 +122,7 @@ The active draft sequence is:
 25. PR #47 — [Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
 26. PR #50 — [Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
 27. PR #52 — [Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
+28. PR #53 — [Guard renderer cleanup after partial initialization failure](https://github.com/kvaldes84/3DS/pull/53)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
