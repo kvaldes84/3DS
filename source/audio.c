@@ -5,6 +5,7 @@
 #include <string.h>
 
 #define AUDIO_SAMPLE_RATE 22050.0f
+#define AUDIO_MASTER_VOLUME 0.82f
 #define AUDIO_LOOP_SAMPLES 4410u
 #define AUDIO_ENGINE_CHANNEL 0
 #define AUDIO_OPPONENT_CHANNEL 1
@@ -196,7 +197,7 @@ bool audio_init(void)
                            AUDIO_LOOP_SAMPLES * sizeof(s16));
 
     audio_ready = true;
-    ndspSetMasterVol(0.82f);
+    ndspSetMasterVol(AUDIO_MASTER_VOLUME);
     return true;
 }
 
@@ -207,6 +208,7 @@ void audio_start_race(void)
 
     race_active = true;
     audio_paused = false;
+    ndspSetMasterVol(AUDIO_MASTER_VOLUME);
     configure_channel(AUDIO_ENGINE_CHANNEL, AUDIO_BUFFER_ENGINE,
                       0.22f, AUDIO_SAMPLE_RATE);
     configure_channel(AUDIO_OPPONENT_CHANNEL, AUDIO_BUFFER_OPPONENT,
@@ -289,6 +291,25 @@ void audio_stop_race(void)
 {
     if (!audio_ready)
         return;
+
+    /* Unpause first so a paused race can still fade out cleanly. Keep the
+       fade short; shutdown should not stall the application noticeably. */
+    if (race_active)
+    {
+        const int channels[] = {
+            AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
+            AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL
+        };
+        for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
+            ndspChnSetPaused(channels[i], false);
+
+        for (int step = 5; step >= 0; step--)
+        {
+            const float fade = (float)step / 5.0f;
+            ndspSetMasterVol(AUDIO_MASTER_VOLUME * fade);
+            svcSleepThread(12000000LL);
+        }
+    }
 
     race_active = false;
     audio_paused = false;
