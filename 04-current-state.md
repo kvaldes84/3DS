@@ -133,8 +133,8 @@
 
 ### Current verification boundary
 
-- Latest code branch head: `b8b129996cc032b8fefde614d603c99008677bbe`.
-- Latest CI rerun: workflow #53308273440. All source audits and the clean devkitPro build/package passed. Artifacts: ArcadeRacer-build 18469633683; ArcadeRacer-SD-Package 18469802048; PICA200-ShadowMap-Probe 18470002099.
+- Latest multiplayer transport implementation commit: `8b8b228c4400ad66b4fc6bf14ed45ff60237fd7c`; latest branch HEAD is documentation commit `1d38cc4e3ee0587c21ca0de1d5ecf4c310c7d4fe`.
+- Latest CI: workflow #53309497702 passed source audits, protocol host tests and the clean devkitPro build/package. Artifacts: ArcadeRacer-build 18470660742; ArcadeRacer-SD-Package 18469814916; PICA200-ShadowMap-Probe 18469294333.
 - No emulator visual test or physical New Nintendo 3DS XL performance test has been completed. The final consolidated runtime verification remains required.
 - Stage 11 is still active; Stage 12 Release Certification has not started.
 

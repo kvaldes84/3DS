@@ -49,13 +49,17 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 ### Multiplayer and further content research
 
 - Added `docs/stage-11-multiplayer-feasibility.md`. Official libctru UDS APIs support local wireless discovery, connection, packet send/receive and disconnect. The first recommended implementation is a host-authoritative 2–8-player race with bounded packets and non-blocking processing. Internet SOC sockets are documented as a separate higher-cost transport requiring external matchmaking/relay infrastructure.
+- Added `source/multiplayer_protocol.c/.h`: fixed-width little-endian input/snapshot encoding, eight-racer bounds, validation and wrap-safe sequence ordering. Maximum snapshot is 108 bytes.
+- Added `source/multiplayer_transport.c/.h`: UDS initialization, host network creation, beacon scan, client join, packet send/receive, connection status and orderly cleanup. This is a transport prototype; it is not yet exposed in the menu or connected to race simulation.
+- Host protocol tests and UDS API source audit passed workflow [#53308882468](https://github.com/kvaldes84/3DS/actions/runs/53308882468).
+- UDS transport clean devkitPro build/package passed workflow [#53309497702](https://github.com/kvaldes84/3DS/actions/runs/53309497702). Artifacts: `ArcadeRacer-build` 18470660742; `ArcadeRacer-SD-Package` 18469814916; `PICA200-ShadowMap-Probe` 18469294333.
 - Added `docs/stage-11-vehicle-track-race-expansion.md` describing the fourth-vehicle pipeline, a future elevated mountain-pass circuit, Sprint/Elimination/Drift formats, save migration requirements and environment vertex-budget considerations.
 - The fifth circuit, new race formats and live UDS multiplayer prototype remain unimplemented. These remain Stage 11 work rather than being represented as complete.
 
 ### Stage 11 verification boundary
 
-- Latest code branch HEAD: `b8b129996cc032b8fefde614d603c99008677bbe`.
-- Host tests and source audits for the fourth vehicle and save migration passed. Ambient-tint rerun passed source audits and the clean devkitPro build/package.
+- Latest transport implementation commit: `8b8b228c4400ad66b4fc6bf14ed45ff60237fd7c`; latest branch HEAD is documentation commit `1d38cc4e3ee0587c21ca0de1d5ecf4c310c7d4fe`.
+- Host tests and source audits for the fourth vehicle, save migration and multiplayer packet protocol passed. Ambient-tint and UDS transport builds passed cleanly.
 - No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified.
 - Stage 11 remains active. Stage 12 Release Certification remains not started.
 

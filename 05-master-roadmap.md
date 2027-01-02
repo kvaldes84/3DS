@@ -118,7 +118,7 @@ Build a complete, enjoyable and expandable 3D arcade racing game for the New Nin
 | 8. Rendering | IMPLEMENTED + CI PASS | Stereo rendering, road normal mapping, sky, static/dynamic shadows, LOD, culling, cached transforms and weather/time-of-day ambient tint. Full-scene hardware profiling remains. |
 | 9. Audio and Presentation | IMPLEMENTED + CI PASS | Procedural effects/music, minimap, pause lifecycle, weather rain ambience and expanded weather menu. Runtime audio/visual review remains. |
 | 10. Modes and Progression | IMPLEMENTED + CI PASS | Single Race, Time Trial, Championship, Endless, per-mode records, unlock masks and persistent save data. Additional race formats remain. |
-| 11. Advanced Expansion | ACTIVE — PARTIAL IMPLEMENTATION + RESEARCH | Five weather/time presets, rain handling/audio, day/night rendering, fourth vehicle, sixth paint and multiplayer/vehicle/track/race-format feasibility documents. Local wireless prototype, fifth circuit and further race formats remain. |
+| 11. Advanced Expansion | ACTIVE — PARTIAL IMPLEMENTATION + RESEARCH | Five weather/time presets, rain handling/audio, day/night rendering, fourth vehicle, sixth paint, multiplayer packet protocol and UDS transport prototype, plus vehicle/track/race-format feasibility. Playable multiplayer/lobby integration, fifth circuit and further race formats remain. |
 | 12. Release Certification | NOT STARTED | Consolidated emulator and physical hardware testing, frame pacing, memory, stereo, licensing and release documentation. |
 
 CI acceptance does not substitute for the final emulator and physical New Nintendo 3DS XL verification required by the roadmap.
