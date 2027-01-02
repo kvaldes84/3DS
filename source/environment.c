@@ -7,8 +7,13 @@
 #include "long_beach_city_assets.h"
 
 #define ENVIRONMENT_MAX_VERTICES 81920u
+#define MAX_ENVIRONMENT_SHADOW_CASTERS 512u
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
 static size_t environment_vertex_count;
+static size_t environment_ground_vertex_count;
+static EnvironmentShadowCaster environment_shadow_casters[
+    MAX_ENVIRONMENT_SHADOW_CASTERS];
+static size_t environment_shadow_caster_count;
 static bool environment_ready;
 static bool environment_vertex_overflow;
 #define TERRAIN_ROUTE_CACHE_MAX 1024u
@@ -16,6 +21,24 @@ static float terrain_route_x[TERRAIN_ROUTE_CACHE_MAX];
 static float terrain_route_z[TERRAIN_ROUTE_CACHE_MAX];
 static size_t terrain_route_count;
 static bool terrain_route_cache_ready;
+
+static void register_shadow_caster(float x, float ground_y, float z,
+                                   float height, float radius,
+                                   float strength)
+{
+    if (environment_shadow_caster_count >= MAX_ENVIRONMENT_SHADOW_CASTERS ||
+        height < 3.0f || radius < 1.5f)
+        return;
+
+    EnvironmentShadowCaster* caster =
+        &environment_shadow_casters[environment_shadow_caster_count++];
+    caster->position[0] = x;
+    caster->position[1] = ground_y;
+    caster->position[2] = z;
+    caster->height = height;
+    caster->radius = radius;
+    caster->strength = fminf(fmaxf(strength, 0.0f), 0.35f);
+}
 
 static bool terrain_cell_near_track(float x0, float z0,
                                    float x1, float z1);
