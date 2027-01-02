@@ -22,6 +22,7 @@ for token in (
     "save_record_drift",
     "save_unlock_vehicle",
     "save_unlock_paint",
+    "save_unlock_paint_all",
     "save_set_selection",
     "SaveDataV2",
     "save_validate_v2",
@@ -38,10 +39,14 @@ for token in (
     "SaveDataV6",
     "save_validate_v6",
     "save_migrate_v6",
+    "SaveDataV7",
+    "save_validate_v7",
+    "save_migrate_v7",
     "SAVE_LEGACY_VERSION_V2",
     "SAVE_LEGACY_VERSION_V4",
     "SAVE_LEGACY_VERSION_V5",
     "SAVE_LEGACY_VERSION_V6",
+    "SAVE_LEGACY_VERSION_V7",
     "SAVE_LEGACY_VERSION_V3",
     "selected_vehicle",
     "selected_paint",
@@ -75,23 +80,28 @@ for token in (
 ):
     if token not in game:
         raise SystemExit(f"Game/save integration is missing: {token}")
-if "SAVE_PAINT_COUNT 6u" not in save_h or \
+if "SAVE_PAINT_COUNT 8u" not in save_h or \
+   "SAVE_PAINT_STARTER_COUNT 6u" not in save_h or \
    "SAVE_VEHICLE_COUNT 4u" not in save_h or \
    "SAVE_TRACK_COUNT 5u" not in save_h:
     raise SystemExit("Save data does not support the expanded vehicle/paint roster")
-if "SAVE_VERSION 7u" not in save:
-    raise SystemExit("Save format was not versioned for the fifth circuit and expanded roster")
+if "SAVE_VERSION 8u" not in save:
+    raise SystemExit("Save format was not versioned for progression reward paints")
 if "LegacySaveDataV2" not in test or \
    "LegacySaveDataV3" not in test or \
    "LegacySaveDataV4" not in test or \
    "LegacySaveDataV5" not in test or \
    "LegacySaveDataV6" not in test or \
+   "LegacySaveDataV7" not in test or \
+   "legacy_v7.version = 7u" not in test or \
    "legacy.version = 2u" not in test or \
    "legacy_v3.version = 3u" not in test or \
    "legacy_v4.version = 4u" not in test or \
    "legacy_v5.version = 5u" not in test or \
    "legacy_v6.version = 6u" not in test or \
-   "data->version == 7u" not in test or \
+   "data->version == 8u" not in test or \
+   "save_unlock_paint_all(SAVE_PAINT_CHAMPIONSHIP_GOLD)" not in test or \
+   "save_unlock_paint_all(SAVE_PAINT_DRIFT_CYAN)" not in test or \
    "save_record_single(4u" not in test or \
    "save_record_sprint(4u" not in test or \
    "save_record_elimination(4u" not in test or \
@@ -100,4 +110,4 @@ if "LegacySaveDataV2" not in test or \
    "save_is_paint_unlocked(2u, 5u)" not in test:
     raise SystemExit("Existing save migration for the sixth paint is not tested")
 
-print("Save-data audit passed: seven-mode records, five-track persistence and v2/v3/v4/v5/v6 migrations are integrated.")
+print("Save-data audit passed: seven-mode records, five-track persistence, v2-v7 migrations and two progression paint rewards are integrated.")
