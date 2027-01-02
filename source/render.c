@@ -114,8 +114,6 @@ static C3D_LightEnv road_light_env;
 static C3D_Light road_light;
 static C3D_LightLut road_phong_lut;
 static bool road_light_ready = false;
-static C3D_FogLut scene_fog_lut;
-static u32 scene_fog_color = 0xABBABD;
 
 static DVLB_s* shadow_vertex_shader = NULL;
 static shaderProgram_s shadow_shader_program;
@@ -1818,19 +1816,6 @@ bool render_init(void)
     camera_init();
     if (!track_init())
         return false;
-
-    /* Generate the PICA200 fog table once, matching the chase-camera
-       projection. The hardware performs the per-fragment distance blend. */
-    const char* selected_track_id = track_get_id();
-    if (selected_track_id != NULL &&
-        strcmp(selected_track_id, "long_beach_1983") == 0)
-        scene_fog_color = 0xD1C4A8;
-    else if (selected_track_id != NULL &&
-             strcmp(selected_track_id, "laguna_seca_1987") == 0)
-        scene_fog_color = 0xD1AE80;
-    else
-        scene_fog_color = 0xABBABD;
-    FogLut_Exp(&scene_fog_lut, 0.0030f, 1.5f, 0.1f, 500.0f);
 
     if (!environment_init())
         return false;
