@@ -76,7 +76,9 @@ static const char* const color_names[NPC_COLOR_COUNT] =
     "RACING BLUE",
     "ONYX BLACK",
     "PEARL WHITE",
-    "MIDNIGHT PURPLE"
+    "MIDNIGHT PURPLE",
+    "CHAMPIONSHIP GOLD",
+    "DRIFT CYAN"
 };
 
 static const u8 color_values[NPC_COLOR_COUNT][3] =
@@ -86,8 +88,27 @@ static const u8 color_values[NPC_COLOR_COUNT][3] =
     { 18, 70, 176 },
     { 23, 26, 32 },
     { 224, 228, 232 },
-    { 96, 54, 151 }
+    { 96, 54, 151 },
+    { 236, 158, 42 },
+    { 32, 178, 190 }
 };
+
+static unsigned menu_next_unlocked_paint(unsigned vehicle,
+                                           unsigned current, int direction)
+{
+    const SaveData* saved = save_get_data();
+    for (unsigned attempt = 0u; attempt < NPC_COLOR_COUNT; attempt++)
+    {
+        if (direction < 0)
+            current = current == 0u ? NPC_COLOR_COUNT - 1u : current - 1u;
+        else
+            current = (current + 1u) % NPC_COLOR_COUNT;
+
+        if (saved == NULL || save_is_paint_unlocked(vehicle, current))
+            return current;
+    }
+    return current;
+}
 
 static void format_record_time(uint32_t milliseconds,
                                  char* output, size_t output_size)
@@ -302,16 +323,24 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
         draw_text(buffer, "SELECT BODY PAINT", 31.0f, 124.0f,
                   0.27f, muted);
 
+        const SaveData* saved = save_get_data();
         for (unsigned i = 0; i < NPC_COLOR_COUNT; i++)
         {
-            const float x = 26.0f + (float)i * 58.0f;
-            draw_rect(x, 151.0f, 52.0f, 34.0f,
+            const float x = 15.0f + (float)i * 46.0f;
+            const bool unlocked = saved == NULL ||
+                save_is_paint_unlocked(selected_vehicle, i);
+            const u32 swatch = unlocked
+                ? C2D_Color32(color_values[i][0], color_values[i][1],
+                              color_values[i][2], 255)
+                : C2D_Color32(52, 58, 65, 255);
+            draw_rect(x, 151.0f, 42.0f, 34.0f,
                       selected_color == i ? gold : border);
-            draw_rect(x + 3.0f, 154.0f, 46.0f, 28.0f,
-                      C2D_Color32(color_values[i][0], color_values[i][1],
-                                  color_values[i][2], 255));
+            draw_rect(x + 3.0f, 154.0f, 36.0f, 28.0f, swatch);
+            if (!unlocked)
+                draw_text(buffer, "LOCK", x + 5.0f, 163.0f,
+                          0.18f, white);
             if (selected_color == i)
-                draw_rect(x + 4.0f, 183.0f, 44.0f, 3.0f, gold);
+                draw_rect(x + 4.0f, 183.0f, 34.0f, 3.0f, gold);
         }
 
         draw_text(buffer, color_names[selected_color], 31.0f, 194.0f,
@@ -460,10 +489,11 @@ bool menu_run(char* selected_track, size_t selected_track_size,
             if ((down & KEY_B) != 0u)
                 page = MENU_PAGE_VEHICLE;
             if ((down & KEY_LEFT) != 0u)
-                color_index = color_index == 0u
-                    ? NPC_COLOR_COUNT - 1u : color_index - 1u;
+                color_index = menu_next_unlocked_paint(
+                    vehicle_index, color_index, -1);
             if ((down & KEY_RIGHT) != 0u)
-                color_index = (color_index + 1u) % NPC_COLOR_COUNT;
+                color_index = menu_next_unlocked_paint(
+                    vehicle_index, color_index, 1);
             if ((down & KEY_A) != 0u)
             {
                 *selected_vehicle = (VehicleModelId)vehicle_index;
