@@ -7,6 +7,7 @@
 
 #define NPC_OPPONENT_COUNT 7u
 #define NPC_RACER_COUNT (NPC_OPPONENT_COUNT + 1u)
+#define NPC_TRAFFIC_COLOR_COUNT 6u
 
 typedef enum
 {
@@ -16,6 +17,8 @@ typedef enum
     NPC_COLOR_BLACK,
     NPC_COLOR_WHITE,
     NPC_COLOR_PURPLE,
+    NPC_COLOR_CHAMPIONSHIP_GOLD,
+    NPC_COLOR_DRIFT_CYAN,
     NPC_COLOR_COUNT
 } NpcColor;
 
