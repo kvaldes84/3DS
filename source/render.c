@@ -22,6 +22,13 @@
 #define ROAD_LIGHTMAP_HEIGHT 256u
 #define NPC_LOD_ENTER_DISTANCE 105.0f
 #define NPC_LOD_EXIT_DISTANCE 85.0f
+#define NSX_CLEARCOAT_STRENGTH 0.08f
+#define NSX_CLEARCOAT_POWER 6.0f
+#define NSX_CLEARCOAT_HALF_Y 0.8f
+#define NSX_CLEARCOAT_HALF_Z -0.6f
+
+/* A small chase-camera-biased clearcoat highlight is baked into car vertex
+   colours at initialization; it adds no per-frame shader or GPU pass. */
 
 #define DISPLAY_TRANSFER_FLAGS \
     (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -238,12 +245,19 @@ static bool build_player_car(void)
         const float rim = powf(fmaxf(0.0f, 1.0f -
             fabsf(source->normal[1])), 3.0f);
         const float intensity = 0.66f + 0.34f * diffuse;
+        const float clearcoat =
+            player_car_vertex_part[i] == NSX_BODY
+            ? powf(fmaxf(0.0f,
+                source->normal[1] * NSX_CLEARCOAT_HALF_Y +
+                source->normal[2] * NSX_CLEARCOAT_HALF_Z),
+                NSX_CLEARCOAT_POWER) * NSX_CLEARCOAT_STRENGTH
+            : 0.0f;
         const float red = source->rgba[0] * inverse_color *
-                          intensity * 1.055f;
+                          intensity * 1.055f + clearcoat;
         const float green = source->rgba[1] * inverse_color *
-                            intensity * 1.015f;
+                            intensity * 1.015f + clearcoat;
         const float blue = source->rgba[2] * inverse_color *
-                           intensity * 1.025f + rim * 0.045f;
+                           intensity * 1.025f + rim * 0.045f + clearcoat;
         add_vertex(source->pos[0], source->pos[1], source->pos[2],
                    fminf(1.0f, red), fminf(1.0f, green),
                    fminf(1.0f, blue));
@@ -293,14 +307,23 @@ static void build_npc_color_variants(void)
                 const float rim = powf(fmaxf(
                     0.0f, 1.0f - fabsf(source->normal[1])), 3.0f);
                 const float intensity = 0.66f + 0.34f * diffuse;
+                const float clearcoat =
+                    npc_vertex_part[i] == NSX_BODY
+                    ? powf(fmaxf(0.0f,
+                        source->normal[1] * NSX_CLEARCOAT_HALF_Y +
+                        source->normal[2] * NSX_CLEARCOAT_HALF_Z),
+                        NSX_CLEARCOAT_POWER) * NSX_CLEARCOAT_STRENGTH
+                    : 0.0f;
 
                 output->color[0] = fminf(1.0f,
-                    palette[color][0] * paint_shade * intensity * 1.055f);
+                    palette[color][0] * paint_shade * intensity * 1.055f +
+                    clearcoat);
                 output->color[1] = fminf(1.0f,
-                    palette[color][1] * paint_shade * intensity * 1.015f);
+                    palette[color][1] * paint_shade * intensity * 1.015f +
+                    clearcoat);
                 output->color[2] = fminf(1.0f,
                     palette[color][2] * paint_shade * intensity * 1.025f +
-                    rim * 0.045f);
+                    rim * 0.045f + clearcoat);
             }
         }
     }
@@ -338,17 +361,24 @@ static void build_npc_lod_color_variants(void)
             const float rim = powf(fmaxf(
                 0.0f, 1.0f - fabsf(source->normal[1])), 3.0f);
             const float intensity = 0.66f + 0.34f * diffuse;
+            const float clearcoat =
+                npc_lod_vertex_part[i] == NSX_BODY
+                ? powf(fmaxf(0.0f,
+                    source->normal[1] * NSX_CLEARCOAT_HALF_Y +
+                    source->normal[2] * NSX_CLEARCOAT_HALF_Z),
+                    NSX_CLEARCOAT_POWER) * NSX_CLEARCOAT_STRENGTH
+                : 0.0f;
 
             output->position[0] = source->pos[0];
             output->position[1] = source->pos[1];
             output->position[2] = source->pos[2];
             output->color[0] = fminf(1.0f,
-                source->rgba[0] / 255.0f * intensity * 1.055f);
+                source->rgba[0] / 255.0f * intensity * 1.055f + clearcoat);
             output->color[1] = fminf(1.0f,
-                source->rgba[1] / 255.0f * intensity * 1.015f);
+                source->rgba[1] / 255.0f * intensity * 1.015f + clearcoat);
             output->color[2] = fminf(1.0f,
                 source->rgba[2] / 255.0f * intensity * 1.025f +
-                rim * 0.045f);
+                rim * 0.045f + clearcoat);
             output->color[3] = source->rgba[3] / 255.0f;
             output->texcoord[0] = source->pos[0] * 0.75f + 0.5f;
             output->texcoord[1] = source->pos[2] * 0.35f + 0.5f;
@@ -362,12 +392,14 @@ static void build_npc_lod_color_variants(void)
                 const float paint_shade =
                     (float)source->rgba[0] / 190.0f;
                 output->color[0] = fminf(1.0f,
-                    palette[color][0] * paint_shade * intensity * 1.055f);
+                    palette[color][0] * paint_shade * intensity * 1.055f +
+                    clearcoat);
                 output->color[1] = fminf(1.0f,
-                    palette[color][1] * paint_shade * intensity * 1.015f);
+                    palette[color][1] * paint_shade * intensity * 1.015f +
+                    clearcoat);
                 output->color[2] = fminf(1.0f,
                     palette[color][2] * paint_shade * intensity * 1.025f +
-                    rim * 0.045f);
+                    rim * 0.045f + clearcoat);
             }
         }
     }
