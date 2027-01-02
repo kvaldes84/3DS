@@ -169,12 +169,38 @@ Older parallel PRs #14 and #15 were closed after their changes were consolidated
 - PR #11 commit `adae5cdaa71b9b35c07079385172e89906b222d9`: clean build and geometry audits passed, run [#53227590316](https://github.com/kvaldes84/3DS/actions/runs/53227590316).
 - PR #12 commit `0c52a7f4fd87748d35b4c0ef298bc31ff5c9b8c2`: clean build and geometry audits passed, run [#53227781623](https://github.com/kvaldes84/3DS/actions/runs/53227781623).
 - PR #13 commit `201b72245b872a2ade68a285ff460d119634dfdf`: clean build and geometry audits passed, run [#53228430272](https://github.com/kvaldes84/3DS/actions/runs/53228430272).
-- PR #16 commit `4ba1c45c03f4c3cfaac407414425b9864ce284da`: geometry audits passed; the clean build was still running when this state file was updated, run [#53228590199](https://github.com/kvaldes84/3DS/actions/runs/53228590199).
+- PR #16 commit `373b939833c8e0902659507e596ce1b5596a1881`: clean build and geometry audits passed, run [#53228759852](https://github.com/kvaldes84/3DS/actions/runs/53228759852).
 
 ### Remaining technical work before consolidated runtime verification
 
-- Inspect the final PR #16 build and correct any compiler or linker failures.
-- Review the full stacked diff for lifecycle, memory ownership, buffer bounds and cross-PR integration.
+- Review the complete stacked diff for lifecycle, memory ownership, buffer bounds and cross-PR integration.
+- Keep the final Azahar/New Nintendo 3DS XL runtime pass consolidated after implementation and internal checks are complete.
 - Keep the 60 FPS target unclaimed until full-scene frame pacing is measured with eight cars and stereo enabled on a New Nintendo 3DS XL.
 - No new terrain, NPC, audio, pause, shadow or render changes in this stack have yet received consolidated Azahar runtime verification.
+## Final terrain and opponent refinements — 2027-01-02
+
+The first corridor-cutout approach could remove entire coarse terrain cells and leave broad gaps. It has been replaced by adaptive subdivision near the route:
+
+- Far terrain remains coarse.
+- Only cells intersecting the road corridor subdivide, down to 16 m parcels; those near the road are clipped while the rest remain land.
+- Long Beach street/sidewalk strips are segmented to 16 m so a crossing circuit does not remove a long stretch of decorative street.
+- Route X/Z samples are cached once during environment generation in a fixed 1,024-point buffer (about 8 KB), avoiding repeated spline sampling for every parcel.
+- Ground exclusion is 23.5 m from the route centreline; this is a geometric starting value and still needs visual confirmation against road, verge and runoff widths.
+- Player and NPC contact shadows conform to the sampled track up-vector and are lifted slightly to avoid z-fighting.
+
+A final NPC behavior refinement makes a rival hold its normal preferred lane when a faster car is close behind on the same line. It avoids late apex shifts without steering toward the following car or using rubberband boosts.
+
+### Latest stacked pull requests
+
+- PR #20 — [Refine terrain corridor edges and slope-conform contact shadows](https://github.com/kvaldes84/3DS/pull/20), based on PR #16.
+- PR #22 — [Add restrained defensive lines for closing rivals](https://github.com/kvaldes84/3DS/pull/22), based on PR #20.
+
+Older parallel PRs #17, #18, #19 and #21 were closed as superseded by this current stack.
+
+### Latest CI
+
+- PR #20 commit `27e810c31ef08e02dbd95581ec57399be2d7c6a6`: geometry audits and clean devkitPro build passed, run [#53228862784](https://github.com/kvaldes84/3DS/actions/runs/53228862784).
+- PR #22 commit `9c74a92fb3db51d8e85a6cd2a51eeed4697079ee`: geometry audits and clean devkitPro build passed, run [#53228888607](https://github.com/kvaldes84/3DS/actions/runs/53228888607).
+
+These CI results confirm compilation and static audits only. The new terrain, audio, pause, NPC and shadow behavior still awaits one consolidated Azahar/New Nintendo 3DS XL runtime pass. The 60 FPS target remains unclaimed until measured with eight cars and stereo enabled.
 
