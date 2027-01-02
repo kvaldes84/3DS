@@ -2,7 +2,7 @@
 
 > Last updated: 2027-01-02
 > Active branch: `roadmap/full-game-development`
-> Latest implementation commit: `b8b129996cc032b8fefde614d603c99008677bbe`
+> Latest implementation commit: `177a050af9c0f08c0092cc448135902915581560`
 > Stacked pull request: [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
 
 This log records progress against `05-master-roadmap.md`. The roadmap remains owner-directed and is not a feature ceiling. CI success is not a substitute for the consolidated emulator and New Nintendo 3DS XL runtime verification reserved for the end.
@@ -17,12 +17,12 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 | 3 | Collisions | IMPLEMENTED + CI PASS | SAT player/NPC and NPC/NPC response, mass-weighted impulses, one-shot events, shoulder recovery and outer barrier response. Host tests pass. |
 | 4 | Race Framework | IMPLEMENTED + CI PASS | Eight-car grid, countdown, three-lap timing, ordered checkpoints, standings, finish/results and restart. Host tests pass. |
 | 5 | Opponent AI | IMPLEMENTED + CI PASS | Seven tuned rivals, distinct pace/cornering/personality profiles, curvature-aware racing lines and braking, passing, defending, TTC following and collision recovery. |
-| 6 | Vehicle Platform | IMPLEMENTED + CI PASS | Four selectable vehicles (NSX, Aero GT, Rally Compact, V8 Grand Tourer), per-model handling/collision dimensions, original generated full/LOD models, six paint finishes and save-v3 migration. |
-| 7 | Tracks and Environments | IMPLEMENTED + CI PASS | Four circuits, JSON route source-of-truth, deterministic generation/validation, Mesa Run desert environment and all-track host mesh integration. |
+| 6 | Vehicle Platform | IMPLEMENTED + CI PASS | Four selectable vehicles (NSX, Aero GT, Rally Compact, V8 Grand Tourer), per-model handling/collision dimensions, original generated full/LOD models, six paint finishes and save-v5 migration. |
+| 7 | Tracks and Environments | IMPLEMENTED + CI PASS | Five circuits, JSON route source-of-truth, deterministic generation/validation, Mesa Run desert and Silverpine mountain environments, all-track host mesh integration. Runtime visuals/handling remain. |
 | 8 | Rendering | ACTIVE — CI PASS, RUNTIME PENDING | Stereo rendering, road normal mapping/lightmap, sky atmosphere, static/dynamic shadows, NPC frustum culling/LOD, pose reuse and weather/time-of-day ambient tint. Draw/triangle/visible-NPC/stereo/shadow counters, current/minimum free-memory telemetry and cached NPC animation metadata pass CI. |
 | 9 | Audio and Presentation | ACTIVE — CI PASS, RUNTIME PENDING | Procedural effects, original menu/race synth cue, rain ambience, live circuit minimap and corrected circuit-selection wraparound. Multi-track soundtrack variation and presentation polish remain. |
-| 10 | Modes and Progression | ACTIVE — MODE FOUNDATION + PERSISTENCE CI PASS | Four mode selection, mode-specific race rules, four-round championship, persistent records, selected vehicle/paint persistence, version-2-to-3 migration and record display in the mode menu. Unlock flags exist; progression-driven unlock rules remain. |
-| 11 | Advanced Expansion | ACTIVE — PARTIAL IMPLEMENTATION + RESEARCH | Five weather/time presets, rain ambience and grip, day/night sky/world tint, fourth vehicle, sixth paint and multiplayer/vehicle/track/race-format feasibility. Local wireless prototype, fifth circuit and further race formats remain. |
+| 10 | Modes and Progression | IMPLEMENTED + CI PASS | Five modes including one-lap Sprint, five-round Championship, separate per-mode records, selected vehicle/paint persistence, save-v5 migration from v2/v3/v4 and record display in the mode menu. Unlock flags exist; progression-driven unlock rules remain. |
+| 11 | Advanced Expansion | ACTIVE — PARTIAL IMPLEMENTATION | Five weather/time presets, rain ambience and grip, day/night rendering, fourth vehicle, sixth paint, fifth circuit and Sprint. Elimination and Drift Challenge remain; multiplayer is parked by owner direction. |
 | 12 | Release Certification | NOT STARTED | Final CI, emulator, physical hardware, performance, memory, licensing and release checks remain. |
 
 ## Stage 11 — Advanced expansion
@@ -42,26 +42,30 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 - Added the original V8 Grand Tourer: a front-engine long-hood fastback coupe with generated full/LOD geometry, bonnet scoop/grille, dedicated handling profile and matching collision dimensions.
 - Added Midnight Purple as a sixth paint finish across player, NPC and LOD palettes.
-- Save format v3 migrates version-2 saves, preserving the original three vehicles, their selected paints, existing records and unlock masks. The V8 Grand Tourer and Midnight Purple are unlocked during migration.
+- Save format v5 migrates version-2, version-3 and version-4 saves. Version-2 migration preserves the original three vehicles and unlocks the V8 Grand Tourer and Midnight Purple; all migrations preserve compatible existing records and selections.
 - PASSED: save migration and paint workflow [#53307105439](https://github.com/kvaldes84/3DS/actions/runs/53307105439).
 - PASSED: V8 mesh, LOD, handling and collision platform workflow [#53307757340](https://github.com/kvaldes84/3DS/actions/runs/53307757340).
 
-### Multiplayer and further content research
+### Circuit and race-format expansion
 
-- Added `docs/stage-11-multiplayer-feasibility.md`. Official libctru UDS APIs support local wireless discovery, connection, packet send/receive and disconnect. The first recommended implementation is a host-authoritative 2–8-player race with bounded packets and non-blocking processing. Internet SOC sockets are documented as a separate higher-cost transport requiring external matchmaking/relay infrastructure.
-- Added `source/multiplayer_protocol.c/.h`: fixed-width little-endian input/snapshot encoding, eight-racer bounds, validation and wrap-safe sequence ordering. Maximum snapshot is 108 bytes.
-- Added `source/multiplayer_transport.c/.h`: UDS initialization, host network creation, beacon scan, client join, packet send/receive, connection status and orderly cleanup. This is a transport prototype; it is not yet exposed in the menu or connected to race simulation.
-- Host protocol tests and UDS API source audit passed workflow [#53308882468](https://github.com/kvaldes84/3DS/actions/runs/53308882468).
-- UDS transport clean devkitPro build/package passed workflow [#53309497702](https://github.com/kvaldes84/3DS/actions/runs/53309497702). Artifacts: `ArcadeRacer-build` 18470660742; `ArcadeRacer-SD-Package` 18469814916; `PICA200-ShadowMap-Probe` 18469294333.
-- Added `docs/stage-11-vehicle-track-race-expansion.md` describing the fourth-vehicle pipeline, a future elevated mountain-pass circuit, Sprint/Elimination/Drift formats, save migration requirements and environment vertex-budget considerations.
-- The fifth circuit, new race formats and live UDS multiplayer prototype remain unimplemented. These remain Stage 11 work rather than being represented as complete.
+- Added `data/tracks/silverpine-mountain-pass-route.json`, an original 24-point elevated circuit with approximately 3,303 m centreline and approximately 110 m elevation relief.
+- Extended deterministic JSON-to-C route generation and validation; the Silverpine-specific audit checks route identity, length, elevation relief, maximum grade and minimum corner radius. The shared route pipeline also checks winding, sample spacing and self-intersection.
+- Added Silverpine to the circuit menu, track selector, five-round Championship roster and all-track environment integration test.
+- Added a track-specific high-altitude sky palette and mountain rock-face scenery, using the existing elevation-aware terrain, woodland and barrier systems.
+- Workflow [#53313715284](https://github.com/kvaldes84/3DS/actions/runs/53313715284) passed all five route/environment host mesh tests, source audits and clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18471419690; `ArcadeRacer-SD-Package` 18471348525; `PICA200-ShadowMap-Probe` 18472461482.
+- Expanded Championship from four to five circuits and updated the five-round results display and maximum points from 40 to 50.
+- Added Sprint as a distinct one-lap race with seven opponents. Sprint has separate per-circuit best finish time, best position and win records, displayed in the mode-selection screen.
+- Save format v5 adds Sprint records and supports migration from v4, v3 and v2. V4 migration preserves all five circuit records and four-vehicle data; v3/v2 migrations preserve their existing four-circuit data, with v2 retaining the V8 Grand Tourer/Midnight Purple unlock migration. New Sprint records initialize empty after migration.
+- Host tests cover Sprint race configuration/restart, Sprint record persistence, invalid record inputs, and all three legacy save migrations.
+- Workflow [#53315423754](https://github.com/kvaldes84/3DS/actions/runs/53315423754) passed all source audits, host tests and clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472352284; `ArcadeRacer-SD-Package` 18471583899; `PICA200-ShadowMap-Probe` 18472032853.
+- Multiplayer is parked by owner direction. The isolated UDS/packet prototype remains disconnected from gameplay and is not part of active development or release acceptance.
 
 ### Stage 11 verification boundary
 
-- Latest transport implementation commit: `8b8b228c4400ad66b4fc6bf14ed45ff60237fd7c`; latest branch HEAD is documentation commit `1d38cc4e3ee0587c21ca0de1d5ecf4c310c7d4fe`.
-- Host tests and source audits for the fourth vehicle, save migration and multiplayer packet protocol passed. Ambient-tint and UDS transport builds passed cleanly.
+- Latest code implementation commit: `177a050af9c0f08c0092cc448135902915581560`; later documentation updates are being recorded separately.
+- Route, environment mesh, Sprint, save migration and source audits pass CI. The clean devkitPro build/package passes.
 - No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified.
-- Stage 11 remains active. Stage 12 Release Certification remains not started.
+- Stage 11 remains active. Stage 12 Release Certification remains open.
 
 ## Stage 8 — Rendering and performance instrumentation
 
@@ -92,16 +96,17 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 - Added a shared `GameMode` enum and mode-selection page.
 - **Single Race:** preserves the existing three-lap, seven-opponent, eight-racer flow.
+- **Sprint:** one lap with seven active NPC opponents and independent per-circuit finish-time, position and win records.
 - **Time Trial:** one lap and zero active NPC opponents. The race manager retains the same fixed-step vehicle/collision/camera pipeline and finishes after one valid lap.
-- **Championship:** four rounds, all four circuits exactly once. The selected circuit is round one; remaining rounds follow the fixed circuit roster order and wrap. Seven rivals compete in each three-lap heat. Points are 10/8/6/5/4/3/2/1 for positions 1–8. Rival points accumulate across heats; the final HUD shows the player's total points and each round's finishing position.
+- **Championship:** five rounds, all five circuits exactly once. The selected circuit is round one; remaining rounds follow the fixed circuit roster order and wrap. Seven rivals compete in each three-lap heat. Points are 10/8/6/5/4/3/2/1 for positions 1–8. Rival points accumulate across heats; the final HUD shows the player's total points and each round's finishing position.
 - **Endless:** no lap limit, no checkpoint/finish processing and no automatic results state. Distance and elapsed time continue across repeated circuit loops; seven opponents remain active.
 - Race restart preserves the selected mode. Mode-specific HUD status displays Time Trial or Endless distance rather than presenting an invalid lap count.
 
 ### Persistent data
 
-- Added versioned save format v2 with CRC-32 validation and safe defaults for missing, truncated, corrupt or unsupported files.
+- The original versioned save format v2 has since advanced to v5 with CRC-32 validation, safe defaults and migration from v2/v3/v4.
 - Save writes use a sibling temporary file and rename over the previous save. Writes occur on record/selection changes and at Endless exit, never per frame.
-- Stores Single Race best finish/lap/position/wins per circuit; Time Trial best lap/total per circuit and vehicle; Championship best points/wins; Endless maximum distance/time per circuit; vehicle/paint unlock masks; and selected vehicle/paint.
+- Save format v5 stores Single Race best finish/lap/position/wins per circuit; Sprint best finish/position/wins per circuit; Time Trial best lap/total per circuit and vehicle; Championship best points/wins; Endless maximum distance/time per circuit; vehicle/paint unlock masks; and selected vehicle/paint.
 - Existing vehicles and paints remain unlocked by default so the new save system does not change current selection availability.
 - The mode menu displays saved records for the selected circuit and mode.
 - Added a host test compiling production `source/save.c` to verify default initialization, record updates, unlock/selection flags, CRC validation, persistence across reload and recovery from corrupt files.
@@ -117,4 +122,4 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 ## Current implementation target
 
-Stage 11 — Advanced Expansion. Investigate and implement weather/day-night systems, additional vehicles/circuits and multiplayer using the integrated game architecture. Keep the existing Single Race baseline stable and isolate optional effects/modes where practical. The next work must prioritize a feasible 3DS hardware architecture, memory and stereo costs, and testable progression rather than treating current content as the final feature ceiling.
+Stage 11 — Advanced Expansion. Continue with Elimination and Drift Challenge after the implemented weather/day-night systems, fourth vehicle, fifth circuit and Sprint mode. Multiplayer is parked by owner direction. Keep the existing Single Race baseline stable and isolate optional effects/modes where practical. Prioritize a feasible 3DS hardware architecture, memory and stereo costs, and testable progression rather than treating current content as the final feature ceiling.

@@ -5,7 +5,7 @@
 
 ## Automated build evidence
 
-Latest code-bearing workflow: [#53309497702](https://github.com/kvaldes84/3DS/actions/runs/53309497702).
+Latest code-bearing workflow: [#53315423754](https://github.com/kvaldes84/3DS/actions/runs/53315423754).
 
 - Source audits: passed.
 - Host tests: passed, including race framework, vehicle dynamics, collision, NPC AI, save persistence/migration, environment state, five-track environment integration and Sprint mode.
@@ -13,9 +13,9 @@ Latest code-bearing workflow: [#53309497702](https://github.com/kvaldes84/3DS/ac
 - Homebrew Launcher SD package: created.
 
 Artifacts:
-- `ArcadeRacer-build` — artifact 18470660742.
-- `ArcadeRacer-SD-Package` — artifact 18469814916.
-- `PICA200-ShadowMap-Probe` — artifact 18469294333.
+- `ArcadeRacer-build` — artifact 18472352284.
+- `ArcadeRacer-SD-Package` — artifact 18471583899.
+- `PICA200-ShadowMap-Probe` — artifact 18472032853.
 
 The downloaded build archive was inspected:
 - `ArcadeRacer.3dsx`: 1,158,080 bytes.
@@ -51,4 +51,4 @@ The active development branch is `roadmap/full-game-development`. Draft PR #57 r
 
 **Technical build and packaging:** PASSED
 
-The project is not yet release-certified. CI and package inspection pass, but emulator/physical hardware testing, performance/memory measurement, multiplayer hardware validation and licensing decisions remain open. Complete these as one consolidated release test cycle rather than treating compilation as runtime acceptance. Multiplayer is excluded from release scope by owner direction.
+The project is not yet release-certified. CI and package inspection pass, but emulator/physical hardware testing, performance/memory measurement and licensing decisions remain open. Multiplayer is excluded from release scope by owner direction. Complete these as one consolidated release test cycle rather than treating compilation as runtime acceptance. Multiplayer is excluded from release scope by owner direction.

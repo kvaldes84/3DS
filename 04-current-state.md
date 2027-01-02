@@ -18,7 +18,7 @@
 ### Application and gameplay
 
 - libctru application lifecycle, Home Menu-aware loop, controller input, fixed 60 Hz vehicle/NPC simulation and stereo-aware chase camera.
-- Four selectable circuits: North Ridge, Long Beach 1983, Laguna Seca 1987 and Mesa Run Desert.
+- Five selectable circuits: North Ridge, Long Beach 1983, Laguna Seca 1987, Mesa Run Desert and Silverpine Mountain Pass.
 - Four selectable player vehicles (NSX, Aero GT, Rally Compact and the original V8 Grand Tourer) with six paint finishes, animated wheels, brake lights and contact shadows. The NSX retains its pop-up headlight pods.
 - Seven AI opponents, giving eight racers including the player. NPCs use the shared NSX opponent model with distinct pace/handling profiles.
 - Opponents use individual pace profiles, lane selection, passing attempts, collision-aware following and restrained defensive line choices.
@@ -27,9 +27,9 @@
 
 ### Modes and progression
 
-- Four selectable modes: Single Race (three laps, seven rivals), Time Trial (one lap, no NPCs), Championship (four circuits once each, three laps per round, cumulative points) and Endless (no lap/checkpoint finish, distance/time score).
-- Championship points use 10/8/6/5/4/3/2/1 for finishing positions 1–8. The final screen displays total player points and each round's finishing position.
-- Version 3 save data uses CRC-32 validation and temporary-file/rename writes. It stores Single Race, Time Trial, Championship and Endless records, unlock masks, and selected vehicle/paint. Version 2 saves migrate while preserving existing records and unlocks; the new V8 Grand Tourer and Midnight Purple paint are unlocked during migration.
+- Five selectable modes: Single Race (three laps, seven rivals), Sprint (one lap, seven rivals), Time Trial (one lap, no NPCs), Championship (five circuits once each, three laps per round, cumulative points) and Endless (no lap/checkpoint finish, distance/time score).
+- Championship points use 10/8/6/5/4/3/2/1 for finishing positions 1–8. The five-round final screen displays total player points and each round's finishing position.
+- Version 5 save data uses CRC-32 validation and temporary-file/rename writes. It stores Single Race, Sprint, Time Trial, Championship and Endless records, unlock masks, and selected vehicle/paint. Version 2, 3 and 4 saves migrate while preserving compatible records and unlocks; version 2 migration also unlocks the V8 Grand Tourer and Midnight Purple paint.
 - The mode menu displays saved records for the selected mode and circuit.
 
 ### Terrain and scene integration
@@ -48,7 +48,7 @@
 - The former 256×256 L8 road lightmap was removed; its edge/curvature contribution is baked into road vertex colours so texture unit 0 can serve the dynamic shadow map.
 - Road rendering uses four texture-environment stages and three texture units.
 - Hardware distance fog is currently disabled in the race scene. The prior global PICA200 fog LUT was not visually validated and is the leading candidate for the reported missing cars/environment; the sky gradient remains active. Fog will only be restored after target-side depth mapping is verified.
-- A lightweight screen-space sky gradient transitions from deep blue overhead to a pale horizon behind the trackside silhouette. North Ridge, Long Beach and Laguna Seca use distinct, environment-matched palettes. It uses 12 prebuilt vertices, one draw per eye, no texture and no additional render pass.
+- A lightweight screen-space sky gradient transitions from deep blue overhead to a pale horizon behind the trackside silhouette. North Ridge, Long Beach, Laguna Seca and Silverpine use distinct, environment-matched palettes. It uses 12 prebuilt vertices, one draw per eye, no texture and no additional render pass.
 - Static environment shadows are baked into terrain/road vertex colours at initialization; dynamic car shadows use the low-resolution PICA shadow map and close-range contact shadows.
 
 ### Shadow Maestro integration
@@ -125,18 +125,22 @@
 - Save format version 3 migrates version 2 records. The migration preserves existing circuit/mode records and original vehicle/paint selections, then unlocks the new vehicle and paint.
 - Workflow #53307105439 passed save migration tests and a clean devkitPro build. Workflow #53307757340 passed the fourth-vehicle mesh, LOD, handling and collision platform checks and clean build/package.
 
-### Multiplayer and further content research
+### Circuit and race-format expansion
 
-- `docs/stage-11-multiplayer-feasibility.md` records verified libctru UDS local-wireless APIs and recommends a host-authoritative 2–8-player architecture with bounded packets and non-blocking network processing. Internet SOC transport is documented as a separate higher-cost extension.
-- `docs/stage-11-vehicle-track-race-expansion.md` records the technical path for a fifth circuit, further vehicle additions and Sprint/Elimination/Drift formats. It calls out the existing 81,920-vertex environment allocation and the required save-format migration for future content.
-- A fifth circuit and additional race formats are not yet implemented.
+- Added Silverpine Mountain Pass from `data/tracks/silverpine-mountain-pass-route.json`: 24 control points, approximately 3,303 m centreline and approximately 110 m elevation relief.
+- Added deterministic route generation, grade/curvature/self-intersection checks and a track-specific acceptance audit. The route uses the existing elevation-aware ground sampler, a dedicated high-altitude sky palette, woodland and additional rock faces.
+- Added Silverpine to the circuit menu, all-track environment host tests and the five-round Championship roster. All five track/environment combinations passed host mesh construction and shadow-caster registration.
+- Expanded Championship from four to five rounds and updated the results screen and points ceiling to 50.
+- Added Sprint as a distinct one-lap, seven-opponent mode. Sprint records are separate per circuit (best finish time, best position and wins) and appear in the mode menu.
+- Save format v5 adds Sprint records. Version 4, 3 and 2 migration paths preserve their existing records; older formats receive zeroed Sprint records. Host tests cover all three migration paths and Sprint record persistence.
+- Multiplayer is parked by owner direction. The isolated protocol/UDS prototype is not connected to gameplay and is not part of active development or release acceptance.
 
 ### Current verification boundary
 
-- Latest multiplayer transport implementation commit: `8b8b228c4400ad66b4fc6bf14ed45ff60237fd7c`; latest branch HEAD is documentation commit `1d38cc4e3ee0587c21ca0de1d5ecf4c310c7d4fe`.
-- Latest CI: workflow #53309497702 passed source audits, protocol host tests and the clean devkitPro build/package. Artifacts: ArcadeRacer-build 18470660742; ArcadeRacer-SD-Package 18469814916; PICA200-ShadowMap-Probe 18469294333.
+- Latest completed five-circuit build: workflow [#53314392436](https://github.com/kvaldes84/3DS/actions/runs/53314392436), all source audits and host environment integration passed; clean devkitPro build/package passed. Artifacts: ArcadeRacer-build 18471947541; ArcadeRacer-SD-Package 18472237338; PICA200-ShadowMap-Probe 18471619997.
+- Sprint and save-v5 workflow [#53315423754](https://github.com/kvaldes84/3DS/actions/runs/53315423754) passed all source audits, host tests and the clean devkitPro build/package. Artifacts: ArcadeRacer-build 18472352284; ArcadeRacer-SD-Package 18471583899; PICA200-ShadowMap-Probe 18472032853.
 - No emulator visual test or physical New Nintendo 3DS XL performance test has been completed. The final consolidated runtime verification remains required.
-- Stage 11 is still active; Stage 12 Release Certification has not started.
+- Stage 11 remains active; Stage 12 Release Certification remains open.
 
 ## Current stacked pull-request chain
 

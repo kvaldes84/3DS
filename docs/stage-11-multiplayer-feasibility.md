@@ -1,3 +1,5 @@
+> **Project decision (2027-01-02):** Multiplayer mode is parked by owner direction. The feasibility notes and isolated protocol/UDS prototype are retained as research only; they are not connected to the game, are not an active implementation target, and are not part of release acceptance.
+
 # Stage 11 — Multiplayer Feasibility and Architecture
 
 ## Finding

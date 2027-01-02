@@ -31,7 +31,7 @@ The hardware determines implementation strategy, not the game's ambition.
 6. **Vehicle Platform** — Generalize vehicle systems, introduce the initial three selectable vehicles, customization and reusable model integration.
    - **Current status:** Implemented; host tests, audits and clean devkitPro build passed. Emulator model appearance and handling verification remain.
 7. **Tracks and Environments** — Refine existing circuits, validate geometry and scenery, establish track-production tools and expand content.
-   - **Current status:** JSON route source-of-truth, deterministic C generation, unified geometry validation and clean CI build passed for all three existing circuits. Added Mesa Run Desert Circuit and its original desert environment; all four runtime track/environment combinations now have a host integration test. Route and environment CI passed for all four circuits, including a host mesh-generation test. Emulator visuals, handling and full-scene performance remain.
+   - **Current status:** JSON route source-of-truth, deterministic C generation, unified geometry validation and clean CI build passed for all three existing circuits. Added Mesa Run Desert Circuit and its original desert environment; all five runtime track/environment combinations now have a host integration test. Route and environment CI passed for all five circuits, including a host mesh-generation test. Emulator visuals, handling and full-scene performance remain.
 8. **Rendering** — Refine vehicles, roads, terrain, lighting, shadows, atmosphere, scenery and effects within measured hardware budgets.
 9. **Audio and Presentation** — Improve engine and racing audio, music, HUD, minimap, two-screen presentation, menus and results.
 10. **Modes and Progression** — Complete single races, championships, time trials, endless mode, records, unlocks and persistent saves.
@@ -114,10 +114,10 @@ Build a complete, enjoyable and expandable 3D arcade racing game for the New Nin
 | 4. Race Framework | IMPLEMENTED + CI PASS | Grid, countdown, checkpoints, lap timing, standings, finish/results and restart. Runtime verification remains. |
 | 5. Opponent AI | IMPLEMENTED + CI PASS | NPC profiles, curvature-preview racing lines, corner braking, passing/defence and recovery. Runtime balance remains. |
 | 6. Vehicle Platform | IMPLEMENTED + CI PASS | Four selectable vehicles, original V8 Grand Tourer full/LOD mesh, six paint finishes, per-model handling/collision dimensions and version-3 save migration. Runtime appearance and handling remain. |
-| 7. Tracks and Environments | IMPLEMENTED + CI PASS | Four JSON-defined circuits, deterministic route pipeline, desert environment and all-track host mesh integration. Fifth circuit and runtime regression remain. |
+| 7. Tracks and Environments | IMPLEMENTED + CI PASS | Five JSON-defined circuits, deterministic route pipeline, desert and mountain environments, and all-track host mesh integration. Runtime visual/handling regression remains. |
 | 8. Rendering | IMPLEMENTED + CI PASS | Stereo rendering, road normal mapping, sky, static/dynamic shadows, LOD, culling, cached transforms and weather/time-of-day ambient tint. Full-scene hardware profiling remains. |
 | 9. Audio and Presentation | IMPLEMENTED + CI PASS | Procedural effects/music, minimap, pause lifecycle, weather rain ambience and expanded weather menu. Runtime audio/visual review remains. |
-| 10. Modes and Progression | IMPLEMENTED + CI PASS | Single Race, Time Trial, Championship, Endless, per-mode records, unlock masks and persistent save data. Additional race formats remain. |
+| 10. Modes and Progression | IMPLEMENTED + CI PASS | Single Race, Sprint, Time Trial, Championship, Endless, per-mode records, unlock masks and persistent save data. Elimination and Drift Challenge remain. |
 | 11. Advanced Expansion | ACTIVE — PARTIAL IMPLEMENTATION + RESEARCH | Five weather/time presets, rain handling/audio, day/night rendering, fourth vehicle, sixth paint, multiplayer packet protocol and UDS transport prototype, plus vehicle/track/race-format feasibility. Playable multiplayer/lobby integration, fifth circuit and further race formats remain. |
 | 12. Release Certification | NOT STARTED | Consolidated emulator and physical hardware testing, frame pacing, memory, stereo, licensing and release documentation. |
 
