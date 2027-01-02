@@ -33,4 +33,22 @@ if "C3D_FogGasMode(GPU_NO_FOG" not in reset or \
    reset_before_road > road or reset_after_road < road or reset_after_road > world:
     raise SystemExit("Explicit no-fog and clean PICA state are not established before world rendering")
 
+
+# Laguna terrain must refine corridor-adjacent parcels instead of dropping
+# every coarse cell. The 12 m stopping threshold yields roughly 9 m leaf cells
+# from the existing 33–36 m grid and keeps the mesh within its fixed budget.
+environment = (ROOT / "source/environment.c").read_text(encoding="utf-8")
+if "static void add_adaptive_laguna_terrain_cell(" not in environment:
+    raise SystemExit("Adaptive Laguna ground-cell refinement is missing")
+if "add_adaptive_laguna_terrain_cell(\n                x0, z0, x1, z1, row * 37u + column);" not in environment:
+    raise SystemExit("Laguna terrain does not use adaptive ground-cell refinement")
+if "if (width <= 12.0f)" not in environment:
+    raise SystemExit("Adaptive Laguna ground refinement threshold changed unexpectedly")
+if "if (terrain_cell_near_track(x0, z0, x1, z1))\n                continue;" in environment:
+    raise SystemExit("Laguna terrain still discards entire coarse corridor parcels")
+
+if "#define STATIC_SHADOW_WIDTH 512u" not in source or \
+   "#define STATIC_SHADOW_HEIGHT 512u" not in source:
+    raise SystemExit("Static shadow bake is not using the 512x512 3DS-friendly map")
+
 print("Scene visibility audit passed: fog is disabled before all scene draws and environment/player/NPC draw paths remain present.")
