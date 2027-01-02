@@ -1058,7 +1058,11 @@ static void update_car_shadow_map(const TrackPose* player_pose)
         player_pose->position[1],
         player_pose->position[2],
         1.0f);
-    const C3D_FVec light_up = FVec4_New(0.0f, 1.0f, 0.0f, 0.0f);
+    const C3D_FVec light_up = FVec4_New(
+        player_pose->forward[0],
+        player_pose->forward[1],
+        player_pose->forward[2],
+        0.0f);
     C3D_Mtx light_view;
     C3D_Mtx light_projection;
     Mtx_LookAt(&light_view, light_position, target_position, light_up, false);
