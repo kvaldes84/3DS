@@ -1488,14 +1488,29 @@ static void update_car_shadow_map(const TrackPose* player_pose)
    leak into the general vertex-colour scene pipeline. */
 static void render_restore_scene_state(void)
 {
+    /* Citro2D and the shadow/road passes share PICA200 state with this
+       renderer. Restore the complete opaque-scene baseline, not just the
+       depth/fog/shadow switches. Citro2D also configures TEV stages 4 and 5;
+       reset all six stages so its fade combiner cannot leak into 3D draws. */
     C3D_FragOpMode(GPU_FRAGOPMODE_GL);
+    C3D_FragOpShadow(0.0f, 1.0f);
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+    C3D_EarlyDepthTest(false, GPU_EARLYDEPTH_GREATER, 0);
     C3D_CullFace(GPU_CULL_NONE);
+    C3D_StencilTest(false, GPU_ALWAYS, 0, 0xFF, 0);
+    C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
+    C3D_AlphaTest(false, GPU_ALWAYS, 0);
+    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+                   GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
+                   GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
     C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
     C3D_FogLutBind(NULL);
     C3D_LightEnvBind(NULL);
     C3D_TexShadowParams(false, 0.0f);
+
+    for (int stage = 0; stage < 6; stage++)
+        C3D_TexEnvInit(C3D_GetTexEnv(stage));
 }
 
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
