@@ -1,6 +1,6 @@
 ; ArcadeRacer road shader with PICA200 shadow compare and bump lighting.
 ; v0 = position, v1 = baked vertex albedo, v2 = asphalt/normal UV,
-; v3 = world normal, v4 = track-space shadow UV and depth.
+; v3 = world normal, v4 = global light-space shadow UV and depth.
 
 .fvec projection[4], modelView[4]
 
