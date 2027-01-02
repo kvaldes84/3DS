@@ -114,6 +114,9 @@ jobs:
       - name: Validate cached NPC render poses
         run: python3 tools/audit_npc_render_pose_cache.py
 
+      - name: Validate partial renderer initialization cleanup
+        run: python3 tools/audit_renderer_lifecycle.py
+
   build:
     name: Build .3dsx and Homebrew Launcher package
     needs: audit-nsx
