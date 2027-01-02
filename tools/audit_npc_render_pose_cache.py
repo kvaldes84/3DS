@@ -36,6 +36,15 @@ if transform.count("track_sample(") != 1:
     raise SystemExit("NPC car transform must sample exactly one pose per visible opponent")
 if "npc_render_poses[npc_index]" not in transform:
     raise SystemExit("NPC car transform does not populate the shared pose cache")
+mesh_transform = function_body(
+    "static void transform_npc_mesh(",
+    "static void update_npc_car_transforms(",
+)
+if any(token in mesh_transform for token in ("fmodf(", "cosf(", "sinf(")):
+    raise SystemExit("NPC mesh animation trigonometry is still repeated inside each mesh transform")
+if "const NpcMeshTransform animation" not in transform or \
+   transform.count("&animation") != 2:
+    raise SystemExit("Full and shadow LOD meshes do not share one NPC animation transform")
 if "if (!use_lod && distance_from_player <= SHADOW_CAR_RANGE)" not in transform:
     raise SystemExit("Distant full-detail opponents still receive unnecessary shadow-LOD transforms")
 if "npc_render_pose_valid[npc_index] = false;" not in transform or \

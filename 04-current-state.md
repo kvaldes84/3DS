@@ -69,7 +69,7 @@
 
 ### Opponent LOD and performance
 
-- Each visible opponent's interpolated track pose is calculated once per rendered frame and shared by its animated car mesh and contact-shadow geometry. The player's track pose is also sampled once and shared by car transformation, speed effects, shadow generation and both stereo-eye camera builds. This removes repeated binary-search track lookups and vector normalization without changing simulation, model geometry, shadow geometry or stereo separation. Full-detail opponents outside the dynamic shadow radius also skip the otherwise-unused low-detail shadow-mesh transform and cache flush.
+- Each visible opponent's interpolated track pose is calculated once per rendered frame and shared by its animated car mesh and contact-shadow geometry. The player's track pose is also sampled once and shared by car transformation, speed effects, shadow generation and both stereo-eye camera builds. This removes repeated binary-search track lookups and vector normalization without changing simulation, model geometry, shadow geometry or stereo separation. Full-detail opponents outside the dynamic shadow radius also skip the otherwise-unused low-detail shadow-mesh transform and cache flush. When a nearby full-detail opponent needs both meshes, wheel, steering and headlight-pod trigonometry is calculated once and shared by the full and shadow LOD transforms.
 
 - Full NSX mesh: 10,010 vertices / 6,949 triangles.
 - Far NSX LOD: 3,499 vertices / 3,591 triangles (about 65% fewer vertices and 48% fewer triangles).
