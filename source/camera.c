@@ -93,13 +93,15 @@ void camera_update(const float target_position[3],
     }
 }
 
-void camera_build_follow_view_projection(C3D_Mtx* output,
-                                         float eye_offset,
-                                         float aspect_ratio,
-                                         const float target_position[3],
-                                         const float forward_direction[3])
+void camera_build_follow_matrices(C3D_Mtx* projection_output,
+                                   C3D_Mtx* view_output,
+                                   float eye_offset,
+                                   float aspect_ratio,
+                                   const float target_position[3],
+                                   const float forward_direction[3])
 {
-    if (output == NULL || target_position == NULL || forward_direction == NULL)
+    if (projection_output == NULL || view_output == NULL ||
+        target_position == NULL || forward_direction == NULL)
         return;
 
     if (camera_has_state)
@@ -167,12 +169,9 @@ void camera_build_follow_view_projection(C3D_Mtx* output,
     );
     const C3D_FVec up = FVec4_New(up_x, up_y, up_z, 0.0f);
 
-    C3D_Mtx view;
-    C3D_Mtx projection;
-
-    Mtx_LookAt(&view, position, target, up, false);
+    Mtx_LookAt(view_output, position, target, up, false);
     Mtx_PerspStereoTilt(
-        &projection,
+        projection_output,
         C3D_AngleFromDegrees(definition->field_of_view + camera_speed_ratio * 6.0f),
         aspect_ratio,
         0.1f,
@@ -181,6 +180,21 @@ void camera_build_follow_view_projection(C3D_Mtx* output,
         definition->stereo_focus,
         false
     );
+}
 
+void camera_build_follow_view_projection(C3D_Mtx* output,
+                                         float eye_offset,
+                                         float aspect_ratio,
+                                         const float target_position[3],
+                                         const float forward_direction[3])
+{
+    if (output == NULL)
+        return;
+
+    C3D_Mtx projection;
+    C3D_Mtx view;
+    camera_build_follow_matrices(&projection, &view, eye_offset,
+                                 aspect_ratio, target_position,
+                                 forward_direction);
     Mtx_Multiply(output, &projection, &view);
 }

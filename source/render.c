@@ -10,6 +10,7 @@
 #include "npc.h"
 #include "environment.h"
 #include "vshader_shbin.h"
+#include "road_shbin.h"
 #include "input.h"
 #include "../assets/source/vehicles/nsx/nsx_model.h"
 
@@ -29,6 +30,14 @@ typedef struct
     float texcoord[2];
 } RenderVertex;
 
+typedef struct
+{
+    float position[3];
+    float color[4];
+    float texcoord[2];
+    float normal[3];
+} RoadVertex;
+
 static RenderVertex scene_vertices[MAX_SCENE_VERTICES];
 static size_t scene_vertex_count = 0;
 static size_t player_car_vertex_start = 0;
@@ -43,12 +52,25 @@ static bool headlights_on = false;
 static NpcColor player_car_color = NPC_COLOR_RED;
 static size_t player_shadow_vertex_start = 0;
 static size_t player_shadow_vertex_count = 0;
-static RenderVertex* track_vertex_buffer = NULL;
+static RoadVertex* track_vertex_buffer = NULL;
 static size_t track_vertex_count = 0;
 static RenderVertex* environment_vertex_buffer = NULL;
 static size_t environment_vertex_count = 0;
 static C3D_Tex asphalt_texture;
 static bool asphalt_texture_ready = false;
+static C3D_Tex asphalt_normal_texture;
+static bool asphalt_normal_texture_ready = false;
+
+static DVLB_s* road_vertex_shader = NULL;
+static shaderProgram_s road_shader_program;
+static bool road_shader_ready = false;
+static int road_projection_location = -1;
+static int road_model_view_location = -1;
+static C3D_AttrInfo road_attributes;
+static C3D_LightEnv road_light_env;
+static C3D_Light road_light;
+static C3D_LightLut road_phong_lut;
+static bool road_light_ready = false;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
@@ -769,11 +791,12 @@ static void update_speed_effects(const TrackPose* pose,
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
 {
     C3D_Mtx view_projection;
+    C3D_Mtx view;
+    C3D_Mtx projection;
 
     /* Citro2D changes active GPU state. Restore the 3D pipeline for each eye. */
     C3D_BindProgram(&shader_program);
     C3D_SetAttrInfo(&render_attributes);
-    C3D_SetBufInfo(&render_buffers);
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
@@ -781,31 +804,60 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     if (!vehicle_get_track_pose(&player_pose))
         return;
 
-    camera_build_follow_view_projection(
-        &view_projection,
+    camera_build_follow_matrices(
+        &projection,
+        &view,
         eye_offset,
         C3D_AspectRatioTop,
         player_pose.position,
         player_pose.forward
     );
+    Mtx_Multiply(&view_projection, &projection, &view);
 
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
     C3D_FrameDrawOn(target);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location, &view_projection);
+
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
+    C3D_TexEnv* road_lighting = C3D_GetTexEnv(1);
+    C3D_TexEnv* road_specular = C3D_GetTexEnv(2);
 
-
-    /* Textured road and shoulders are drawn first. Depth testing keeps the
-       surrounding scene correctly layered over the road where geometry meets. */
+    /* PICA200's dedicated bump unit perturbs the asphalt normal using the
+       second texture unit. The road is still one draw call per eye. */
+    C3D_BindProgram(&road_shader_program);
+    C3D_SetAttrInfo(&road_attributes);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, road_projection_location,
+                     &projection);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, road_model_view_location, &view);
     C3D_TexBind(0, &asphalt_texture);
+    C3D_TexBind(1, &asphalt_normal_texture);
+    C3D_LightEnvBind(&road_light_env);
+
     C3D_TexEnvSrc(environment, C3D_Both,
                   GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
+    C3D_TexEnvSrc(road_lighting, C3D_Both,
+                  GPU_PREVIOUS, GPU_FRAGMENT_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(road_lighting, C3D_Both, GPU_MODULATE);
+    C3D_TexEnvSrc(road_specular, C3D_Both,
+                  GPU_PREVIOUS, GPU_FRAGMENT_SECONDARY_COLOR, 0);
+    C3D_TexEnvFunc(road_specular, C3D_Both, GPU_ADD);
+
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, track_vertex_buffer,
-                sizeof(RenderVertex), 3, 0x210);
+                sizeof(RoadVertex), 4, 0x3210);
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count);
+
+    /* Restore the lightweight vertex-colour path for the world and cars. */
+    C3D_LightEnvBind(NULL);
+    C3D_TexEnvInit(road_lighting);
+    C3D_TexEnvInit(road_specular);
+    C3D_BindProgram(&shader_program);
+    C3D_SetAttrInfo(&render_attributes);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location,
+                     &view_projection);
+    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
 
     /* Permanent circuit terrain, facilities and trackside assets. */
     C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
@@ -926,10 +978,60 @@ bool render_init(void)
     if (view_projection_location < 0)
         return false;
 
+    road_vertex_shader = DVLB_ParseFile((u32*)road_shbin, road_shbin_size);
+    if (road_vertex_shader == NULL)
+        return false;
+
+    shaderProgramInit(&road_shader_program);
+    road_shader_ready = true;
+    shaderProgramSetVsh(&road_shader_program, &road_vertex_shader->DVLE[0]);
+    road_projection_location = shaderInstanceGetUniformLocation(
+        road_shader_program.vertexShader, "projection");
+    road_model_view_location = shaderInstanceGetUniformLocation(
+        road_shader_program.vertexShader, "modelView");
+    if (road_projection_location < 0 || road_model_view_location < 0)
+        return false;
+
+    AttrInfo_Init(&road_attributes);
+    AttrInfo_AddLoader(&road_attributes, 0, GPU_FLOAT, 3);
+    AttrInfo_AddLoader(&road_attributes, 1, GPU_FLOAT, 4);
+    AttrInfo_AddLoader(&road_attributes, 2, GPU_FLOAT, 2);
+    AttrInfo_AddLoader(&road_attributes, 3, GPU_FLOAT, 3);
+
     AttrInfo_Init(&render_attributes);
     AttrInfo_AddLoader(&render_attributes, 0, GPU_FLOAT, 3);
     AttrInfo_AddLoader(&render_attributes, 1, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&render_attributes, 2, GPU_FLOAT, 2);
+
+    /* A matte directional lighting setup drives the PICA200 bump unit.
+       The road keeps its baked albedo while the normal map adds small-scale
+       surface relief; no extra post-process or shadow pass is involved. */
+    static const C3D_Material road_material =
+    {
+        { 0.46f, 0.46f, 0.48f },
+        { 0.68f, 0.68f, 0.70f },
+        { 0.12f, 0.12f, 0.13f },
+        { 0.00f, 0.00f, 0.00f },
+        { 0.00f, 0.00f, 0.00f }
+    };
+    C3D_LightEnvInit(&road_light_env);
+    C3D_LightEnvMaterial(&road_light_env, &road_material);
+    C3D_LightEnvAmbient(&road_light_env, 0.62f, 0.62f, 0.66f);
+    LightLut_Phong(&road_phong_lut, 8);
+    C3D_LightEnvLut(&road_light_env, GPU_LUT_D0,
+                    GPU_LUTINPUT_LN, false, &road_phong_lut);
+    C3D_LightEnvBumpMode(&road_light_env, GPU_BUMP_AS_TANG);
+    C3D_LightEnvBumpSel(&road_light_env, 1);
+    C3D_LightEnvBumpNormalZ(&road_light_env, true);
+    if (C3D_LightInit(&road_light, &road_light_env) < 0)
+        return false;
+    road_light_ready = true;
+    C3D_LightDiffuse(&road_light, 0.78f, 0.78f, 0.82f);
+    C3D_LightSpecular0(&road_light, 0.14f, 0.14f, 0.16f);
+    C3D_LightSpecular1(&road_light, 0.0f, 0.0f, 0.0f);
+    C3D_LightTwoSideDiffuse(&road_light, true);
+    C3D_FVec road_light_position = FVec4_New(-0.36f, 0.86f, 0.36f, 0.0f);
+    C3D_LightPosition(&road_light, &road_light_position);
 
     camera_init();
     if (!track_init())
@@ -965,20 +1067,68 @@ bool render_init(void)
     if (track_mesh == NULL || track_vertex_count == 0)
         return false;
 
-    track_vertex_buffer = (RenderVertex*)linearAlloc(
-        track_vertex_count * sizeof(RenderVertex));
+    if ((track_vertex_count % 3u) != 0u)
+        return false;
+
+    track_vertex_buffer = (RoadVertex*)linearAlloc(
+        track_vertex_count * sizeof(RoadVertex));
     if (track_vertex_buffer == NULL)
         return false;
 
-    for (size_t i = 0; i < track_vertex_count; i++)
+    /* The track mesh is a triangle list. Build one stable, upward-facing
+       world normal per triangle for the road light-environment shader. */
+    for (size_t i = 0; i < track_vertex_count; i += 3u)
     {
-        memcpy(&track_vertex_buffer[i], &track_mesh[i], sizeof(RenderVertex));
+        const TrackVertex* a = &track_mesh[i + 0u];
+        const TrackVertex* b = &track_mesh[i + 1u];
+        const TrackVertex* c = &track_mesh[i + 2u];
+        const float abx = b->position[0] - a->position[0];
+        const float aby = b->position[1] - a->position[1];
+        const float abz = b->position[2] - a->position[2];
+        const float acx = c->position[0] - a->position[0];
+        const float acy = c->position[1] - a->position[1];
+        const float acz = c->position[2] - a->position[2];
+        float nx = aby * acz - abz * acy;
+        float ny = abz * acx - abx * acz;
+        float nz = abx * acy - aby * acx;
+        const float normal_length = sqrtf(nx * nx + ny * ny + nz * nz);
+        if (normal_length > 0.0001f)
+        {
+            nx /= normal_length;
+            ny /= normal_length;
+            nz /= normal_length;
+        }
+        else
+        {
+            nx = 0.0f;
+            ny = 1.0f;
+            nz = 0.0f;
+        }
+        if (ny < 0.0f)
+        {
+            nx = -nx;
+            ny = -ny;
+            nz = -nz;
+        }
+
+        for (unsigned vertex = 0; vertex < 3u; vertex++)
+        {
+            const TrackVertex* source = &track_mesh[i + vertex];
+            RoadVertex* output = &track_vertex_buffer[i + vertex];
+            memcpy(output->position, source->position,
+                   sizeof(output->position));
+            memcpy(output->color, source->color, sizeof(output->color));
+            memcpy(output->texcoord, source->texcoord,
+                   sizeof(output->texcoord));
+            output->normal[0] = nx;
+            output->normal[1] = ny;
+            output->normal[2] = nz;
+        }
     }
-    /* CPU writes to linearAlloc memory must be visible to PICA200 before
-       the vertex buffer is submitted for GPU rendering. */
+
     GSPGPU_FlushDataCache(
         track_vertex_buffer,
-        (u32)(track_vertex_count * sizeof(RenderVertex)));
+        (u32)(track_vertex_count * sizeof(RoadVertex)));
 
     if (!C3D_TexInit(&asphalt_texture, 128, 128, GPU_RGB565))
         return false;
@@ -1019,6 +1169,57 @@ bool render_init(void)
     C3D_TexFlush(&asphalt_texture);
     C3D_TexSetFilter(&asphalt_texture, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&asphalt_texture, GPU_REPEAT, GPU_REPEAT);
+
+    if (!C3D_TexInit(&asphalt_normal_texture, 128, 128, GPU_RGB8))
+        return false;
+    asphalt_normal_texture_ready = true;
+
+    /* A subtle seamless tangent-space normal map adds asphalt aggregate and
+       fine surface relief. Pixels are written in PICA200's 8x8 Morton layout. */
+    u8* normal_pixels = (u8*)asphalt_normal_texture.data;
+    for (unsigned y = 0; y < 128; y++)
+    {
+        for (unsigned x = 0; x < 128; x++)
+        {
+            const float u = (float)x / 128.0f;
+            const float v = (float)y / 128.0f;
+            const float phase_u = 6.28318530718f * 14.0f * u +
+                0.8f * sinf(6.28318530718f * 4.0f * v);
+            const float phase_v = 6.28318530718f * 9.0f * v +
+                0.6f * sinf(6.28318530718f * 5.0f * u);
+            const float dh_du =
+                0.02f * 6.28318530718f * 14.0f * cosf(phase_u) +
+                0.012f * 0.6f * 6.28318530718f * 5.0f *
+                    cosf(phase_v) * cosf(6.28318530718f * 5.0f * u);
+            const float dh_dv =
+                0.02f * 0.8f * 6.28318530718f * 4.0f *
+                    cosf(phase_u) * cosf(6.28318530718f * 4.0f * v) +
+                0.012f * 6.28318530718f * 9.0f * cosf(phase_v);
+            float nx = -dh_du * 0.18f;
+            float ny = -dh_dv * 0.18f;
+            float nz = 1.0f;
+            const float length = sqrtf(nx * nx + ny * ny + nz * nz);
+            nx /= length;
+            ny /= length;
+            nz /= length;
+
+            const unsigned morton =
+                (x & 1u) | ((y & 1u) << 1) |
+                ((x & 2u) << 1) | ((y & 2u) << 2) |
+                ((x & 4u) << 2) | ((y & 4u) << 3);
+            const unsigned block = (y >> 3) * 16u + (x >> 3);
+            const size_t pixel = (size_t)(block * 64u + morton) * 3u;
+            normal_pixels[pixel + 0u] =
+                (u8)((nx * 0.5f + 0.5f) * 255.0f);
+            normal_pixels[pixel + 1u] =
+                (u8)((ny * 0.5f + 0.5f) * 255.0f);
+            normal_pixels[pixel + 2u] =
+                (u8)((nz * 0.5f + 0.5f) * 255.0f);
+        }
+    }
+    C3D_TexFlush(&asphalt_normal_texture);
+    C3D_TexSetFilter(&asphalt_normal_texture, GPU_LINEAR, GPU_LINEAR);
+    C3D_TexSetWrap(&asphalt_normal_texture, GPU_REPEAT, GPU_REPEAT);
 
     if (!build_player_car() || scene_vertex_count == 0)
         return false;
@@ -1120,6 +1321,11 @@ void render_exit(void)
         C3D_TexDelete(&asphalt_texture);
         asphalt_texture_ready = false;
     }
+    if (asphalt_normal_texture_ready)
+    {
+        C3D_TexDelete(&asphalt_normal_texture);
+        asphalt_normal_texture_ready = false;
+    }
 
     if (npc_vertex_buffer != NULL)
     {
@@ -1150,6 +1356,23 @@ void render_exit(void)
     {
         linearFree(vertex_buffer);
         vertex_buffer = NULL;
+    }
+
+    if (road_light_ready)
+    {
+        C3D_LightEnvBind(NULL);
+        road_light_ready = false;
+    }
+
+    if (road_shader_ready)
+    {
+        shaderProgramFree(&road_shader_program);
+        road_shader_ready = false;
+    }
+    if (road_vertex_shader != NULL)
+    {
+        DVLB_Free(road_vertex_shader);
+        road_vertex_shader = NULL;
     }
 
     if (shader_ready)
