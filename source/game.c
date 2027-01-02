@@ -6,6 +6,7 @@
 
 #include "audio.h"
 #include "camera.h"
+#include "collision.h"
 #include "hud.h"
 #include "input.h"
 #include "menu.h"
@@ -71,6 +72,7 @@ bool game_init(void)
     vehicle_init();
     npc_init();
     npc_initialized = true;
+    collision_init();
 
     if (audio_ready)
         audio_start_race();
@@ -119,10 +121,11 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
     {
         vehicle_update(input_get_state(), GAME_FIXED_STEP);
         npc_update(GAME_FIXED_STEP);
+        collision_update(GAME_FIXED_STEP);
 
         float collision_intensity = 0.0f;
         float collision_pan = 0.0f;
-        if (npc_consume_player_collision_event(
+        if (collision_consume_event(
                 &collision_intensity, &collision_pan) && audio_ready)
             audio_play_collision(collision_intensity, collision_pan);
 
@@ -157,6 +160,7 @@ void game_exit(void)
 {
     if (npc_initialized)
     {
+        collision_exit();
         npc_exit();
         npc_initialized = false;
     }

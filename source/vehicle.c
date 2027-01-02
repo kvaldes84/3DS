@@ -240,6 +240,58 @@ void vehicle_update(const InputState* input, float delta_time)
         fmodf(player_vehicle.distance, track_length);
 }
 
+void vehicle_apply_collision(float delta_forward_speed,
+                             float delta_lateral_speed,
+                             float heading_impulse,
+                             float distance_correction,
+                             float lateral_correction)
+{
+    const float course_angle = clampf(
+        player_vehicle.heading_angle - player_vehicle.slip_angle,
+        -1.20f, 1.20f);
+    float forward_speed =
+        player_vehicle.speed * cosf(course_angle) + delta_forward_speed;
+    float lateral_speed =
+        player_vehicle.speed * sinf(course_angle) + delta_lateral_speed;
+
+    if (forward_speed < 0.0f)
+        forward_speed = 0.0f;
+
+    float new_speed = sqrtf(
+        forward_speed * forward_speed + lateral_speed * lateral_speed);
+    if (new_speed > VEHICLE_MAX_SPEED)
+    {
+        const float scale = VEHICLE_MAX_SPEED / new_speed;
+        forward_speed *= scale;
+        lateral_speed *= scale;
+        new_speed = VEHICLE_MAX_SPEED;
+    }
+
+    player_vehicle.speed = new_speed;
+    player_vehicle.lateral_speed = lateral_speed;
+    const float new_course = atan2f(lateral_speed,
+                                    fmaxf(forward_speed, 0.01f));
+    player_vehicle.heading_angle = wrap_angle(
+        new_course + player_vehicle.slip_angle + heading_impulse);
+    player_vehicle.yaw_rate = clampf(
+        player_vehicle.yaw_rate + heading_impulse * 4.0f,
+        -4.0f, 4.0f);
+    player_vehicle.distance += distance_correction;
+    player_vehicle.lateral_offset += lateral_correction;
+
+    const float track_length = track_get_length();
+    if (track_length > 0.0f && player_vehicle.distance >= 0.0f)
+    {
+        player_vehicle.lap =
+            (uint32_t)(player_vehicle.distance / track_length) + 1u;
+        player_vehicle.lap_distance =
+            fmodf(player_vehicle.distance, track_length);
+    }
+
+    player_vehicle.drift_amount = clampf(
+        fabsf(player_vehicle.slip_angle) / 0.38f, 0.0f, 1.0f);
+}
+
 const VehicleState* vehicle_get_state(void)
 {
     return &player_vehicle;

@@ -14,7 +14,7 @@ This log records implementation progress against `05-master-roadmap.md`. The roa
 | 0 | Integrated Baseline | AUDITED | Repository, main, 31 prior stacked draft PRs, CI, artifacts, source tree, build rules and current implementation inspected. Integration/merge review remains open. |
 | 1 | Architecture | IMPLEMENTED + CI PASS | Game-state manager and high-resolution diagnostics implemented. Architecture/performance audits, all existing source audits, clean devkitPro build and all three artifacts passed in workflow #53257726963. Consolidated runtime verification remains pending. |
 | 2 | Vehicle Dynamics | IMPLEMENTED + CI PASS | Grip-limited dynamic bicycle model, independent heading, slip angle, handbrake drift, surface grip and grade gravity implemented. Production vehicle.c host tests, all audits and clean devkitPro build passed in workflow #53258124314. Runtime tuning remains pending. |
-| 3 | Collisions | PARTIAL | Player/NPC contact detection exists for audio; physical impact response, barriers and recovery need a dedicated system. |
+| 3 | Collisions | IN PROGRESS | Dedicated SAT-based collision subsystem is being added for player/NPC and NPC/NPC contact, mass-weighted impact impulses, one-shot collision events, shoulder recovery and outer barrier response. Host tests and CI integration are pending. |
 | 4 | Race Framework | PARTIAL | Closed-loop lap distance and a starting formation exist; countdown, checkpoints, race timing, finish, standings/results and restart flow remain. |
 | 5 | Opponent AI | PARTIAL | Seven opponents, pace profiles, lane selection, passing, defensive line choices and collision-aware following exist; robust racing-line planning, braking and recovery remain. |
 | 6 | Vehicle Platform | PARTIAL | One selectable NSX with paint variants exists. Generalized vehicle definitions, three selectable vehicles and customization remain. |
@@ -93,3 +93,16 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 - Artifacts: `ArcadeRacer-build` 18449343988; `ArcadeRacer-SD-Package` 18450205144; `PICA200-ShadowMap-Probe` 18449905723.
 - The build emitted two linker metadata warnings from the toolchain's `crtn.o`; no project C compilation errors were reported.
 - Stage 2 implementation/CI acceptance is complete; runtime tuning is still pending.
+
+
+## Stage 3 — Collision system implementation
+
+- Added a dedicated `collision.c/h` subsystem; it runs after player and NPC movement on each fixed simulation step.
+- Vehicle contact uses oriented rectangles and the separating-axis theorem in track-relative coordinates. The player's independent body heading rotates its collision box.
+- Closing contacts receive restitution impulses and mass-weighted penetration correction. Player and NPC state remain encapsulated behind `vehicle_apply_collision` and `npc_apply_collision`.
+- NPC-to-NPC contacts now receive collision response as well as player-to-NPC contacts.
+- Road shoulders apply gradual inward damping; the outer shoulder edge is a hard barrier envelope with speed loss, lateral rebound, heading response and a latched impact event.
+- Collision events are aggregated and consumed once by the game manager, which forwards them to the existing collision audio channel.
+- Removed the previous NPC-only audio contact detector to avoid duplicate collision ownership.
+- Added a host collision test harness and CI source audit. Validation is pending.
+- Visible wall/guardrail geometry will be aligned with the same barrier data during Stage 7 track production. Final runtime feel remains deferred to consolidated verification.

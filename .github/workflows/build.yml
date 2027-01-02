@@ -137,6 +137,14 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c tests/vehicle_dynamics_test.c -lm -o /tmp/vehicle_dynamics_test
           /tmp/vehicle_dynamics_test
 
+      - name: Test production collision system
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/collision.c tests/collision_test.c -lm -o /tmp/collision_test
+          /tmp/collision_test
+
+      - name: Audit collision subsystem integration
+        run: python3 tools/audit_collision_system.py
+
       - name: Validate partial renderer initialization cleanup
         run: python3 tools/audit_renderer_lifecycle.py
 

@@ -29,5 +29,10 @@ void vehicle_init(void);
 void vehicle_update(const InputState* input, float delta_time);
 const VehicleState* vehicle_get_state(void);
 bool vehicle_get_track_pose(TrackPose* pose);
+void vehicle_apply_collision(float delta_forward_speed,
+                             float delta_lateral_speed,
+                             float heading_impulse,
+                             float distance_correction,
+                             float lateral_correction);
 
 #endif

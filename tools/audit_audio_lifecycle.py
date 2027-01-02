@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 audio_c = (ROOT / "source/audio.c").read_text()
 audio_h = (ROOT / "source/audio.h").read_text()
 npc_c = (ROOT / "source/npc.c").read_text()
+collision_c = (ROOT / "source/collision.c").read_text()
 npc_h = (ROOT / "source/npc.h").read_text()
 game_c = (ROOT / "source/game.c").read_text()
 
@@ -35,23 +36,25 @@ for token in required_audio:
 if "audio_play_collision(float intensity, float pan);" not in audio_h:
     raise SystemExit("Collision sound API is missing from audio.h")
 
-required_npc = (
-    "npc_player_contact",
-    "update_player_contact_events",
-    "npc_consume_player_collision_event",
-    "NPC_PLAYER_CONTACT_LONGITUDINAL",
-    "NPC_PLAYER_CONTACT_LATERAL",
-)
-for token in required_npc:
-    if token not in npc_c:
-        raise SystemExit(f"Player/NPC contact event is missing: {token}")
+if "npc_apply_collision" not in npc_c or \
+   "impact_lateral_speed" not in npc_h:
+    raise SystemExit("NPC collision response API is missing")
 
-if "npc_consume_player_collision_event" not in npc_h:
-    raise SystemExit("NPC contact event API is missing from npc.h")
+for token in (
+    "obb_overlap",
+    "collision_update",
+    "collision_consume_event",
+    "vehicle_apply_collision",
+    "npc_apply_collision",
+    "barrier_contact_side",
+):
+    if token not in collision_c:
+        raise SystemExit(f"Collision subsystem is missing: {token}")
 
-if "npc_consume_player_collision_event" not in game_c or \
+if "collision_update(GAME_FIXED_STEP)" not in game_c or \
+   "collision_consume_event(" not in game_c or \
    "audio_play_collision(collision_intensity, collision_pan)" not in game_c:
-    raise SystemExit("The fixed-step game update does not forward collision events to audio")
+    raise SystemExit("The fixed-step game loop does not forward collision events to audio")
 
 exit_start = audio_c.index("void audio_exit(void)")
 ndsp_exit = audio_c.index("ndspExit()", exit_start)

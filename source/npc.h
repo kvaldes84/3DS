@@ -24,6 +24,7 @@ typedef struct
     float lateral_offset;
     float speed;
     float steering;
+    float impact_lateral_speed;
     bool braking;
     NpcColor color;
 } NpcState;
@@ -34,7 +35,10 @@ void npc_exit(void);
 const NpcState* npc_get_states(void);
 size_t npc_get_count(void);
 unsigned npc_get_player_position(void);
-bool npc_consume_player_collision_event(float* out_intensity,
-                                        float* out_pan);
+void npc_apply_collision(size_t index,
+                         float delta_forward_speed,
+                         float delta_lateral_speed,
+                         float distance_correction,
+                         float lateral_correction);
 
 #endif

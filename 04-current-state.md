@@ -311,3 +311,12 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Artifacts: `ArcadeRacer-build` 18449343988; `ArcadeRacer-SD-Package` 18450205144; `PICA200-ShadowMap-Probe` 18449905723 (expire 2027-01-16).
 - Linker emitted two existing devkitPro `crtn.o` executable-stack metadata warnings; no C compilation errors were reported.
 - Runtime handling, visual drift quality, stereo and physical performance remain for consolidated final verification.
+
+
+## Stage 3 collision system underway
+
+- Dedicated OBB/SAT collision subsystem added for player/opponent and opponent/opponent contacts.
+- Added closing-speed impulses, positional separation, one-shot collision event aggregation and collision audio forwarding.
+- Added shoulder-edge recovery and an outer shoulder barrier response.
+- Removed the old NPC-owned collision-audio detector so contact handling has one owner.
+- Host collision tests and CI validation are being added. Runtime impact feel and visible barrier alignment remain pending.

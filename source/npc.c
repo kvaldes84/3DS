@@ -11,8 +11,6 @@
 #define NPC_PASSING_CLEARANCE 2.55f
 #define NPC_COLLISION_GAP 6.0f
 #define NPC_CORNER_APEX_OFFSET 0.65f
-#define NPC_PLAYER_CONTACT_LONGITUDINAL 4.4f
-#define NPC_PLAYER_CONTACT_LATERAL 1.9f
 
 typedef struct
 {
@@ -77,10 +75,6 @@ static const float grid_lateral[NPC_OPPONENT_COUNT] =
 
 static NpcState opponents[NPC_OPPONENT_COUNT];
 static NpcBehaviorState npc_behavior[NPC_OPPONENT_COUNT];
-static bool npc_player_contact[NPC_OPPONENT_COUNT];
-static bool player_collision_pending;
-static float player_collision_intensity;
-static float player_collision_pan;
 static bool npc_ready;
 
 static float clampf(float value, float minimum, float maximum)
@@ -90,54 +84,6 @@ static float clampf(float value, float minimum, float maximum)
     if (value > maximum)
         return maximum;
     return value;
-}
-
-static void update_player_contact_events(void)
-{
-    const VehicleState* player = vehicle_get_state();
-    const float track_length = track_get_length();
-    if (player == NULL || track_length <= 0.0f)
-        return;
-
-    for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
-    {
-        float relative_distance = opponents[i].distance - player->distance;
-        relative_distance = fmodf(relative_distance, track_length);
-        if (relative_distance > track_length * 0.5f)
-            relative_distance -= track_length;
-        else if (relative_distance < -track_length * 0.5f)
-            relative_distance += track_length;
-
-        const float lateral_distance =
-            opponents[i].lateral_offset - player->lateral_offset;
-        const bool was_contact = npc_player_contact[i];
-        const float longitudinal_limit = was_contact
-            ? NPC_PLAYER_CONTACT_LONGITUDINAL + 0.4f
-            : NPC_PLAYER_CONTACT_LONGITUDINAL;
-        const float lateral_limit = was_contact
-            ? NPC_PLAYER_CONTACT_LATERAL + 0.2f
-            : NPC_PLAYER_CONTACT_LATERAL;
-        const bool contact =
-            fabsf(relative_distance) <= longitudinal_limit &&
-            fabsf(lateral_distance) <= lateral_limit;
-
-        if (contact && !was_contact)
-        {
-            const float relative_speed =
-                fabsf(opponents[i].speed - player->speed);
-            const float intensity = clampf(
-                0.28f + relative_speed / 30.0f, 0.28f, 0.90f);
-            const float pan = clampf(lateral_distance / 4.0f, -1.0f, 1.0f);
-            if (!player_collision_pending ||
-                intensity > player_collision_intensity)
-            {
-                player_collision_pending = true;
-                player_collision_intensity = intensity;
-                player_collision_pan = pan;
-            }
-        }
-        npc_player_contact[i] = contact;
-    }
 }
 
 static bool lane_is_clear(float distance, float lateral,
@@ -301,10 +247,6 @@ void npc_init(void)
 {
     memset(opponents, 0, sizeof(opponents));
     memset(npc_behavior, 0, sizeof(npc_behavior));
-    memset(npc_player_contact, 0, sizeof(npc_player_contact));
-    player_collision_pending = false;
-    player_collision_intensity = 0.0f;
-    player_collision_pan = 0.0f;
     const float track_length = track_get_length();
     if (track_length <= 0.0f)
     {
@@ -412,16 +354,36 @@ void npc_update(float delta_time)
             (0.65f + npc->speed / 45.0f * 0.35f) * delta_time;
         const float lane_step = clampf(
             lateral_error, -max_lane_step, max_lane_step);
+        const float impact_lateral_step =
+            npc->impact_lateral_speed * delta_time;
+        npc->impact_lateral_speed *= expf(-5.0f * delta_time);
         npc->lateral_offset = clampf(
-            npc->lateral_offset + lane_step,
-            -NPC_LATERAL_LIMIT, NPC_LATERAL_LIMIT);
+            npc->lateral_offset + lane_step + impact_lateral_step,
+            -NPC_LATERAL_LIMIT - 0.8f, NPC_LATERAL_LIMIT + 0.8f);
 
         npc->steering = clampf(
             lateral_error * 0.55f, -1.0f, 1.0f);
         npc->distance += npc->speed * delta_time;
     }
+}
 
-    update_player_contact_events();
+void npc_apply_collision(size_t index,
+                         float delta_forward_speed,
+                         float delta_lateral_speed,
+                         float distance_correction,
+                         float lateral_correction)
+{
+    if (!npc_ready || index >= NPC_OPPONENT_COUNT)
+        return;
+
+    NpcState* npc = &opponents[index];
+    npc->speed = clampf(npc->speed + delta_forward_speed, 0.0f, 45.0f);
+    npc->impact_lateral_speed = clampf(
+        npc->impact_lateral_speed + delta_lateral_speed, -18.0f, 18.0f);
+    npc->distance += distance_correction;
+    npc->lateral_offset = clampf(
+        npc->lateral_offset + lateral_correction,
+        -NPC_LATERAL_LIMIT - 0.8f, NPC_LATERAL_LIMIT + 0.8f);
 }
 
 void npc_exit(void)
@@ -438,23 +400,6 @@ void npc_exit(void)
 const NpcState* npc_get_states(void)
 {
     return npc_ready ? opponents : NULL;
-}
-
-bool npc_consume_player_collision_event(float* out_intensity,
-                                        float* out_pan)
-{
-    if (!player_collision_pending)
-        return false;
-
-    if (out_intensity != NULL)
-        *out_intensity = player_collision_intensity;
-    if (out_pan != NULL)
-        *out_pan = player_collision_pan;
-
-    player_collision_pending = false;
-    player_collision_intensity = 0.0f;
-    player_collision_pan = 0.0f;
-    return true;
 }
 
 size_t npc_get_count(void)
