@@ -9,7 +9,7 @@ for token in (
     "game_track_ids[GAME_CHAMPIONSHIP_ROUNDS]",
     "championship_points_table[8]",
     "game_record_championship_heat(void)",
-    "game_championship_points(position)",
+    "game_championship_points(standings[i].position)",
     "championship_heat + 1u < GAME_CHAMPIONSHIP_ROUNDS",
     "game_unload_track();",
     "game_load_track(game_track_ids[track_index])",
