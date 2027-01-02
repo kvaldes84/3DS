@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
+import json
 import math
 import pathlib
-import re
 import sys
 
 
@@ -79,22 +79,13 @@ def assert_no_polyline_intersections(points, label: str, allow_adjacent=True) ->
 
 
 def main() -> int:
-    path = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "source/track.c")
-    source = path.read_text(encoding="utf-8")
-    match = re.search(
-        r"static const TrackControlPoint laguna_seca_control_points\[\] =\s*\{(.*?)^\};",
-        source,
-        re.S | re.M,
-    )
-    if not match:
-        raise SystemExit("Laguna Seca control-point array was not found")
-
+    path = pathlib.Path(
+        sys.argv[1] if len(sys.argv) > 1
+        else "data/tracks/laguna-seca-1987-route.json")
+    route = json.loads(path.read_text(encoding="utf-8"))
     points = [
         tuple(float(value) for value in row)
-        for row in re.findall(
-            r"\{\s*(-?[0-9.]+),\s*(-?[0-9.]+),\s*(-?[0-9.]+)\s*\}",
-            match.group(1),
-        )
+        for row in route["control_points_3d"]
     ]
     if len(points) < 20:
         raise SystemExit(f"Too few Laguna control points: {len(points)}")

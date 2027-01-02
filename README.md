@@ -79,3 +79,8 @@ The race-start flow now includes vehicle selection and paint selection. The init
 - **Rally Compact** — original agile hatchback with stronger acceleration and cornering.
 
 Each vehicle has a data-driven handling profile and matching collision dimensions. Five paint colours are available for each. The two new models are generated from the original, deterministic source script `tools/asset_pipeline/generate_original_vehicle_models.py`; generated headers are produced automatically by `make` and are not committed.
+
+
+## Circuits and route authoring
+
+The initial circuit roster contains North Ridge Circuit, Long Beach 1983 and Laguna Seca 1987. Their route control points are maintained in `data/tracks/*.json`; the build generates the C arrays consumed by the runtime. Route files use metres, X/elevation/Z coordinates, an explicit map winding direction and measured target length. Run `python3 tools/track_route_pipeline.py --generate` to validate and generate the runtime header.

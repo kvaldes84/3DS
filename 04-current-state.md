@@ -390,3 +390,13 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Artifacts: `ArcadeRacer-build` 18451590537; `ArcadeRacer-SD-Package` 18450927831; `PICA200-ShadowMap-Probe` 18451262901 (expire 2027-01-16).
 - Two linker warnings originate from the toolchain's `crtn.o` missing `.note.GNU-stack`; no project compiler errors or new source warnings were reported.
 - Runtime model appearance, collision feel and vehicle balance remain for consolidated emulator verification.
+
+
+## Stage 7 — Tracks and environments (in progress)
+
+- Established JSON route source files for North Ridge Circuit, Long Beach 1983 and Laguna Seca 1987, preserving their current control points.
+- Added a deterministic route pipeline that validates coordinate consistency, winding, closed Catmull-Rom spline length, runtime sample spacing, self-intersections and elevation grade, then generates the C control-point header.
+- Changed `track.c` to consume the generated route header rather than owning the route coordinates.
+- Updated the North Ridge and Laguna Seca geometry audits to read the route source files; Long Beach audit now also checks 3D/runtime coordinate consistency.
+- Integrated route generation into `make` and CI.
+- Existing circuits and environments are not yet visually/runtime revalidated after the route-data migration. A new original desert circuit and environment remain planned within this stage.

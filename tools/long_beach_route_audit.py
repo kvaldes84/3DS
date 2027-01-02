@@ -89,6 +89,18 @@ def main(path: str) -> int:
         raise SystemExit(f"FAIL: need at least {MIN_POINTS} traced control points")
     if len(set(points)) != len(points):
         raise SystemExit("FAIL: duplicate control points")
+    runtime_points = [tuple(map(float, p))
+                      for p in data.get("control_points_3d", [])]
+    if len(runtime_points) != len(points):
+        raise SystemExit("FAIL: runtime 3D points do not match the map route")
+    if any(abs(p3[0] - p2[0]) > 0.001 or
+           abs(p3[2] - p2[1]) > 0.001
+           for p3, p2 in zip(runtime_points, points)):
+        raise SystemExit("FAIL: map route and runtime 3D route coordinates differ")
+    if data.get("road_width_m", 0.0) < 12.0:
+        raise SystemExit("FAIL: road width is below 12 m")
+    if data.get("samples_per_span", 0) < 32:
+        raise SystemExit("FAIL: runtime spline sampling density is too low")
     if any(not math.isfinite(v) for p in points for v in p):
         raise SystemExit("FAIL: non-finite route coordinate")
 

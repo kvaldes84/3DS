@@ -1,4 +1,5 @@
 #include "track.h"
+#include "generated_track_routes.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -31,42 +32,6 @@ typedef struct
  * is on the long southern straight; the northern section contains a flowing
  * S-bend. Coordinates and dimensions are metres.
  */
-static const TrackControlPoint track_control_points[] =
-{
-    {     0.00f, 0.0f,  -450.00f },
-    {   287.10f, 0.0f,  -445.65f },
-    {   402.10f, 0.0f,  -432.53f },
-    {   485.07f, 0.0f,  -410.83f },
-    {   546.34f, 0.0f,  -378.24f },
-    {   580.42f, 0.0f,  -328.46f },
-    {   593.70f, 0.0f,  -264.53f },
-    {   616.62f, 0.0f,  -190.39f },
-    {   652.81f, 0.0f,     0.00f },
-    {   675.40f, 0.0f,   208.54f },
-    {   672.85f, 0.0f,   299.80f },
-    {   641.80f, 0.0f,   363.20f },
-    {   572.97f, 0.0f,   396.67f },
-    {   472.73f, 0.0f,   400.38f },
-    {   368.61f, 0.0f,   396.51f },
-    {   280.00f, 0.0f,   410.00f },
-    {   120.00f, 0.0f,   360.00f },
-    {  -100.00f, 0.0f,   390.00f },
-    {  -270.00f, 0.0f,   440.00f },
-    {  -474.09f, 0.0f,   401.53f },
-    {  -548.02f, 0.0f,   379.40f },
-    {  -626.73f, 0.0f,   354.67f },
-    {  -676.09f, 0.0f,   301.24f },
-    {  -676.44f, 0.0f,   208.86f },
-    {  -647.19f, 0.0f,     0.00f },
-    {  -617.48f, 0.0f,  -190.66f },
-    {  -595.66f, 0.0f,  -265.40f },
-    {  -574.97f, 0.0f,  -325.38f },
-    {  -542.16f, 0.0f,  -375.34f },
-    {  -485.15f, 0.0f,  -410.89f },
-    {  -402.48f, 0.0f,  -432.94f },
-    {  -287.11f, 0.0f,  -445.68f }
-};
-
 static const TrackDefinition north_ridge_circuit =
 {
     "north_ridge_circuit",

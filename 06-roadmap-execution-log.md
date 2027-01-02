@@ -189,3 +189,23 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 ### Stage 6 implementation checkpoint
 
 The first CI attempt exposed a Makefile recipe-placement error: the nested build recipe had become attached to the procedural mesh target. This was corrected by restoring the nested make recipe to `all`. The subsequent workflow passed the complete host audit and clean 3DS build.
+
+
+## Stage 7 — Tracks and Environments
+
+**Status:** Route-data pipeline implementation underway; validation/build pending.
+
+### Changes prepared
+
+- Promoted the three existing circuit routes into structured JSON source files while preserving every existing control point.
+- Added a deterministic validator/generator for winding, finite coordinates, 2D/3D consistency, Catmull-Rom route length, sample gaps, self-intersections and elevation grade.
+- Replaced inline route arrays in `source/track.c` with a generated header.
+- Updated per-track audits to consume route JSON.
+- Added build and CI generation hooks.
+
+### Remaining Stage 7 work
+
+- Run all route audits and clean build.
+- Expand the circuit roster with an original desert course and matching environment.
+- Validate scenery extents, road-edge clearances, route-camera framing and environment mesh budgets.
+- Preserve the existing three circuits through regression tests.

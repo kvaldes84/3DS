@@ -96,6 +96,11 @@ jobs:
       - name: Validate generated NSX distance-LOD mesh
         run: python3 tools/asset_pipeline/audit_nsx_lod.py
 
+      - name: Generate and validate data-driven track routes
+        run: |
+          python3 tools/track_route_pipeline.py --generate
+          python3 tools/track_route_pipeline.py --check
+
       - name: Validate permanent circuit geometry and lap length
         run: python3 tools/track_audit.py
 
@@ -103,7 +108,7 @@ jobs:
         run: python3 tools/long_beach_route_audit.py data/tracks/long-beach-1983-route.json
 
       - name: Validate 1987 Laguna Seca route geometry
-        run: python3 tools/laguna_seca_route_audit.py source/track.c
+        run: python3 tools/laguna_seca_route_audit.py data/tracks/laguna-seca-1987-route.json
 
       - name: Audit baked and dynamic PICA shadow pipeline
         run: python3 tools/audit_baked_shadow_pipeline.py
