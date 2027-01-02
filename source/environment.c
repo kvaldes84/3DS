@@ -12,7 +12,6 @@ static size_t environment_vertex_count;
 static bool environment_ready;
 static bool environment_vertex_overflow;
 
-static float laguna_terrain_height(float x, float z);
 static bool terrain_cell_near_track(float x0, float z0,
                                    float x1, float z1);
 
@@ -101,10 +100,7 @@ static void point_on_ground_pose(const TrackPose* pose, float lateral,
                                  float height, float forward, float output[3])
 {
     point_on_pose(pose, lateral, 0.0f, forward, output);
-    if (strcmp(track_get_id(), "laguna_seca_1987") == 0)
-        output[1] = laguna_terrain_height(output[0], output[2]) + height;
-    else
-        output[1] = track_ground_height(output[0], output[2]) + height;
+    output[1] = track_ground_height(output[0], output[2]) + height;
 }
 
 static void build_inland_terrain(void)
@@ -1603,41 +1599,6 @@ static void build_long_beach_cityscape(void)
    surface whose height follows the sampled historic route. The near-road
    band stays aligned with the asphalt; terrain rises into the surrounding
    hills beyond the runoff. */
-static float laguna_terrain_height(float x, float z)
-{
-    float nearest_distance_squared = 1.0e30f;
-    float nearest_height = 0.0f;
-    const unsigned probes = 96u;
-
-    for (unsigned i = 0; i < probes; i++)
-    {
-        TrackPose pose;
-        const float distance = track_get_length() *
-            (float)i / (float)probes;
-        if (!track_sample(distance, 0.0f, &pose))
-            continue;
-
-        const float dx = x - pose.position[0];
-        const float dz = z - pose.position[2];
-        const float distance_squared = dx * dx + dz * dz;
-        if (distance_squared < nearest_distance_squared)
-        {
-            nearest_distance_squared = distance_squared;
-            nearest_height = pose.position[1] - 0.50f;
-        }
-    }
-
-    const float distance = sqrtf(nearest_distance_squared);
-    const float hill_rise = fminf(fmaxf(distance - 8.0f, 0.0f) * 0.05f,
-                                  20.0f);
-    const float hill_blend = fminf(fmaxf((distance - 8.0f) / 110.0f,
-                                         0.0f), 1.0f);
-    const float rolling = hill_blend *
-        (2.4f * sinf(x * 0.0065f) * cosf(z * 0.0071f) +
-         1.6f * sinf((x - z) * 0.010f));
-    return nearest_height + hill_rise + rolling;
-}
-
 static bool terrain_cell_near_track(float x0, float z0,
                                            float x1, float z1)
 {
@@ -1703,10 +1664,10 @@ static void build_laguna_terrain(void)
             if (terrain_cell_near_track(x0, z0, x1, z1))
                 continue;
 
-            float a[3] = { x0, laguna_terrain_height(x0, z0), z0 };
-            float b[3] = { x1, laguna_terrain_height(x1, z0), z0 };
-            float c[3] = { x1, laguna_terrain_height(x1, z1), z1 };
-            float d[3] = { x0, laguna_terrain_height(x0, z1), z1 };
+            float a[3] = { x0, track_ground_height(x0, z0), z0 };
+            float b[3] = { x1, track_ground_height(x1, z0), z0 };
+            float c[3] = { x1, track_ground_height(x1, z1), z1 };
+            float d[3] = { x0, track_ground_height(x0, z1), z1 };
             const float patch = (float)((row * 11u + column * 7u) % 7u);
             const float tint = 0.94f + patch * 0.012f;
             add_quad(a, b, c, d,
@@ -1726,10 +1687,10 @@ static void build_laguna_terrain(void)
             const float peak_x = (x0 + x1) * 0.5f;
             const float peak_z = z + direction *
                 (28.0f + (float)((segment + ridge) % 4u) * 12.0f);
-            float a[3] = { x0, laguna_terrain_height(x0, z), z };
-            float b[3] = { x1, laguna_terrain_height(x1, z), z };
+            float a[3] = { x0, track_ground_height(x0, z), z };
+            float b[3] = { x1, track_ground_height(x1, z), z };
             float peak[3] = { peak_x,
-                fmaxf(laguna_terrain_height(peak_x, peak_z) + 5.0f, 8.0f),
+                fmaxf(track_ground_height(peak_x, peak_z) + 5.0f, 8.0f),
                 peak_z };
             add_triangle(a, peak, b,
                          0.48f + ridge * 0.025f,

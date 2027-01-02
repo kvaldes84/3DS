@@ -37,6 +37,8 @@ static uint8_t player_car_vertex_part[NSX_VERTEX_COUNT];
 static uint16_t* nsx_index_buffer = NULL;
 static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
 static RenderVertex* npc_vertex_buffer = NULL;
+static RenderVertex* npc_shadow_buffer = NULL;
+static size_t npc_shadow_vertex_count = 0;
 static bool headlights_on = false;
 static NpcColor player_car_color = NPC_COLOR_RED;
 static size_t player_shadow_vertex_start = 0;
@@ -281,6 +283,87 @@ static bool npc_is_visible(const NpcState* npc)
     return relative_distance >= -36.0f && relative_distance <= 220.0f;
 }
 
+static void npc_shadow_vertex(const TrackPose* pose, float x, float z,
+                               float red, float green, float blue)
+{
+    if (npc_shadow_buffer == NULL ||
+        npc_shadow_vertex_count >= NPC_OPPONENT_COUNT * 24u * 12u)
+        return;
+
+    RenderVertex* vertex = &npc_shadow_buffer[npc_shadow_vertex_count++];
+    vertex->position[0] = pose->position[0] +
+        pose->right[0] * x + pose->forward[0] * z;
+    vertex->position[1] = pose->position[1] + 0.025f;
+    vertex->position[2] = pose->position[2] +
+        pose->right[2] * x + pose->forward[2] * z;
+    vertex->color[0] = red;
+    vertex->color[1] = green;
+    vertex->color[2] = blue;
+    vertex->color[3] = 1.0f;
+    vertex->texcoord[0] = 0.0f;
+    vertex->texcoord[1] = 0.0f;
+}
+
+static void npc_shadow_quad(const TrackPose* pose,
+                            float outer_x, float outer_z,
+                            float inner_x, float inner_z,
+                            float red, float green, float blue)
+{
+    for (unsigned segment = 0; segment < 24u; segment++)
+    {
+        const float a0 = (float)segment * 6.28318530718f / 24.0f;
+        const float a1 = (float)(segment + 1u) * 6.28318530718f / 24.0f;
+        const float c0 = cosf(a0), s0 = sinf(a0);
+        const float c1 = cosf(a1), s1 = sinf(a1);
+
+        npc_shadow_vertex(pose, c0 * outer_x, s0 * outer_z,
+                          red, green, blue);
+        npc_shadow_vertex(pose, c1 * outer_x, s1 * outer_z,
+                          red, green, blue);
+        npc_shadow_vertex(pose, c1 * inner_x, s1 * inner_z,
+                          red, green, blue);
+        npc_shadow_vertex(pose, c0 * outer_x, s0 * outer_z,
+                          red, green, blue);
+        npc_shadow_vertex(pose, c1 * inner_x, s1 * inner_z,
+                          red, green, blue);
+        npc_shadow_vertex(pose, c0 * inner_x, s0 * inner_z,
+                          red, green, blue);
+    }
+}
+
+static void update_npc_contact_shadows(void)
+{
+    npc_shadow_vertex_count = 0;
+    const NpcState* states = npc_get_states();
+    if (states == NULL || npc_shadow_buffer == NULL)
+        return;
+
+    for (size_t i = 0; i < npc_get_count(); i++)
+    {
+        if (!npc_is_visible(&states[i]))
+            continue;
+
+        TrackPose pose;
+        if (!track_sample(states[i].distance,
+                          states[i].lateral_offset, &pose))
+            continue;
+
+        /* Two opaque, nested contact-shadow bands avoid alpha sorting and
+           shadow-map render passes while grounding every visible rival. */
+        npc_shadow_quad(&pose, 1.08f, 2.18f, 0.78f, 1.75f,
+                        0.018f, 0.022f, 0.030f);
+        npc_shadow_quad(&pose, 0.78f, 1.75f, 0.48f, 1.30f,
+                        0.010f, 0.014f, 0.022f);
+    }
+
+    if (npc_shadow_vertex_count > 0u)
+    {
+        GSPGPU_FlushDataCache(
+            npc_shadow_buffer,
+            (u32)(npc_shadow_vertex_count * sizeof(RenderVertex)));
+    }
+}
+
 static void update_npc_car_transforms(void)
 {
     if (npc_vertex_buffer == NULL)
@@ -383,6 +466,7 @@ static void update_npc_car_transforms(void)
             output_vertices,
             (u32)(NSX_VERTEX_COUNT * sizeof(RenderVertex)));
     }
+    update_npc_contact_shadows();
 }
 
 static void update_player_car_transform(void)
@@ -680,6 +764,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location, &view_projection);
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
 
+
     /* Textured road and shoulders are drawn first. Depth testing keeps the
        surrounding scene correctly layered over the road where geometry meets. */
     C3D_TexBind(0, &asphalt_texture);
@@ -700,6 +785,18 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
                 sizeof(RenderVertex), 3, 0x210);
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count);
+
+    /* All visible opponent contact shadows are batched into one draw. */
+    if (npc_shadow_buffer != NULL && npc_shadow_vertex_count > 0u)
+    {
+        C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+        C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+        BufInfo_Init(&render_buffers);
+        BufInfo_Add(&render_buffers, npc_shadow_buffer,
+                    sizeof(RenderVertex), 3, 0x210);
+        C3D_SetBufInfo(&render_buffers);
+        C3D_DrawArrays(GPU_TRIANGLES, 0, (int)npc_shadow_vertex_count);
+    }
 
     /* Opponents share the indexed NSX source mesh. Their CPU-side
        transforms are built once per frame and reused by both stereo eyes. */
@@ -740,12 +837,11 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
                 vertex_buffer + player_car_vertex_start,
                 sizeof(RenderVertex), 3, 0x210);
     C3D_SetBufInfo(&render_buffers);
-    for (size_t part_index = 0; part_index < NSX_PART_COUNT; part_index++)
-    {
-        const NsxPart* part = &nsx_parts[part_index];
-        C3D_DrawElements(GPU_TRIANGLES, part->count, C3D_UNSIGNED_SHORT,
-                         nsx_index_buffer + part->first);
-    }
+    /* All ten animated parts have already been transformed into their
+       final world-space positions. The audited part ranges are contiguous
+       and share one material, so submit the complete indexed model once. */
+    C3D_DrawElements(GPU_TRIANGLES, NSX_INDEX_COUNT,
+                     C3D_UNSIGNED_SHORT, nsx_index_buffer);
 
     if (effect_vertex_count > 0)
     {
@@ -904,6 +1000,11 @@ bool render_init(void)
     if (npc_vertex_buffer == NULL)
         return false;
 
+    npc_shadow_buffer = (RenderVertex*)linearAlloc(
+        NPC_OPPONENT_COUNT * 24u * 12u * sizeof(RenderVertex));
+    if (npc_shadow_buffer == NULL)
+        return false;
+
     effect_buffer = (RenderVertex*)linearAlloc(
         MAX_EFFECT_VERTICES * sizeof(RenderVertex));
     if (effect_buffer == NULL)
@@ -962,8 +1063,6 @@ void render_draw(float slider)
     if (iod > 0.0f)
         render_draw_eye(target_right, iod);
 
-    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, true);
-    C3D_FogLutBind(NULL);
     C3D_DepthMap(true, -1.0f, 0.0f);
 }
 
@@ -997,6 +1096,12 @@ void render_exit(void)
         linearFree(npc_vertex_buffer);
         npc_vertex_buffer = NULL;
     }
+    if (npc_shadow_buffer != NULL)
+    {
+        linearFree(npc_shadow_buffer);
+        npc_shadow_buffer = NULL;
+    }
+    npc_shadow_vertex_count = 0;
 
     if (effect_buffer != NULL)
     {
