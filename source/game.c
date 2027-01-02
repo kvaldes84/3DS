@@ -179,7 +179,12 @@ static void game_record_championship_heat(void)
             }
         }
         if (save_ready)
+        {
             (void)save_record_championship(championship_points, won);
+            if (won)
+                (void)save_unlock_paint_all(
+                    SAVE_PAINT_CHAMPIONSHIP_GOLD);
+        }
         hud_set_championship_summary(championship_points,
                                      championship_positions);
     }
@@ -219,6 +224,8 @@ static void game_record_race_result(void)
     {
         (void)save_record_drift(
             track_index, race->drift_score, race->drift_best_combo);
+        if (race->drift_best_combo >= 5u)
+            (void)save_unlock_paint_all(SAVE_PAINT_DRIFT_CYAN);
     }
     else if (active_mode == GAME_MODE_TIME_TRIAL)
     {
