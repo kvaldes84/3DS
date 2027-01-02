@@ -189,6 +189,12 @@ void audio_update(const VehicleState* player,
     set_channel_volume(AUDIO_ENGINE_CHANNEL,
                        0.16f + speed_ratio * 0.13f);
 
+    /* Wind/road wash rises with vehicle speed instead of masking the idle. */
+    ndspChnSetRate(AUDIO_AMBIENCE_CHANNEL,
+                   AUDIO_SAMPLE_RATE * (0.78f + speed_ratio * 0.48f));
+    set_channel_volume(AUDIO_AMBIENCE_CHANNEL,
+                       0.018f + speed_ratio * 0.060f);
+
     float nearest_distance = 100000.0f;
     float nearest_speed = 0.0f;
     for (size_t i = 0; i < opponent_count; i++)
