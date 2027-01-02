@@ -1803,7 +1803,7 @@ static bool terrain_cell_near_track(float x0, float z0,
 
 /* Refine only terrain cells touching the circuit exclusion corridor.
    Coarse cells can otherwise remove an entire large parcel, leaving trees
-   and scenery with no visible ground beneath them. At the final 8 m scale,
+   and scenery with no visible ground beneath them. At the final 9 m scale,
    the grass verge meets the terrain boundary without allowing a large
    triangle to bridge across the road. */
 static void add_adaptive_laguna_terrain_cell(float x0, float z0,
@@ -1813,7 +1813,7 @@ static void add_adaptive_laguna_terrain_cell(float x0, float z0,
     if (terrain_cell_near_track(x0, z0, x1, z1))
     {
         const float width = fmaxf(fabsf(x1 - x0), fabsf(z1 - z0));
-        if (width <= 8.0f)
+        if (width <= 12.0f)
             return;
 
         const float mx = (x0 + x1) * 0.5f;
