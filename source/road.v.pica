@@ -9,11 +9,12 @@
 .alias half myconst.wwww
 
 .out outpos position
-.out outtc0 texcoord0
-.out outtc0w texcoord0w
+.out outtc0 texcoord0.xy
+.out - texcoord0w outtc0.p
 .out outtc1 texcoord1
 .out outtc2 texcoord2
 .out outclr color
+.out outview view
 .out outnq normalquat
 
 .alias inpos v0
@@ -29,6 +30,7 @@
     dp4 r1.y, modelView[1], r0
     dp4 r1.z, modelView[2], r0
     dp4 r1.w, modelView[3], r0
+    mov outview, -r1
 
     dp4 outpos.x, projection[0], r1
     dp4 outpos.y, projection[1], r1
@@ -46,8 +48,8 @@
     add r3.y, half, r3.y
     mov r3.z, zeros
     mov r3.w, ones
-    mov outtc0, r3
-    mov outtc0w, -r2.zzzz
+    mov outtc0.xy, r3
+    mov outtc0.p, -r2.zzzz
     mov outtc1, intex
     mov outtc2, intex
     mov outclr, inclr
