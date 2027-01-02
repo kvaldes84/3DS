@@ -168,6 +168,14 @@ static void set_channel_volume(int channel, float volume)
     ndspChnSetMix(channel, mix);
 }
 
+static void set_channel_stereo_volume(int channel, float left, float right)
+{
+    float mix[12] = {0};
+    mix[0] = clampf(left, 0.0f, 1.0f);
+    mix[1] = clampf(right, 0.0f, 1.0f);
+    ndspChnSetMix(channel, mix);
+}
+
 bool audio_init(void)
 {
     if (audio_ready)
@@ -228,6 +236,8 @@ void audio_update(const VehicleState* player,
 {
     if (!audio_ready || !race_active || audio_paused || player == NULL)
         return;
+    if (opponents == NULL)
+        opponent_count = 0u;
 
     const float speed_ratio = clampf(player->speed / 45.0f, 0.0f, 1.0f);
     const float engine_rate = AUDIO_SAMPLE_RATE *
@@ -242,27 +252,34 @@ void audio_update(const VehicleState* player,
 
     float nearest_distance = 100000.0f;
     float nearest_speed = 0.0f;
+    float nearest_lateral = player->lateral_offset;
     for (size_t i = 0; i < opponent_count; i++)
     {
         const float distance = fabsf(opponents[i].distance - player->distance);
-        if (distance < nearest_distance)
+        if (isfinite(distance) && distance < nearest_distance)
         {
             nearest_distance = distance;
             nearest_speed = opponents[i].speed;
+            nearest_lateral = opponents[i].lateral_offset;
         }
     }
 
     if (opponent_count > 0u && nearest_distance < 100.0f)
     {
         const float attenuation = 1.0f - nearest_distance / 100.0f;
+        const float volume = attenuation * attenuation * 0.15f;
+        const float pan = clampf(
+            (nearest_lateral - player->lateral_offset) / 4.0f,
+            -1.0f, 1.0f);
+        const float left = volume * (pan > 0.0f ? 1.0f - pan * 0.75f : 1.0f);
+        const float right = volume * (pan < 0.0f ? 1.0f + pan * 0.75f : 1.0f);
         ndspChnSetRate(AUDIO_OPPONENT_CHANNEL,
             AUDIO_SAMPLE_RATE * (0.78f + nearest_speed / 45.0f * 0.82f));
-        set_channel_volume(AUDIO_OPPONENT_CHANNEL,
-                           attenuation * attenuation * 0.15f);
+        set_channel_stereo_volume(AUDIO_OPPONENT_CHANNEL, left, right);
     }
     else
     {
-        set_channel_volume(AUDIO_OPPONENT_CHANNEL, 0.0f);
+        set_channel_stereo_volume(AUDIO_OPPONENT_CHANNEL, 0.0f, 0.0f);
     }
 
     /* Tire scrub is tied to high steering demand at racing speed, rather
