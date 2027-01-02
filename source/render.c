@@ -1037,20 +1037,68 @@ bool render_init(void)
     if (track_mesh == NULL || track_vertex_count == 0)
         return false;
 
-    track_vertex_buffer = (RenderVertex*)linearAlloc(
-        track_vertex_count * sizeof(RenderVertex));
+    if ((track_vertex_count % 3u) != 0u)
+        return false;
+
+    track_vertex_buffer = (RoadVertex*)linearAlloc(
+        track_vertex_count * sizeof(RoadVertex));
     if (track_vertex_buffer == NULL)
         return false;
 
-    for (size_t i = 0; i < track_vertex_count; i++)
+    /* The track mesh is a triangle list. Build one stable, upward-facing
+       world normal per triangle for the road light-environment shader. */
+    for (size_t i = 0; i < track_vertex_count; i += 3u)
     {
-        memcpy(&track_vertex_buffer[i], &track_mesh[i], sizeof(RenderVertex));
+        const TrackVertex* a = &track_mesh[i + 0u];
+        const TrackVertex* b = &track_mesh[i + 1u];
+        const TrackVertex* c = &track_mesh[i + 2u];
+        const float abx = b->position[0] - a->position[0];
+        const float aby = b->position[1] - a->position[1];
+        const float abz = b->position[2] - a->position[2];
+        const float acx = c->position[0] - a->position[0];
+        const float acy = c->position[1] - a->position[1];
+        const float acz = c->position[2] - a->position[2];
+        float nx = aby * acz - abz * acy;
+        float ny = abz * acx - abx * acz;
+        float nz = abx * acy - aby * acx;
+        const float normal_length = sqrtf(nx * nx + ny * ny + nz * nz);
+        if (normal_length > 0.0001f)
+        {
+            nx /= normal_length;
+            ny /= normal_length;
+            nz /= normal_length;
+        }
+        else
+        {
+            nx = 0.0f;
+            ny = 1.0f;
+            nz = 0.0f;
+        }
+        if (ny < 0.0f)
+        {
+            nx = -nx;
+            ny = -ny;
+            nz = -nz;
+        }
+
+        for (unsigned vertex = 0; vertex < 3u; vertex++)
+        {
+            const TrackVertex* source = &track_mesh[i + vertex];
+            RoadVertex* output = &track_vertex_buffer[i + vertex];
+            memcpy(output->position, source->position,
+                   sizeof(output->position));
+            memcpy(output->color, source->color, sizeof(output->color));
+            memcpy(output->texcoord, source->texcoord,
+                   sizeof(output->texcoord));
+            output->normal[0] = nx;
+            output->normal[1] = ny;
+            output->normal[2] = nz;
+        }
     }
-    /* CPU writes to linearAlloc memory must be visible to PICA200 before
-       the vertex buffer is submitted for GPU rendering. */
+
     GSPGPU_FlushDataCache(
         track_vertex_buffer,
-        (u32)(track_vertex_count * sizeof(RenderVertex)));
+        (u32)(track_vertex_count * sizeof(RoadVertex)));
 
     if (!C3D_TexInit(&asphalt_texture, 128, 128, GPU_RGB565))
         return false;
@@ -1091,6 +1139,57 @@ bool render_init(void)
     C3D_TexFlush(&asphalt_texture);
     C3D_TexSetFilter(&asphalt_texture, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&asphalt_texture, GPU_REPEAT, GPU_REPEAT);
+
+    if (!C3D_TexInit(&asphalt_normal_texture, 128, 128, GPU_RGB8))
+        return false;
+    asphalt_normal_texture_ready = true;
+
+    /* A subtle seamless tangent-space normal map adds asphalt aggregate and
+       fine surface relief. Pixels are written in PICA200's 8x8 Morton layout. */
+    u8* normal_pixels = (u8*)asphalt_normal_texture.data;
+    for (unsigned y = 0; y < 128; y++)
+    {
+        for (unsigned x = 0; x < 128; x++)
+        {
+            const float u = (float)x / 128.0f;
+            const float v = (float)y / 128.0f;
+            const float phase_u = 6.28318530718f * 14.0f * u +
+                0.8f * sinf(6.28318530718f * 4.0f * v);
+            const float phase_v = 6.28318530718f * 9.0f * v +
+                0.6f * sinf(6.28318530718f * 5.0f * u);
+            const float dh_du =
+                0.02f * 6.28318530718f * 14.0f * cosf(phase_u) +
+                0.012f * 0.6f * 6.28318530718f * 5.0f *
+                    cosf(phase_v) * cosf(6.28318530718f * 5.0f * u);
+            const float dh_dv =
+                0.02f * 0.8f * 6.28318530718f * 4.0f *
+                    cosf(phase_u) * cosf(6.28318530718f * 4.0f * v) +
+                0.012f * 6.28318530718f * 9.0f * cosf(phase_v);
+            float nx = -dh_du * 0.18f;
+            float ny = -dh_dv * 0.18f;
+            float nz = 1.0f;
+            const float length = sqrtf(nx * nx + ny * ny + nz * nz);
+            nx /= length;
+            ny /= length;
+            nz /= length;
+
+            const unsigned morton =
+                (x & 1u) | ((y & 1u) << 1) |
+                ((x & 2u) << 1) | ((y & 2u) << 2) |
+                ((x & 4u) << 2) | ((y & 4u) << 3);
+            const unsigned block = (y >> 3) * 16u + (x >> 3);
+            const size_t pixel = (size_t)(block * 64u + morton) * 3u;
+            normal_pixels[pixel + 0u] =
+                (u8)((nx * 0.5f + 0.5f) * 255.0f);
+            normal_pixels[pixel + 1u] =
+                (u8)((ny * 0.5f + 0.5f) * 255.0f);
+            normal_pixels[pixel + 2u] =
+                (u8)((nz * 0.5f + 0.5f) * 255.0f);
+        }
+    }
+    C3D_TexFlush(&asphalt_normal_texture);
+    C3D_TexSetFilter(&asphalt_normal_texture, GPU_LINEAR, GPU_LINEAR);
+    C3D_TexSetWrap(&asphalt_normal_texture, GPU_REPEAT, GPU_REPEAT);
 
     if (!build_player_car() || scene_vertex_count == 0)
         return false;
