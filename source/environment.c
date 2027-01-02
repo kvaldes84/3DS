@@ -2,6 +2,13 @@
 
 #include <math.h>
 #include <string.h>
+#ifdef ENVIRONMENT_TESTING
+#include <stdio.h>
+#define ENVIRONMENT_TEST_TRACE(label) \
+    fprintf(stderr, "ENVTRACE %-28s %zu vertices\\n", label, environment_vertex_count)
+#else
+#define ENVIRONMENT_TEST_TRACE(label) ((void)0)
+#endif
 
 #include "track.h"
 #include "long_beach_city_assets.h"
@@ -1744,10 +1751,15 @@ static void build_long_beach_catch_fencing(void)
 static void build_long_beach_cityscape(void)
 {
     build_long_beach_asset_buildings();
+    ENVIRONMENT_TEST_TRACE("city asset buildings");
     build_long_beach_civic_complex();
+    ENVIRONMENT_TEST_TRACE("civic complex");
     build_long_beach_track_landmarks();
+    ENVIRONMENT_TEST_TRACE("track landmarks");
     build_long_beach_street_markings();
+    ENVIRONMENT_TEST_TRACE("street markings");
     build_long_beach_catch_fencing();
+    ENVIRONMENT_TEST_TRACE("catch fencing");
 }
 
 
@@ -2349,15 +2361,23 @@ bool environment_init(void)
     else if (long_beach)
     {
         build_long_beach_ground();
+        ENVIRONMENT_TEST_TRACE("ground");
         environment_ground_vertex_count = environment_vertex_count;
         build_long_beach_waterfront();
+        ENVIRONMENT_TEST_TRACE("waterfront");
         build_grass_verges();
+        ENVIRONMENT_TEST_TRACE("grass verges");
         build_gravel_runoff();
+        ENVIRONMENT_TEST_TRACE("gravel runoff");
         build_safety_barriers();
+        ENVIRONMENT_TEST_TRACE("safety barriers");
         build_long_beach_cityscape();
         build_pit_lane_and_paddock();
+        ENVIRONMENT_TEST_TRACE("pit and paddock");
         build_start_finish();
+        ENVIRONMENT_TEST_TRACE("start finish");
         build_marshal_posts_and_signage();
+        ENVIRONMENT_TEST_TRACE("marshal signage");
     }
     else
     {
