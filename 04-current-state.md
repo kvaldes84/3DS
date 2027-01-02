@@ -118,10 +118,10 @@ The active draft sequence is:
 21. PR #41 — [Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
 22. PR #42 — [Add an isolated PICA200 shadow-map probe](https://github.com/kvaldes84/3DS/pull/42)
 23. PR #45 — [Add low-resolution dynamic car shadows to the road](https://github.com/kvaldes84/3DS/pull/45)
-24. PR #47 — [Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
-25. PR #50 — [Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
-26. PR #52 — [Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
 24. PR #46 — [Bake static environment shadows into terrain and road](https://github.com/kvaldes84/3DS/pull/46)
+25. PR #47 — [Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
+26. PR #50 — [Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
+27. PR #52 — [Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
@@ -136,6 +136,7 @@ The current feature stack has successful clean builds and geometry audits:
 - PR #24: [run #53229486339](https://github.com/kvaldes84/3DS/actions/runs/53229486339).
 - PR #26: [run #53230455098](https://github.com/kvaldes84/3DS/actions/runs/53230455098).
 - PR #29: [run #53230858161](https://github.com/kvaldes84/3DS/actions/runs/53230858161).
+- PR #52: [run #53238380351](https://github.com/kvaldes84/3DS/actions/runs/53238380351), including the shared-pose audit, clean devkitPro build and shadow-probe package.
 
 Earlier PRs #9–#13 also passed their recorded CI builds.
 
@@ -163,9 +164,8 @@ A successful CI build does not prove correct runtime appearance or the 60 FPS ta
 
 ## Next work
 
-1. Continue the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
-2. Review remaining repeated per-frame CPU work and cache only data that is safely shared within a frame.
-2. Build and validate the isolated 128×128 Shadow Maestro depth-map prototype, including depth encoding, comparison bias and texture-unit allocation. Keep contact shadows as the fallback.
-3. Continue the remaining feature/visual work, then produce one consolidated .3dsx and SD package.
-4. Only after that, request one consolidated Azahar and New Nintendo 3DS XL test.
+1. Finish the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
+2. Continue the remaining visual integration and remove only demonstrated per-frame waste; avoid speculative rendering complexity before a measured baseline.
+3. Produce one consolidated `.3dsx` and SD package after the implementation stack is complete.
+4. Request one consolidated Azahar and New Nintendo 3DS XL visual/audio test after feature work is finished.
 5. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured.
