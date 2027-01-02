@@ -278,3 +278,13 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Stage 0 — Integrated Baseline: repository and active feature stack audited; integration/merge readiness remains open.
 - Stage 1 — Architecture: in progress; CI and cleanup review pending.
 - Stages 2–12: remain open as detailed in `06-roadmap-execution-log.md`.
+
+
+## Latest roadmap milestone — Stage 1
+
+- Game-state ownership and application-loop separation are implemented in PR #57.
+- Performance diagnostics use libctru `TickCounter` and record frame, update and render-submission durations, rolling average, FPS-budget overruns and simulation-step counts.
+- CI workflow [#53257726963](https://github.com/kvaldes84/3DS/actions/runs/53257726963) passed all source audits and the clean devkitPro build/package job.
+- Artifacts: `ArcadeRacer-build` 18448054640; `ArcadeRacer-SD-Package` 18448244197; `PICA200-ShadowMap-Probe` 18448638350 (expire 2027-01-16).
+- Stage 1 implementation/CI acceptance is complete. Runtime behavior remains unverified until the final consolidated owner test.
+- Stage 2 design is documented in `docs/vehicle-dynamics-design.md`; implementation is next.
