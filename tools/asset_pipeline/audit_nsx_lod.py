@@ -46,8 +46,7 @@ def parse_vertices(source: str, name: str) -> list[dict]:
         r"static const NsxVertex " + re.escape(name) + r"\[[^]]+\]"
     )
     pattern = re.compile(
-        r"\{\{([^{}]+)\}\s*,\s*\{([^{}]+)\}\s*,"
-        r"\s*\{([^{}]+)\}\s*\}"
+        r"\{\{([^{}]+)\},\s*\{([^{}]+)\},\s*\{([^{}]+)\}\}"
     )
     result = []
     for position, normal, color in pattern.findall(body):
