@@ -1596,7 +1596,7 @@ bool render_init(void)
     AttrInfo_AddLoader(&road_attributes, 1, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&road_attributes, 2, GPU_FLOAT, 2);
     AttrInfo_AddLoader(&road_attributes, 3, GPU_FLOAT, 3);
-    AttrInfo_AddLoader(&road_attributes, 4, GPU_FLOAT, 2);
+    AttrInfo_AddLoader(&road_attributes, 4, GPU_FLOAT, 3);
 
     AttrInfo_Init(&render_attributes);
     AttrInfo_AddLoader(&render_attributes, 0, GPU_FLOAT, 3);
