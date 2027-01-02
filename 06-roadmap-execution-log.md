@@ -3,7 +3,7 @@
 > Last updated: 2027-01-02
 > Active branch: `roadmap/full-game-development`
 > Latest circuit implementation commit: `62a31906246e80390069bb7e7c22004ae1c493c8`
-> Latest branch HEAD: `62a31906246e80390069bb7e7c22004ae1c493c8`
+> Latest code-bearing commit: `28ed81107f14f1f3247cfcd26ff802c439192428`
 > Stacked pull request: [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
 
 This log records progress against `05-master-roadmap.md`. The roadmap remains owner-directed and is not a feature ceiling. CI success is not a substitute for the consolidated emulator and New Nintendo 3DS XL runtime verification reserved for the end.
@@ -22,11 +22,22 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 | 7 | Tracks and Environments | IMPLEMENTED + CI PASS | Five circuits, JSON route source-of-truth, deterministic generation/validation, Mesa Run desert and Silverpine mountain environments, all-track host mesh integration. Runtime visuals/handling remain. |
 | 8 | Rendering | ACTIVE — CI PASS, RUNTIME PENDING | Stereo rendering, road normal mapping/lightmap, sky atmosphere, static/dynamic shadows, NPC frustum culling/LOD, pose reuse and weather/time-of-day ambient tint. Draw/triangle/visible-NPC/stereo/shadow counters, current/minimum free-memory telemetry and cached NPC animation metadata pass CI. |
 | 9 | Audio and Presentation | ACTIVE — CI PASS, RUNTIME PENDING | Procedural effects, original menu/race synth cue, rain ambience, live circuit minimap and corrected circuit-selection wraparound. Multi-track soundtrack variation and presentation polish remain. |
-| 10 | Modes and Progression | IMPLEMENTED + CI PASS | Six modes including Sprint and Elimination, five-round Championship, separate per-mode records, selected vehicle/paint persistence, save-v6 migration from v2/v3/v4/v5 and record display in the mode menu. Unlock flags exist; progression-driven unlock rules remain. |
-| 11 | Advanced Expansion | ACTIVE — PARTIAL IMPLEMENTATION | Five weather/time presets, rain ambience and grip, day/night rendering, fourth vehicle, sixth paint, fifth circuit, Sprint and Elimination. Drift Challenge remains; multiplayer is parked by owner direction. |
+| 10 | Modes and Progression | IMPLEMENTED + CI PASS | Seven modes including Sprint, Elimination and Drift Challenge, five-round Championship, separate per-mode records, selected vehicle/paint persistence, save-v7 migration and record display in the mode menu. Unlock flags exist; progression-driven unlock rules remain. |
+| 11 | Advanced Expansion | IMPLEMENTED + CI PASS — RUNTIME PENDING | Five weather/time presets, rain ambience and grip, day/night rendering, four vehicles, six paints, five circuits, Sprint, Elimination and Drift Challenge. Multiplayer is excluded by owner direction. |
 | 12 | Release Certification | NOT STARTED | Final CI, emulator, physical hardware, performance, memory, licensing and release checks remain. |
 
 ## Stage 11 — Advanced expansion
+
+### Race-format completion — Drift Challenge and save v7
+
+- Completed Drift Challenge as a seven-mode option: one lap, no NPC opponents, live score/combo HUD and dedicated results presentation.
+- Controlled sustained drift earns score with a bounded combo multiplier. Collision contact applies an immediate penalty and breaks the combo; spinouts and leaving the road apply penalties. The penalty latch resets only after controlled drift is re-established, preventing repeated deductions every frame during one continuous incident.
+- Added per-circuit best score, best combo and run-count persistence through `save_record_drift`. Save format v7 migrates v2–v6 data and preserves existing Elimination records and other compatible progress.
+- Updated race collision handling to refresh the public race snapshot immediately after a drift penalty, so the combo reset and score deduction are reflected without waiting for another simulation tick.
+- Added host tests for controlled drift scoring, combo progression, collision penalties, distinct spinout/off-road penalties, restart reset, drift record persistence and v6-to-v7 migration.
+- Added a dedicated Drift Challenge integration audit and updated the race-framework audit for the expanded single-lap mode.
+- Corrected the race test's road-width stub, adjusted penalty tests to recover controlled drift between independent hazards, and seeded the existing Elimination record before testing v6-to-v7 migration.
+- PASSED: workflow [#53320689500](https://github.com/kvaldes84/3DS/actions/runs/53320689500) on commit `28ed81107f14f1f3247cfcd26ff802c439192428`. Race tests, save migration/persistence tests, Drift Challenge integration audit, all other source audits and clean devkitPro build/package passed.
 
 ### Weather and time of day
 
@@ -70,11 +81,12 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 ### Stage 11 verification boundary
 
-- Latest code implementation commit: `3208618f87021acf005b039e2e09249b3dd23436`; later documentation updates are being recorded separately.
-- Latest complete branch workflow [#53317977411](https://github.com/kvaldes84/3DS/actions/runs/53317977411) passed route audits, all five track/environment host integrations, revised Silverpine mapping and ground-continuity/resource checks, save-v6 migration tests, all source audits and the clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472873866; `ArcadeRacer-SD-Package` 18474515039; `PICA200-ShadowMap-Probe` 18473711704.
-- Route, environment mesh, Sprint, save migration and source audits pass CI. The clean devkitPro build/package passes.
-- No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified.
-- Stage 11 remains active. Stage 12 Release Certification remains open.
+- Latest code implementation commit: `28ed81107f14f1f3247cfcd26ff802c439192428`; the later branch commit adds release notices and documentation.
+- Latest full workflow [#53321274640](https://github.com/kvaldes84/3DS/actions/runs/53321274640) passed all source audits, five-circuit host integrations, all seven mode checks, Drift Challenge scoring/penalty tests, save-v6-to-v7 migration/persistence and the clean devkitPro build/package.
+- Artifacts: `ArcadeRacer-build` 18475580568; `ArcadeRacer-SD-Package` 18473879129; `PICA200-ShadowMap-Probe` 18475016907. The build and SD package archives were downloaded and inspected; the package contains the .3dsx, SMDH and `THIRD_PARTY_NOTICES.md`.
+- Stage 11 implementation and CI/build validation are complete. The current build is ready for the consolidated emulator test; see `docs/consolidated-emulator-test-plan.md`.
+- No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified. Licensing and final integration into `main` remain open.
+- Stage 12 Release Certification remains open.
 
 ## Stage 8 — Rendering and performance instrumentation
 
@@ -107,6 +119,8 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 - **Single Race:** preserves the existing three-lap, seven-opponent, eight-racer flow.
 - **Sprint:** one lap with seven active NPC opponents and independent per-circuit finish-time, position and win records.
 - **Time Trial:** one lap and zero active NPC opponents. The race manager retains the same fixed-step vehicle/collision/camera pipeline and finishes after one valid lap.
+- **Elimination:** seven rivals are removed one at a time at completed-lap boundaries, starting with the last-place racer. Player elimination ends the run; restart restores the full field.
+- **Drift Challenge:** one solo lap with score for controlled sustained drift, bounded combo multipliers and penalties for collision, spinout and leaving the road. Best score, best combo and run count are saved separately per circuit.
 - **Championship:** five rounds, all five circuits exactly once. The selected circuit is round one; remaining rounds follow the fixed circuit roster order and wrap. Seven rivals compete in each three-lap heat. Points are 10/8/6/5/4/3/2/1 for positions 1–8. Rival points accumulate across heats; the final HUD shows the player's total points and each round's finishing position.
 - **Endless:** no lap limit, no checkpoint/finish processing and no automatic results state. Distance and elapsed time continue across repeated circuit loops; seven opponents remain active.
 - Race restart preserves the selected mode. Mode-specific HUD status displays Time Trial or Endless distance rather than presenting an invalid lap count.
@@ -131,4 +145,4 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 ## Current implementation target
 
-Stage 11 — Advanced Expansion. Continue with Drift Challenge after the implemented weather/day-night systems, fourth vehicle, fifth circuit, Sprint and Elimination mode. Multiplayer is parked by owner direction. Keep the existing Single Race baseline stable and isolate optional effects/modes where practical. Prioritize a feasible 3DS hardware architecture, memory and stereo costs, and testable progression rather than treating current content as the final feature ceiling.
+Stage 11 implementation is complete. Stage 12 — Release Certification is now the active target: maintain the passing CI baseline, finish source/dependency licensing review, verify release-package contents, and complete one consolidated emulator/physical New Nintendo 3DS XL test covering all seven modes, five circuits, four vehicles, weather/time presets, audio, stereo, save persistence, frame pacing and memory. Do not describe the game as release-certified until runtime and rights gates are closed.
