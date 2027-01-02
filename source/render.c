@@ -1240,7 +1240,7 @@ bool render_init(void)
     const float road_length = track_get_length();
     for (unsigned y = 0; y < 128; y++)
     {
-        const float distance = road_length * (float)y / 128.0f;
+        const float distance = road_length * (float)y / 127.0f;
         TrackPose pose;
         float curve_shade = 1.0f;
         if (track_sample(distance, 0.0f, &pose))
@@ -1251,8 +1251,9 @@ bool render_init(void)
         {
             const float across = fabsf((float)x / 127.0f - 0.5f) * 2.0f;
             const float edge_shade = 1.0f - 0.16f * across * across;
+            const float along = (float)y / 127.0f;
             const float subtle_variation = 0.985f +
-                0.015f * sinf((float)y * 0.19634954f);
+                0.015f * sinf(along * 6.28318530718f * 8.0f);
             const float illumination = fminf(fmaxf(
                 edge_shade * curve_shade * subtle_variation,
                 0.72f), 1.0f);
