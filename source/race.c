@@ -166,9 +166,10 @@ bool race_init_mode(GameMode mode)
 
     race_manager.mode = mode;
     race_manager.track_length = track_length;
-    race_manager.total_laps = mode == GAME_MODE_TIME_TRIAL
-        ? RACE_TIME_TRIAL_LAPS
-        : (mode == GAME_MODE_ENDLESS ? 0u : RACE_TOTAL_LAPS);
+    race_manager.total_laps =
+        (mode == GAME_MODE_TIME_TRIAL || mode == GAME_MODE_SPRINT)
+            ? RACE_TIME_TRIAL_LAPS
+            : (mode == GAME_MODE_ENDLESS ? 0u : RACE_TOTAL_LAPS);
     race_manager.state = RACE_STATE_GRID;
     race_manager.countdown_remaining = RACE_COUNTDOWN_SECONDS;
 

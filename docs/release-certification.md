@@ -8,7 +8,7 @@
 Latest code-bearing workflow: [#53309497702](https://github.com/kvaldes84/3DS/actions/runs/53309497702).
 
 - Source audits: passed.
-- Host tests: passed, including race framework, vehicle dynamics, collision, NPC AI, save persistence/migration, environment state and multiplayer protocol.
+- Host tests: passed, including race framework, vehicle dynamics, collision, NPC AI, save persistence/migration, environment state, five-track environment integration and Sprint mode.
 - Clean devkitPro build: passed.
 - Homebrew Launcher SD package: created.
 
@@ -36,7 +36,6 @@ No Azahar/Citra-compatible emulator executable is available in the current build
 - Weather selection, rain visibility/audio, dusk/night ambient tint and headlights.
 - V8 Grand Tourer orientation, bonnet details, wheel alignment and collision clearance.
 - Frame pacing, 60 FPS target/30 FPS fallback, CPU/GPU load and full-scene memory headroom.
-- UDS wireless discovery and two-console packet exchange.
 
 The renderer already records draw calls, submitted triangles, visible NPC LOD counts, shadow updates, stereo eyes and free-memory low-water marks. These are instrumentation only; no runtime measurement exists yet.
 
@@ -52,4 +51,4 @@ The active development branch is `roadmap/full-game-development`. Draft PR #57 r
 
 **Technical build and packaging:** PASSED
 
-The project is not yet release-certified. CI and package inspection pass, but emulator/physical hardware testing, performance/memory measurement, multiplayer hardware validation and licensing decisions remain open. Complete these as one consolidated release test cycle rather than treating compilation as runtime acceptance.
+The project is not yet release-certified. CI and package inspection pass, but emulator/physical hardware testing, performance/memory measurement, multiplayer hardware validation and licensing decisions remain open. Complete these as one consolidated release test cycle rather than treating compilation as runtime acceptance. Multiplayer is excluded from release scope by owner direction.

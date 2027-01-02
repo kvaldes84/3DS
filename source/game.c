@@ -198,6 +198,10 @@ static void game_record_race_result(void)
         (void)save_record_single(track_index, finish_ms, best_lap_ms,
                                  race->position);
     }
+    else if (active_mode == GAME_MODE_SPRINT)
+    {
+        (void)save_record_sprint(track_index, finish_ms, race->position);
+    }
     else if (active_mode == GAME_MODE_TIME_TRIAL)
     {
         (void)save_record_time_trial(

@@ -386,6 +386,12 @@ void hud_draw(float slider)
             "TIME TRIAL  %03u MPH  LAP %u/1",
             speed_mph, (unsigned)race->current_lap);
     }
+    else if (race != NULL && race->mode == GAME_MODE_SPRINT)
+    {
+        (void)snprintf(status, sizeof(status),
+            "SPRINT  PLACE %u/%u  %03u MPH  LAP 1/1",
+            (unsigned)race->position, NPC_RACER_COUNT, speed_mph);
+    }
     else
     {
         (void)snprintf(status, sizeof(status),

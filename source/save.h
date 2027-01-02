@@ -50,12 +50,20 @@ typedef struct
 
 typedef struct
 {
+    uint32_t best_finish_ms;
+    uint32_t best_position;
+    uint32_t wins;
+} SaveSprintRecord;
+
+typedef struct
+{
     uint32_t magic;
     uint32_t version;
     SaveSingleRecord single[SAVE_TRACK_COUNT];
     SaveTimeTrialRecord time_trial[SAVE_TRACK_COUNT][SAVE_VEHICLE_COUNT];
     SaveChampionshipRecord championship;
     SaveEndlessRecord endless[SAVE_TRACK_COUNT];
+    SaveSprintRecord sprint[SAVE_TRACK_COUNT];
     uint32_t unlocked_vehicle_mask;
     uint32_t unlocked_paint_mask[SAVE_VEHICLE_COUNT];
     uint32_t selected_vehicle;
@@ -78,6 +86,8 @@ bool save_record_time_trial(unsigned track, unsigned vehicle,
 bool save_record_championship(uint32_t points, bool won);
 bool save_record_endless(unsigned track, uint32_t distance_m,
                          uint32_t elapsed_ms);
+bool save_record_sprint(unsigned track, uint32_t finish_ms,
+                        unsigned position);
 
 bool save_is_vehicle_unlocked(unsigned vehicle);
 bool save_unlock_vehicle(unsigned vehicle);

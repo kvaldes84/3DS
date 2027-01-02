@@ -169,6 +169,28 @@ static void test_time_trial_mode(void)
     assert(npc_get_count() == 0u);
 }
 
+static void test_sprint_mode(void)
+{
+    assert(race_init_mode(GAME_MODE_SPRINT));
+    assert(race_get_snapshot()->mode == GAME_MODE_SPRINT);
+    assert(race_get_snapshot()->total_laps == 1u);
+    assert(npc_get_count() == NPC_OPPONENT_COUNT);
+
+    size_t count = 0u;
+    (void)race_get_standings(&count);
+    assert(count == NPC_RACER_COUNT);
+
+    advance_countdown();
+    player_state.distance = 1000.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_state() == RACE_STATE_FINISHED);
+    assert(race_get_snapshot()->current_lap == 1u);
+    assert(race_get_snapshot()->finish_time > 0.0f);
+    assert(race_restart());
+    assert(race_get_snapshot()->mode == GAME_MODE_SPRINT);
+    assert(npc_get_count() == NPC_OPPONENT_COUNT);
+}
+
 static void test_championship_mode_configuration(void)
 {
     assert(race_init_mode(GAME_MODE_CHAMPIONSHIP));
@@ -199,6 +221,7 @@ int main(void)
     test_checkpoints_lap_timing_and_finish();
     test_standings_and_restart();
     test_time_trial_mode();
+    test_sprint_mode();
     test_championship_mode_configuration();
     test_endless_mode();
     puts("Race framework tests passed.");

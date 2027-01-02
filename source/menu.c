@@ -50,6 +50,7 @@ static const char* const environment_names[ENVIRONMENT_PRESET_COUNT] =
 static const char* const mode_names[GAME_MODE_COUNT] =
 {
     "SINGLE RACE",
+    "SPRINT",
     "TIME TRIAL",
     "CHAMPIONSHIP",
     "ENDLESS"
@@ -58,6 +59,7 @@ static const char* const mode_names[GAME_MODE_COUNT] =
 static const char* const mode_descriptions[GAME_MODE_COUNT] =
 {
     "3 LAPS  /  7 RIVALS",
+    "1 LAP  /  7 RIVALS",
     "1 LAP  /  SOLO",
     "5 CIRCUITS  /  POINTS",
     "DISTANCE RECORD"
@@ -159,6 +161,19 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
                 (void)snprintf(record_text, sizeof(record_text),
                     "BEST %s  POSITION %u", time_text,
                     (unsigned)saved->single[selected_circuit].best_position);
+            }
+            else if (selected_mode == GAME_MODE_SPRINT &&
+                     saved->sprint[selected_circuit].best_finish_ms > 0u)
+            {
+                char time_text[20];
+                format_record_time(
+                    saved->sprint[selected_circuit].best_finish_ms,
+                    time_text, sizeof(time_text));
+                (void)snprintf(record_text, sizeof(record_text),
+                    "SPRINT %s  POSITION %u  WINS %u",
+                    time_text,
+                    (unsigned)saved->sprint[selected_circuit].best_position,
+                    (unsigned)saved->sprint[selected_circuit].wins);
             }
             else if (selected_mode == GAME_MODE_TIME_TRIAL &&
                      selected_vehicle < SAVE_VEHICLE_COUNT &&
