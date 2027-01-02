@@ -185,7 +185,7 @@ static void add_adaptive_flat_ground_cell(float x0, float z0,
         return;
     }
 
-    if (fmaxf(fabsf(x1 - x0), fabsf(z1 - z0)) <= 16.0f)
+    if (fmaxf(fabsf(x1 - x0), fabsf(z1 - z0)) <= 24.0f)
         return;
 
     const float mx = (x0 + x1) * 0.5f;
@@ -1687,7 +1687,7 @@ static void build_long_beach_catch_fence_section(float start, float end,
 {
     const float lateral = side *
         (track_get_road_width() * 0.5f + 10.0f);
-    const unsigned segments = (unsigned)((end - start) / 18.0f);
+    const unsigned segments = (unsigned)((end - start) / 24.0f);
 
     for (unsigned i = 0; i < segments; i++)
     {
@@ -1727,8 +1727,9 @@ static void build_long_beach_catch_fence_section(float start, float end,
             add_quad(a, b, c, d, 0.28f, 0.34f, 0.36f);
         }
 
-        add_box(&pa, lateral, 0.0f, 0.075f, 0.075f, 3.0f,
-                0.31f, 0.36f, 0.38f);
+        if ((i % 2u) == 0u)
+            add_box(&pa, lateral, 0.0f, 0.075f, 0.075f, 3.0f,
+                    0.31f, 0.36f, 0.38f);
     }
 }
 
