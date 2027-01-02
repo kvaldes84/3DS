@@ -2240,6 +2240,13 @@ void render_exit(void)
     }
     shadow_map_ready = false;
 
+    if (static_shadow_texture_ready)
+    {
+        C3D_TexDelete(&static_shadow_texture);
+        static_shadow_texture_ready = false;
+        static_shadow_projection.ready = false;
+    }
+
     if (environment_vertex_buffer != NULL)
     {
         linearFree(environment_vertex_buffer);
