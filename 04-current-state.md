@@ -19,7 +19,7 @@
 
 - libctru application lifecycle, Home Menu-aware loop, controller input, fixed 60 Hz vehicle/NPC simulation and stereo-aware chase camera.
 - Five selectable circuits: North Ridge, Long Beach 1983, Laguna Seca 1987, Mesa Run Desert and Silverpine Mountain Pass.
-- Four selectable player vehicles (NSX, Aero GT, Rally Compact and the original V8 Grand Tourer) with six paint finishes, animated wheels, brake lights and contact shadows. The NSX retains its pop-up headlight pods.
+- Four selectable player vehicles (NSX, Aero GT, Rally Compact and the original V8 Grand Tourer) with eight paint finishes, animated wheels, brake lights and contact shadows. The six original paints remain available; Championship Gold unlocks after a full Championship win and Drift Cyan unlocks after reaching x5 Drift Challenge combo. The NSX retains its pop-up headlight pods.
 - Seven AI opponents, giving eight racers including the player. NPCs use the shared NSX opponent model with distinct pace/handling profiles.
 - Opponents use individual pace profiles, lane selection, passing attempts, collision-aware following and restrained defensive line choices.
 - Deterministic corner errors give each opponent a short speed lift and small line deviation. The target lane is checked against the player and nearby opponents before the deviation is applied. The lateral controller returns the rival to its normal line.
@@ -29,7 +29,7 @@
 
 - Seven selectable modes: Single Race (three laps, seven rivals), Sprint (one lap, seven rivals), Time Trial (one lap, no NPCs), Championship (five circuits once each, three laps per round, cumulative points), Elimination (one last-place racer removed at each completed lap until one remains), Drift Challenge (one solo lap scored on controlled sustained drift, with collision/spinout/off-road penalties) and Endless (no lap/checkpoint finish, distance/time score).
 - Championship points use 10/8/6/5/4/3/2/1 for finishing positions 1–8. The five-round final screen displays total player points and each round's finishing position.
-- Version 7 save data uses CRC-32 validation and temporary-file/rename writes. It stores Single Race, Sprint, Time Trial, Championship, Elimination, Drift Challenge (best score, best combo and run count) and Endless records, unlock masks, and selected vehicle/paint. Version 2 through 6 saves migrate while preserving compatible records and unlocks; version 2 migration also unlocks the V8 Grand Tourer and Midnight Purple paint.
+- Version 8 save data uses CRC-32 validation and temporary-file/rename writes. It stores Single Race, Sprint, Time Trial, Championship, Elimination, Drift Challenge (best score, best combo and run count) and Endless records, unlock masks, and selected vehicle/paint. Version 2 through 7 saves migrate while preserving compatible records and unlocks; version 2 migration also unlocks the V8 Grand Tourer and Midnight Purple paint.
 - The mode menu displays saved records for the selected mode and circuit.
 
 ### Terrain and scene integration
@@ -137,7 +137,7 @@
 - Expanded Championship from four to five rounds and updated the results screen and points ceiling to 50.
 - Added Sprint as a distinct one-lap, seven-opponent mode. Sprint records are separate per circuit (best finish time, best position and wins) and appear in the mode menu.
 - Save format v5 added Sprint records. Save format v6 adds Elimination records. Version 5, 4, 3 and 2 migration paths preserve existing records; older formats receive zeroed newer-mode records. Host tests cover all four migration paths and Sprint/Elimination record persistence.
-- Elimination is implemented as a seven-mode option with one last-place racer removed at each completed lap until one racer remains; save v6 introduced separate per-circuit finish/position/win records. Drift Challenge is implemented as a solo one-lap mode with controlled-drift scoring, combo progression, collision/spinout/off-road penalties, results display and per-circuit save-v7 records. Multiplayer is excluded by owner direction; its isolated prototype is not connected to gameplay or release acceptance.
+- Elimination is implemented as a seven-mode option with one last-place racer removed at each completed lap until one racer remains; save v6 introduced separate per-circuit finish/position/win records. Drift Challenge is implemented as a solo one-lap mode with controlled-drift scoring, combo progression, collision/spinout/off-road penalties, results display and per-circuit save-v7 records. Save v8 adds two achievement-based paint rewards while preserving the original six paints. Multiplayer is excluded by owner direction; its isolated prototype is not connected to gameplay or release acceptance.
 
 ### Current verification boundary
 
@@ -228,7 +228,7 @@ A successful CI build does not prove correct runtime appearance or the 60 FPS ta
 
 ## Next work
 
-Stage 11 content implementation and CI/build validation are complete. Stage 12 — Release Certification is now the active target: complete the consolidated emulator and physical New Nintendo 3DS XL test, record runtime performance/memory/stereo results, and close the remaining owner source-license decision. Multiplayer is excluded from release acceptance.
+Stage 11 implementation and CI/build validation are complete. Stage 9 now has three original circuit/mode-selected procedural race themes; authored venue-specific themes remain optional presentation polish. Stage 10 now has two gameplay-earned paint rewards and save-v8 migration. Stage 12 — Release Certification is the active target: maintain the passing CI baseline, complete the consolidated emulator and physical New Nintendo 3DS XL test, record runtime performance/memory/stereo results, and close the owner's source-license decision. Multiplayer is excluded from release acceptance.
 
 
 ## Scene visibility correction
