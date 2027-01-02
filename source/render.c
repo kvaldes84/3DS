@@ -1040,6 +1040,89 @@ static void update_speed_effects(const TrackPose* pose,
                               (u32)(effect_vertex_count * sizeof(RenderVertex)));
 }
 
+static void update_car_shadow_map(const TrackPose* player_pose)
+{
+    if (shadow_target == NULL || !shadow_map_ready ||
+        player_pose == NULL || player_shadow_lod_buffer == NULL)
+        return;
+
+    /* The directional light follows the player so the small shadow map
+       spends its resolution on the active racing corridor. */
+    const C3D_FVec light_position = FVec4_New(
+        player_pose->position[0] - 0.36f * 72.0f,
+        player_pose->position[1] + 0.86f * 72.0f,
+        player_pose->position[2] + 0.36f * 72.0f,
+        1.0f);
+    const C3D_FVec target_position = FVec4_New(
+        player_pose->position[0],
+        player_pose->position[1],
+        player_pose->position[2],
+        1.0f);
+    const C3D_FVec light_up = FVec4_New(0.0f, 1.0f, 0.0f, 0.0f);
+    C3D_Mtx light_view;
+    C3D_Mtx light_projection;
+    Mtx_LookAt(&light_view, light_position, target_position, light_up, false);
+    Mtx_OrthoTilt(
+        &light_projection,
+        -SHADOW_MAP_HALF_WIDTH, SHADOW_MAP_HALF_WIDTH,
+        -SHADOW_MAP_HALF_LENGTH, SHADOW_MAP_HALF_LENGTH,
+        SHADOW_MAP_NEAR, SHADOW_MAP_FAR, false);
+    Mtx_Multiply(
+        &shadow_view_projection, &light_projection, &light_view);
+
+    C3D_RenderTargetClear(shadow_target, C3D_CLEAR_ALL, 0x000000FF, 0);
+    C3D_FrameDrawOn(shadow_target);
+    C3D_BindProgram(&shadow_shader_program);
+    C3D_SetAttrInfo(&render_attributes);
+    C3D_FVUnifMtx4x4(
+        GPU_VERTEX_SHADER, shadow_projection_location,
+        &shadow_view_projection);
+
+    C3D_DepthMap(true, -1.0f, 0.0f);
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+    C3D_FragOpMode(GPU_FRAGOPMODE_SHADOW);
+    C3D_FragOpShadow(1.0f, 0.0f);
+    C3D_TexEnv* shadow_environment = C3D_GetTexEnv(0);
+    C3D_TexEnvSrc(shadow_environment, C3D_Both,
+                  GPU_PRIMARY_COLOR, 0, 0);
+    C3D_TexEnvFunc(shadow_environment, C3D_Both, GPU_REPLACE);
+
+    /* Low-detail car silhouettes cast into the map. Static circuit geometry
+       remains baked; this pass is deliberately limited to dynamic racers. */
+    BufInfo_Init(&render_buffers);
+    BufInfo_Add(&render_buffers, player_shadow_lod_buffer,
+                sizeof(RenderVertex), 3, 0x210);
+    C3D_SetBufInfo(&render_buffers);
+    C3D_DrawElements(GPU_TRIANGLES, NSX_LOD_INDEX_COUNT,
+                     C3D_UNSIGNED_SHORT, nsx_lod_index_buffer);
+
+    const NpcState* states = npc_get_states();
+    const VehicleState* player = vehicle_get_state();
+    if (states != NULL && player != NULL && npc_lod_vertex_buffer != NULL)
+    {
+        for (size_t i = 0; i < npc_get_count(); i++)
+        {
+            if (!npc_is_visible(&states[i]) ||
+                fabsf(states[i].distance - player->distance) >
+                    SHADOW_CAR_RANGE)
+                continue;
+
+            BufInfo_Init(&render_buffers);
+            BufInfo_Add(
+                &render_buffers,
+                npc_lod_vertex_buffer + i * NSX_LOD_VERTEX_COUNT,
+                sizeof(RenderVertex), 3, 0x210);
+            C3D_SetBufInfo(&render_buffers);
+            C3D_DrawElements(GPU_TRIANGLES, NSX_LOD_INDEX_COUNT,
+                             C3D_UNSIGNED_SHORT, nsx_lod_index_buffer);
+        }
+    }
+
+    C3D_FragOpMode(GPU_FRAGOPMODE_GL);
+    C3D_DepthMap(true, -1.0f, 0.0f);
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+}
+
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
 {
     C3D_Mtx view_projection;
@@ -1753,7 +1836,10 @@ void render_draw(float slider)
     update_npc_car_transforms();
     TrackPose pose;
     if (vehicle_get_track_pose(&pose))
+    {
         update_speed_effects(&pose, vehicle_get_state());
+        update_car_shadow_map(&pose);
+    }
 
     render_draw_eye(target_left, -iod);
 
