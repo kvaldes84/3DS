@@ -251,9 +251,49 @@ static float catmull_rom_second_derivative(float p0, float p1,
 float track_ground_height(float x, float z)
 {
     if (active_track != NULL &&
-        (strcmp(active_track->id, "long_beach_1983") == 0 ||
-         strcmp(active_track->id, "laguna_seca_1987") == 0))
+        strcmp(active_track->id, "long_beach_1983") == 0)
         return 0.0f;
+
+    if (active_track != NULL &&
+        strcmp(active_track->id, "laguna_seca_1987") == 0)
+    {
+        /* Laguna's bowl terrain is derived from the completed racing line.
+           During track construction track_ready is false, so the road
+           centreline itself remains the zero-ground reference. */
+        if (!track_ready)
+            return 0.0f;
+
+        float nearest_distance_squared = 1.0e30f;
+        float nearest_height = 0.0f;
+        const unsigned probes = 96u;
+        for (unsigned i = 0; i < probes; i++)
+        {
+            TrackPose pose;
+            const float distance = track_length *
+                (float)i / (float)probes;
+            if (!track_sample(distance, 0.0f, &pose))
+                continue;
+
+            const float dx = x - pose.position[0];
+            const float dz = z - pose.position[2];
+            const float distance_squared = dx * dx + dz * dz;
+            if (distance_squared < nearest_distance_squared)
+            {
+                nearest_distance_squared = distance_squared;
+                nearest_height = pose.position[1] - 0.50f;
+            }
+        }
+
+        const float distance = sqrtf(nearest_distance_squared);
+        const float hill_rise = fminf(
+            fmaxf(distance - 8.0f, 0.0f) * 0.05f, 20.0f);
+        const float hill_blend = fminf(
+            fmaxf((distance - 8.0f) / 110.0f, 0.0f), 1.0f);
+        const float rolling = hill_blend *
+            (2.4f * sinf(x * 0.0065f) * cosf(z * 0.0071f) +
+             1.6f * sinf((x - z) * 0.010f));
+        return nearest_height + hill_rise + rolling;
+    }
 
     return 5.0f * sinf(x * 0.0017f) +
            4.0f * cosf(z * 0.0021f) +
