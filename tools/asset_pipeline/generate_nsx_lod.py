@@ -183,7 +183,7 @@ def format_float(value: float) -> str:
 
 def render_header(vertices, indices, parts, vertex_first, vertex_count) -> str:
     output = (
-        "/* Generated from nsx_model.h by deterministic 0.05-unit vertex clustering. */\n"
+        "/* Generated from nsx_model.h by deterministic 0.09-unit vertex clustering. */\n"
         "#pragma once\n"
         f"#define NSX_LOD_VERTEX_COUNT {len(vertices)}u\n"
         f"#define NSX_LOD_INDEX_COUNT {len(indices)}u\n"
