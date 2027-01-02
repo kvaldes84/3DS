@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: visual/baked-environment-shadows
-- Current PR: [#47 — Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
+- Active implementation branch: audio/road-collision-on-shadow-stack
+- Current PR: [#50 — Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -86,7 +86,8 @@
 - Audio uses NDSP channels and explicitly owned wave buffers/PCM allocations.
 - Select pauses/resumes vehicle/NPC simulation and race audio channels.
 - Race shutdown briefly fades master volume before clearing race buffers, including when paused, then restores master volume for menu/UI sounds.
-- Sounds are original procedural audio, not recorded vehicle or venue samples. A separate collision-event sound is not yet wired because the current player/NPC systems do not expose a distinct collision event.
+- Adds a speed-responsive road-rumble loop and a 180 ms spatialized collision transient. New player/NPC contact entries are latched per opponent with exit hysteresis; a short cooldown and NDSP buffer-state check prevent repeated collision playback. Collision audio does not alter race physics.
+- Sounds are original procedural audio, not recorded vehicle or venue samples.
 
 ## Current stacked pull-request chain
 
@@ -116,6 +117,7 @@ The active draft sequence is:
 22. PR #42 — [Add an isolated PICA200 shadow-map probe](https://github.com/kvaldes84/3DS/pull/42)
 23. PR #45 — [Add low-resolution dynamic car shadows to the road](https://github.com/kvaldes84/3DS/pull/45)
 24. PR #47 — [Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
+25. PR #50 — [Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
 24. PR #46 — [Bake static environment shadows into terrain and road](https://github.com/kvaldes84/3DS/pull/46)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.

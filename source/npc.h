@@ -34,5 +34,7 @@ void npc_exit(void);
 const NpcState* npc_get_states(void);
 size_t npc_get_count(void);
 unsigned npc_get_player_position(void);
+bool npc_consume_player_collision_event(float* out_intensity,
+                                        float* out_pan);
 
 #endif

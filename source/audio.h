@@ -11,6 +11,7 @@ bool audio_init(void);
 void audio_start_race(void);
 void audio_update(const VehicleState* player,
                   const NpcState* opponents, size_t opponent_count);
+void audio_play_collision(float intensity, float pan);
 void audio_set_paused(bool paused);
 void audio_stop_race(void);
 void audio_exit(void);
