@@ -10,8 +10,8 @@
 .alias half myconst.wwww
 
 .out outpos position
-.out outtc0 texcoord0
-.out texw texcoord0w
+.out outtc0 texcoord0.xy
+.out - texcoord0w outtc0.p
 .out outtc1 texcoord1
 .out outtc2 texcoord2
 .out outclr color
@@ -39,8 +39,8 @@
     dp4 outpos.z, projection[2], r1
     dp4 outpos.w, projection[3], r1
 
-    mov outtc0, inshadow
-    mov texw, inshadow.zzzz
+    mov outtc0.xy, inshadow.xy
+    mov outtc0.p, inshadow.zzzz
     mov outtc1, intex
     mov outtc2, intex
     mov outclr, inclr
