@@ -49,8 +49,6 @@ static RenderVertex* environment_vertex_buffer = NULL;
 static size_t environment_vertex_count = 0;
 static C3D_Tex asphalt_texture;
 static bool asphalt_texture_ready = false;
-static C3D_FogLut scene_fog_lut;
-static bool scene_fog_ready = false;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
@@ -766,15 +764,6 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location, &view_projection);
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
 
-    /* PICA200's hardware fog LUT blends distant geometry into the horizon
-       colour. It adds depth and hides the finite edge of the static world
-       without a full-screen post-process or extra render target. */
-    if (scene_fog_ready)
-    {
-        C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, false);
-        C3D_FogColor(0x68B0D8);
-        C3D_FogLutBind(&scene_fog_lut);
-    }
 
     /* Textured road and shoulders are drawn first. Depth testing keeps the
        surrounding scene correctly layered over the road where geometry meets. */
@@ -882,8 +871,6 @@ bool render_init(void)
     citro3d_ready = true;
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
-    FogLut_Exp(&scene_fog_lut, 0.0025f, 1.5f, 0.1f, 500.0f);
-    scene_fog_ready = true;
 
     target_left = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
     target_right = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
@@ -1076,9 +1063,6 @@ void render_draw(float slider)
     if (iod > 0.0f)
         render_draw_eye(target_right, iod);
 
-    /* Do not leak 3D fog state into the Citro2D HUD pass. */
-    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
-    C3D_FogLutBind(NULL);
     C3D_DepthMap(true, -1.0f, 0.0f);
 }
 
@@ -1105,7 +1089,6 @@ void render_exit(void)
     {
         C3D_TexDelete(&asphalt_texture);
         asphalt_texture_ready = false;
-    scene_fog_ready = false;
     }
 
     if (npc_vertex_buffer != NULL)
