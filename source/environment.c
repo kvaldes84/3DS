@@ -396,7 +396,7 @@ static void add_pine_tree(const TrackPose* pose, float height, float width)
     float ground[3];
     point_on_ground_pose(pose, 0.0f, 0.03f, 0.0f, ground);
     register_shadow_caster(ground[0], ground[1] - 0.03f, ground[2],
-                           height, width * 0.48f, 0.19f);
+                           height, width * 0.48f, 0.22f);
 
     const float trunk = width * 0.09f;
     float trunk_base[4][3];
@@ -506,7 +506,7 @@ static void add_box(const TrackPose* pose, float center_lateral,
                              center_forward, center);
         register_shadow_caster(center[0], center[1] - 0.05f, center[2],
             height, sqrtf(half_lateral * half_lateral +
-                          half_forward * half_forward), 0.14f);
+                          half_forward * half_forward), 0.18f);
     }
 
     float p[8][3];
@@ -981,7 +981,7 @@ static void add_city_asset_world(const LongBeachAssetVertex* vertices,
         register_shadow_caster(center_x,
             track_ground_height(center_x, center_z) +
                 min_y * scale + 0.035f,
-            center_z, object_height, object_radius, 0.13f);
+            center_z, object_height, object_radius, 0.16f);
     }
 
     for (size_t i = 0; i + 2u < vertex_count; i += 3u)
@@ -1334,7 +1334,7 @@ static void add_world_box(float x0, float y0, float z0,
     if (box_height >= 4.0f && box_radius >= 3.0f)
         register_shadow_caster((x0 + x1) * 0.5f,
             fminf(y0, y1), (z0 + z1) * 0.5f,
-            box_height, box_radius, 0.13f);
+            box_height, box_radius, 0.16f);
 
     float p000[3] = { x0, y0, z0 };
     float p100[3] = { x1, y0, z0 };
@@ -1889,7 +1889,7 @@ static void add_laguna_oak_tree(const TrackPose* pose,
     float ground[3];
     point_on_ground_pose(pose, 0.0f, 0.03f, 0.0f, ground);
     register_shadow_caster(ground[0], ground[1] - 0.03f, ground[2],
-                           height, width * 0.52f, 0.18f);
+                           height, width * 0.52f, 0.20f);
 
     add_box(pose, 0.0f, 0.0f, width * 0.075f, width * 0.075f,
             height * 0.40f, 0.30f, 0.20f, 0.11f);
