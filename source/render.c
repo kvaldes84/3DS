@@ -92,6 +92,8 @@ static float npc_shadow_ring_cos[NPC_SHADOW_SEGMENTS];
 static float npc_shadow_ring_sin[NPC_SHADOW_SEGMENTS];
 static float nsx_pod_down_cos = 1.0f;
 static float nsx_pod_down_sin = 0.0f;
+static float player_car_pod_down_cos = 1.0f;
+static float player_car_pod_down_sin = 0.0f;
 static bool cached_render_trig_ready = false;
 static const VehicleModelMesh nsx_vehicle_mesh =
 {
@@ -790,6 +792,17 @@ static bool build_player_car(void)
     player_shadow_vertex_count = scene_vertex_count - player_shadow_vertex_start;
 
     player_car_mesh = get_player_vehicle_mesh();
+    initialize_cached_render_trig();
+    if (player_car_mesh != NULL && player_car_mesh->pod_down_rad > 0.0f)
+    {
+        player_car_pod_down_cos = nsx_pod_down_cos;
+        player_car_pod_down_sin = nsx_pod_down_sin;
+    }
+    else
+    {
+        player_car_pod_down_cos = 1.0f;
+        player_car_pod_down_sin = 0.0f;
+    }
     if (player_car_mesh == NULL ||
         player_car_mesh->part_count != NSX_PART_COUNT ||
         player_car_mesh->lod_part_count != NSX_PART_COUNT ||
@@ -1403,10 +1416,8 @@ static void update_player_car_transform(const TrackPose* pose)
     const float wheel_sin = sinf(wheel_spin);
     const float steer_cos = cosf(steering);
     const float steer_sin = sinf(steering);
-    const float pod_cos = headlights_on
-        ? 1.0f : cosf(player_car_mesh->pod_down_rad);
-    const float pod_sin = headlights_on
-        ? 0.0f : sinf(player_car_mesh->pod_down_rad);
+    const float pod_cos = headlights_on ? 1.0f : player_car_pod_down_cos;
+    const float pod_sin = headlights_on ? 0.0f : player_car_pod_down_sin;
 
     for (size_t i = 0u; i < player_car_vertex_count; i++)
     {
