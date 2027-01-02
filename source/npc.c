@@ -48,7 +48,7 @@ static const NpcColor npc_colors[NPC_OPPONENT_COUNT] =
 
 static const float grid_distance[NPC_OPPONENT_COUNT] =
 {
-    -8.0f, -8.0f, -16.0f, -16.0f, -24.0f, -24.0f, -32.0f
+     8.0f,  8.0f, -8.0f, -8.0f, -16.0f, -16.0f, -24.0f
 };
 
 static const float grid_lateral[NPC_OPPONENT_COUNT] =
