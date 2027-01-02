@@ -10,6 +10,11 @@ if "viewProjection" in shader or "view_projection_location" in render:
     raise SystemExit("Combined view-projection world shader path must not return")
 for token in (
     ".fvec projection[4], modelView[4]",
+    ".in inpos v0",
+    ".in inclr v1",
+    ".in intex v2",
+    "mov outclr, inclr",
+    "mov outtc0, intex",
     "dp4 r1.x, modelView[0], r0",
     "dp4 r1.y, modelView[1], r0",
     "dp4 r1.z, modelView[2], r0",
