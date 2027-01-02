@@ -365,6 +365,7 @@ void npc_exit(void)
 {
     npc_ready = false;
     memset(opponents, 0, sizeof(opponents));
+    memset(npc_behavior, 0, sizeof(npc_behavior));
 }
 
 const NpcState* npc_get_states(void)
