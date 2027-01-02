@@ -14,7 +14,8 @@ typedef enum
     MENU_PAGE_MODE,
     MENU_PAGE_CIRCUIT,
     MENU_PAGE_VEHICLE,
-    MENU_PAGE_PAINT
+    MENU_PAGE_PAINT,
+    MENU_PAGE_WEATHER
 } MenuPage;
 
 static const char* const circuit_names[] =
@@ -34,6 +35,15 @@ static const char* const circuit_ids[] =
 };
 
 #define CIRCUIT_COUNT (sizeof(circuit_ids) / sizeof(circuit_ids[0]))
+
+static const char* const environment_names[ENVIRONMENT_PRESET_COUNT] =
+{
+    "CLEAR DAY",
+    "OVERCAST",
+    "RAIN",
+    "DUSK",
+    "NIGHT"
+};
 
 static const char* const mode_names[GAME_MODE_COUNT] =
 {
@@ -97,7 +107,8 @@ static void draw_text(C2D_TextBuf buffer, const char* value,
 static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
                       MenuPage page, unsigned selected_circuit,
                       unsigned selected_vehicle, unsigned selected_color,
-                      GameMode selected_mode)
+                      GameMode selected_mode,
+                      EnvironmentPreset selected_environment)
 {
     const u32 background = C2D_Color32(8, 15, 25, 255);
     const u32 panel = C2D_Color32(17, 29, 43, 255);
@@ -241,7 +252,7 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
         draw_text(buffer, "UP/DOWN CHANGE CAR   A CONTINUE   B BACK",
                   30.0f, 229.0f, 0.22f, gold);
     }
-    else
+    else if (page == MENU_PAGE_PAINT)
     {
         const VehicleDefinition* definition =
             vehicle_get_definition((VehicleModelId)selected_vehicle);
@@ -266,18 +277,41 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
 
         draw_text(buffer, color_names[selected_color], 31.0f, 194.0f,
                   0.42f, white);
-        draw_text(buffer, "LEFT/RIGHT PAINT   A START   B BACK",
+        draw_text(buffer, "LEFT/RIGHT PAINT   A CONTINUE   B BACK",
+                  30.0f, 229.0f, 0.22f, gold);
+    }
+    else
+    {
+        draw_text(buffer, "SELECT CONDITIONS", 31.0f, 105.0f,
+                  0.48f, white);
+        for (unsigned i = 0u; i < ENVIRONMENT_PRESET_COUNT; i++)
+        {
+            const float y = 124.0f + (float)i * 20.0f;
+            draw_rect(30.0f, y, 340.0f, 18.0f,
+                      selected_environment == (EnvironmentPreset)i
+                          ? selected_panel : panel);
+            if (selected_environment == (EnvironmentPreset)i)
+                draw_rect(30.0f, y, 4.0f, 18.0f, gold);
+            draw_text(buffer, environment_names[i], 46.0f, y + 1.0f,
+                      0.30f,
+                      selected_environment == (EnvironmentPreset)i
+                          ? white : muted);
+        }
+        draw_text(buffer, "DAY/NIGHT CYCLE  /  UP/DOWN SELECT",
+                  30.0f, 214.0f, 0.22f, muted);
+        draw_text(buffer, "A START RACE   B BACK",
                   30.0f, 229.0f, 0.22f, gold);
     }
 }
 
 bool menu_run(char* selected_track, size_t selected_track_size,
               VehicleModelId* selected_vehicle, NpcColor* selected_color,
-              GameMode* selected_mode)
+              GameMode* selected_mode,
+              EnvironmentPreset* selected_environment)
 {
     if (selected_track == NULL || selected_track_size == 0u ||
         selected_vehicle == NULL || selected_color == NULL ||
-        selected_mode == NULL)
+        selected_mode == NULL || selected_environment == NULL)
         return false;
 
     bool citro3d_started = false;
@@ -318,6 +352,10 @@ bool menu_run(char* selected_track, size_t selected_track_size,
     unsigned color_index = (unsigned)*selected_color;
     if (color_index >= NPC_COLOR_COUNT)
         color_index = NPC_COLOR_RED;
+    EnvironmentPreset environment = *selected_environment;
+    if (environment < ENVIRONMENT_PRESET_CLEAR ||
+        environment >= ENVIRONMENT_PRESET_COUNT)
+        environment = ENVIRONMENT_PRESET_CLEAR;
     bool finished = false;
 
     while (aptMainLoop() && !finished)
@@ -378,7 +416,7 @@ bool menu_run(char* selected_track, size_t selected_track_size,
             if ((down & KEY_A) != 0u)
                 page = MENU_PAGE_PAINT;
         }
-        else
+        else if (page == MENU_PAGE_PAINT)
         {
             if ((down & KEY_B) != 0u)
                 page = MENU_PAGE_VEHICLE;
@@ -391,7 +429,26 @@ bool menu_run(char* selected_track, size_t selected_track_size,
             {
                 *selected_vehicle = (VehicleModelId)vehicle_index;
                 *selected_color = (NpcColor)color_index;
+                page = MENU_PAGE_WEATHER;
+            }
+        }
+        else
+        {
+            if ((down & KEY_B) != 0u)
+                page = MENU_PAGE_PAINT;
+            if ((down & KEY_UP) != 0u)
+                environment = environment == ENVIRONMENT_PRESET_CLEAR
+                    ? (EnvironmentPreset)(ENVIRONMENT_PRESET_COUNT - 1u)
+                    : (EnvironmentPreset)((unsigned)environment - 1u);
+            if ((down & KEY_DOWN) != 0u)
+                environment = (EnvironmentPreset)(
+                    ((unsigned)environment + 1u) % ENVIRONMENT_PRESET_COUNT);
+            if ((down & KEY_A) != 0u)
+            {
+                *selected_vehicle = (VehicleModelId)vehicle_index;
+                *selected_color = (NpcColor)color_index;
                 *selected_mode = mode;
+                *selected_environment = environment;
                 result = true;
                 finished = true;
             }
@@ -400,7 +457,8 @@ bool menu_run(char* selected_track, size_t selected_track_size,
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C2D_Prepare();
         draw_menu(target, text_buffer, page,
-                  selected_circuit, vehicle_index, color_index, mode);
+                  selected_circuit, vehicle_index, color_index, mode,
+                  environment);
         C3D_FrameEnd(0);
     }
 

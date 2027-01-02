@@ -46,6 +46,7 @@ static bool npc_initialized;
 static float simulation_accumulator;
 static GameMode active_mode = GAME_MODE_SINGLE_RACE;
 static NpcColor active_color = NPC_COLOR_RED;
+static EnvironmentPreset active_environment_preset = ENVIRONMENT_PRESET_CLEAR;
 static char active_track_id[32];
 static unsigned championship_start_track;
 static unsigned championship_heat;
@@ -98,7 +99,7 @@ static bool game_load_track(const char* track_id)
         return false;
     (void)snprintf(active_track_id, sizeof(active_track_id), "%s",
                    track_id);
-    if (!environment_state_init(ENVIRONMENT_PRESET_CLEAR))
+    if (!environment_state_init(active_environment_preset))
         return false;
 
     render_attempted = true;
@@ -239,6 +240,7 @@ bool game_init(void)
     NpcColor selected_color = NPC_COLOR_RED;
     VehicleModelId selected_vehicle = vehicle_get_selected_model();
     GameMode selected_mode = GAME_MODE_SINGLE_RACE;
+    EnvironmentPreset selected_environment = ENVIRONMENT_PRESET_CLEAR;
 
     game_state = GAME_STATE_MENU;
     audio_ready = false;
@@ -267,7 +269,8 @@ bool game_init(void)
         audio_start_menu();
 
     if (!menu_run(selected_track, sizeof(selected_track),
-                  &selected_vehicle, &selected_color, &selected_mode))
+                  &selected_vehicle, &selected_color, &selected_mode,
+                  &selected_environment))
     {
         game_state = GAME_STATE_EXITING;
         return false;
@@ -287,6 +290,7 @@ bool game_init(void)
 
     active_mode = selected_mode;
     active_color = selected_color;
+    active_environment_preset = selected_environment;
     (void)snprintf(active_track_id, sizeof(active_track_id), "%s",
                    selected_track);
     championship_start_track = game_find_track_index(active_track_id);
