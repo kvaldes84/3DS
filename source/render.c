@@ -452,6 +452,10 @@ static bool build_static_scene_shadow_map(const TrackVertex* track_mesh,
         const int center_y =
             (int)(v * (float)(STATIC_SHADOW_HEIGHT - 1u) + 0.5f);
         const float caster_depth = fminf(fmaxf(depth, 0.0f), 1.0f);
+        /* The footprint radii are constant for this caster. Reuse their
+           reciprocals instead of dividing for every covered shadow texel. */
+        const float inverse_radius_x = 1.0f / (float)radius_x;
+        const float inverse_radius_y = 1.0f / (float)radius_y;
 
         for (int dy = -radius_y; dy <= radius_y; dy++)
         {
@@ -463,8 +467,8 @@ static bool build_static_scene_shadow_map(const TrackVertex* track_mesh,
                 const int x = center_x + dx;
                 if (x < 0 || x >= (int)STATIC_SHADOW_WIDTH)
                     continue;
-                const float nx = (float)dx / (float)radius_x;
-                const float ny = (float)dy / (float)radius_y;
+                const float nx = (float)dx * inverse_radius_x;
+                const float ny = (float)dy * inverse_radius_y;
                 const float radius_sq = nx * nx + ny * ny;
                 if (radius_sq >= 1.0f)
                     continue;
