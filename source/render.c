@@ -19,7 +19,8 @@
 #define CLEAR_COLOR 0x68B0D8FF
 #define MAX_SCENE_VERTICES 81920
 #define MAX_EFFECT_VERTICES 128
-#define NPC_LOD_DISTANCE 95.0f
+#define NPC_LOD_ENTER_DISTANCE 105.0f
+#define NPC_LOD_EXIT_DISTANCE 85.0f
 #define NPC_LOD_DISTANCE 95.0f
 
 #define DISPLAY_TRANSFER_FLAGS \
@@ -52,6 +53,7 @@ static uint16_t* nsx_index_buffer = NULL;
 static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
 static RenderVertex npc_lod_local_vertices[NPC_COLOR_COUNT][NSX_LOD_VERTEX_COUNT];
 static uint8_t npc_lod_vertex_part[NSX_LOD_VERTEX_COUNT];
+static bool npc_lod_active[NPC_OPPONENT_COUNT];
 static RenderVertex npc_lod_local_vertices[NPC_COLOR_COUNT][NSX_LOD_VERTEX_COUNT];
 static uint8_t npc_lod_vertex_part[NSX_LOD_VERTEX_COUNT];
 static RenderVertex* npc_vertex_buffer = NULL;
@@ -624,13 +626,6 @@ static void transform_npc_mesh(const NpcState* npc,
     }
 }
 
-static bool npc_uses_lod(const NpcState* npc)
-{
-    const VehicleState* player = vehicle_get_state();
-    return player != NULL &&
-        fabsf(npc->distance - player->distance) > NPC_LOD_DISTANCE;
-}
-
 static void update_npc_car_transforms(void)
 {
     if (npc_vertex_buffer == NULL || npc_lod_vertex_buffer == NULL)
@@ -650,7 +645,19 @@ static void update_npc_car_transforms(void)
         if (!track_sample(npc->distance, npc->lateral_offset, &pose))
             continue;
 
-        const bool use_lod = npc_uses_lod(npc);
+        const VehicleState* player = vehicle_get_state();
+        if (player == NULL)
+            continue;
+        const float distance_from_player =
+            fabsf(npc->distance - player->distance);
+        if (!npc_lod_active[npc_index] &&
+            distance_from_player > NPC_LOD_ENTER_DISTANCE)
+            npc_lod_active[npc_index] = true;
+        else if (npc_lod_active[npc_index] &&
+                 distance_from_player < NPC_LOD_EXIT_DISTANCE)
+            npc_lod_active[npc_index] = false;
+
+        const bool use_lod = npc_lod_active[npc_index];
         RenderVertex* output_vertices;
         const RenderVertex* local_vertices;
         const uint8_t* vertex_parts;
@@ -1088,7 +1095,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
                 continue;
 
             BufInfo_Init(&render_buffers);
-            if (npc_uses_lod(&npc_states[i]))
+            if (npc_lod_active[i])
             {
                 BufInfo_Add(&render_buffers,
                             npc_lod_vertex_buffer + i * NSX_LOD_VERTEX_COUNT,
