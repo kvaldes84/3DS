@@ -23,6 +23,9 @@ int main(void)
     assert(save_record_single(0u, 120000u, 39000u, 2u));
     assert(save_record_single(0u, 130000u, 41000u, 3u));
     assert(!save_record_single(SAVE_TRACK_COUNT, 100000u, 30000u, 1u));
+    assert(!save_record_single(0u, 100000u, 30000u, 9u));
+    assert(!save_record_time_trial(0u, 0u, 500u, 400u));
+    assert(!save_record_championship(41u, false));
     assert(save_record_time_trial(1u, 0u, 35000u, 109000u));
     assert(save_record_championship(32u, true));
     assert(save_record_endless(2u, 15000u, 240000u));
@@ -43,6 +46,10 @@ int main(void)
     assert(data->selected_vehicle == 2u);
     assert(data->selected_paint[2] == 4u);
     assert(save_validate(data));
+    SaveData invalid = *data;
+    invalid.selected_vehicle = SAVE_VEHICLE_COUNT;
+    invalid.checksum = save_checksum(&invalid);
+    assert(!save_validate(&invalid));
 
     save_exit();
     assert(save_init());

@@ -19,6 +19,8 @@ for token in (
     "save_unlock_vehicle",
     "save_unlock_paint",
     "save_set_selection",
+    "selected_vehicle",
+    "selected_paint",
 ):
     if token not in save:
         raise SystemExit(f"Save-data implementation is missing: {token}")

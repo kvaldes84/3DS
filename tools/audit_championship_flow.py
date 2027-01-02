@@ -13,6 +13,8 @@ for token in (
     "championship_heat + 1u < GAME_CHAMPIONSHIP_ROUNDS",
     "game_unload_track();",
     "game_load_track(game_track_ids[track_index])",
+    'snprintf(active_track_id, sizeof(active_track_id), "%s",',
+    "championship_racer_points[racer] +=",
     "hud_set_championship_summary(championship_points",
 ):
     if token not in game:

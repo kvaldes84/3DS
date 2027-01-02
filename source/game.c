@@ -95,6 +95,8 @@ static bool game_load_track(const char* track_id)
     game_state = GAME_STATE_LOADING;
     if (!track_select(track_id))
         return false;
+    (void)snprintf(active_track_id, sizeof(active_track_id), "%s",
+                   track_id);
 
     render_attempted = true;
     if (!render_init())

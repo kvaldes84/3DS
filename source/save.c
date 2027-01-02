@@ -57,7 +57,9 @@ bool save_validate(const SaveData* data)
 
     if ((data->unlocked_vehicle_mask & ~SAVE_ALL_VEHICLES) != 0u)
         return false;
-    if (data->selected_vehicle >= SAVE_VEHICLE_COUNT)
+    if (data->selected_vehicle >= SAVE_VEHICLE_COUNT ||
+        (data->unlocked_vehicle_mask &
+         (1u << data->selected_vehicle)) == 0u)
         return false;
     for (unsigned i = 0u; i < SAVE_VEHICLE_COUNT; i++)
     {
@@ -65,6 +67,16 @@ bool save_validate(const SaveData* data)
             data->selected_paint[i] >= SAVE_PAINT_COUNT)
             return false;
     }
+    if ((data->unlocked_paint_mask[data->selected_vehicle] &
+         (1u << data->selected_paint[data->selected_vehicle])) == 0u)
+        return false;
+    for (unsigned i = 0u; i < SAVE_TRACK_COUNT; i++)
+    {
+        if (data->single[i].best_position > 8u)
+            return false;
+    }
+    if (data->championship.best_points > 40u)
+        return false;
     return true;
 }
 
@@ -145,7 +157,7 @@ bool save_record_single(unsigned track, uint32_t finish_ms,
                         uint32_t best_lap_ms, unsigned position)
 {
     if (!save_initialized || track >= SAVE_TRACK_COUNT ||
-        finish_ms == 0u || position == 0u)
+        finish_ms == 0u || position == 0u || position > 8u)
         return false;
 
     SaveSingleRecord* record = &save_data.single[track];
@@ -183,7 +195,8 @@ bool save_record_time_trial(unsigned track, unsigned vehicle,
                             uint32_t best_lap_ms, uint32_t total_ms)
 {
     if (!save_initialized || track >= SAVE_TRACK_COUNT ||
-        vehicle >= SAVE_VEHICLE_COUNT || best_lap_ms == 0u || total_ms == 0u)
+        vehicle >= SAVE_VEHICLE_COUNT || best_lap_ms == 0u ||
+        total_ms == 0u || best_lap_ms > total_ms)
         return false;
 
     SaveTimeTrialRecord* record = &save_data.time_trial[track][vehicle];
@@ -208,7 +221,7 @@ bool save_record_time_trial(unsigned track, unsigned vehicle,
 
 bool save_record_championship(uint32_t points, bool won)
 {
-    if (!save_initialized || points == 0u)
+    if (!save_initialized || points == 0u || points > 40u)
         return false;
 
     bool changed = false;
