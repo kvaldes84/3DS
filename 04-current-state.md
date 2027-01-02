@@ -185,6 +185,6 @@ The planned terrain, opponent, audio, road-material, sky/fog, static/dynamic-sha
 
 - The user's follow-up confirmed that disabling global fog did not restore the player, NPCs or environment.
 - Source comparison identified that the road uses separate view and projection uniforms, while the world/car/scenery shader used a CPU-precombined view-projection matrix.
-- The world shader and renderer now use separate `modelView` and `projection` uniforms, matching the already-visible road shader and official Citro3D example practice. The screen-space sky sends identity matrices to both uniforms.
+- The world shader and renderer now use separate `modelView` and `projection` uniforms, matching the already-visible road shader and official Citro3D example practice. The screen-space sky sends identity matrices to both uniforms. The per-eye PICA state baseline also explicitly disables face culling, matching Citro2D's documented `C2D_Prepare` state and preventing state leakage from suppressing differently wound world meshes.
 - This removes the combined-matrix path as a possible source of the world-only clipping failure. It is a code-level correction supported by source comparison, not yet a visually confirmed fix.
 - Online hardware research also identified a reported New 3DS vs Azahar difference in PICA200 depth-map register behavior. The game currently uses the documented Z-buffer mode; hardware-specific depth behavior remains a separate consideration if the user later tests on console.
