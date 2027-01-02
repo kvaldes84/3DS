@@ -84,6 +84,40 @@ typedef struct
     uint32_t checksum;
 } LegacySaveDataV6;
 
+typedef struct
+{
+    uint32_t magic;
+    uint32_t version;
+    SaveSingleRecord single[SAVE_TRACK_COUNT];
+    SaveTimeTrialRecord time_trial[SAVE_TRACK_COUNT][SAVE_VEHICLE_COUNT];
+    SaveChampionshipRecord championship;
+    SaveEndlessRecord endless[SAVE_TRACK_COUNT];
+    SaveSprintRecord sprint[SAVE_TRACK_COUNT];
+    SaveEliminationRecord elimination[SAVE_TRACK_COUNT];
+    SaveDriftRecord drift[SAVE_TRACK_COUNT];
+    uint32_t unlocked_vehicle_mask;
+    uint32_t unlocked_paint_mask[SAVE_VEHICLE_COUNT];
+    uint32_t selected_vehicle;
+    uint32_t selected_paint[SAVE_VEHICLE_COUNT];
+    uint32_t checksum;
+} LegacySaveDataV7;
+
+static uint32_t legacy_save_checksum_v7(const LegacySaveDataV7* data)
+{
+    const unsigned char* bytes = (const unsigned char*)data;
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0u; i < offsetof(LegacySaveDataV7, checksum); i++)
+    {
+        crc ^= bytes[i];
+        for (unsigned bit = 0u; bit < 8u; bit++)
+        {
+            const uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+            crc = (crc >> 1u) ^ (0xEDB88320u & mask);
+        }
+    }
+    return ~crc;
+}
+
 static uint32_t legacy_save_checksum_v6(const LegacySaveDataV6* data)
 {
     const unsigned char* bytes = (const unsigned char*)data;
@@ -178,6 +212,9 @@ int main(void)
     assert(data != NULL);
     assert(save_is_vehicle_unlocked(0u));
     assert(save_is_paint_unlocked(0u, 0u));
+    assert(save_is_paint_unlocked(0u, 5u));
+    assert(!save_is_paint_unlocked(0u, SAVE_PAINT_CHAMPIONSHIP_GOLD));
+    assert(!save_is_paint_unlocked(0u, SAVE_PAINT_DRIFT_CYAN));
     assert(data->single[0].best_finish_ms == 0u);
 
     assert(save_record_single(0u, 120000u, 39000u, 2u));
@@ -259,7 +296,7 @@ int main(void)
     assert(fclose(v6_file) == 0);
     assert(save_init());
     data = save_get_data();
-    assert(data->version == 7u);
+    assert(data->version == 8u);
     assert(data->elimination[4].best_position == 1u);
     assert(data->drift[4].best_score == 0u);
     assert(save_record_drift(4u, 12500u, 4u));
@@ -273,6 +310,41 @@ int main(void)
     assert(data->drift[4].best_score == 12500u);
     assert(data->drift[4].best_combo == 4u);
     assert(data->drift[4].runs == 1u);
+
+    LegacySaveDataV7 legacy_v7;
+    memset(&legacy_v7, 0, sizeof(legacy_v7));
+    legacy_v7.magic = 0x41524352u;
+    legacy_v7.version = 7u;
+    memcpy(legacy_v7.single, data->single, sizeof(legacy_v7.single));
+    memcpy(legacy_v7.time_trial, data->time_trial,
+           sizeof(legacy_v7.time_trial));
+    legacy_v7.championship = data->championship;
+    memcpy(legacy_v7.endless, data->endless, sizeof(legacy_v7.endless));
+    memcpy(legacy_v7.sprint, data->sprint, sizeof(legacy_v7.sprint));
+    memcpy(legacy_v7.elimination, data->elimination,
+           sizeof(legacy_v7.elimination));
+    memcpy(legacy_v7.drift, data->drift, sizeof(legacy_v7.drift));
+    legacy_v7.unlocked_vehicle_mask = data->unlocked_vehicle_mask;
+    for (unsigned vehicle = 0u; vehicle < SAVE_VEHICLE_COUNT; vehicle++)
+        legacy_v7.unlocked_paint_mask[vehicle] =
+            (1u << SAVE_PAINT_STARTER_COUNT) - 1u;
+    legacy_v7.selected_vehicle = data->selected_vehicle;
+    memcpy(legacy_v7.selected_paint, data->selected_paint,
+           sizeof(legacy_v7.selected_paint));
+    legacy_v7.checksum = legacy_save_checksum_v7(&legacy_v7);
+    save_exit();
+
+    FILE* v7_file = fopen(SAVE_DATA_PATH, "wb");
+    assert(v7_file != NULL);
+    assert(fwrite(&legacy_v7, sizeof(legacy_v7), 1u, v7_file) == 1u);
+    assert(fclose(v7_file) == 0);
+    assert(save_init());
+    data = save_get_data();
+    assert(data->version == 8u);
+    assert(data->drift[4].best_score == 12500u);
+    assert(data->drift[4].best_combo == 4u);
+    assert(!save_is_paint_unlocked(0u, SAVE_PAINT_CHAMPIONSHIP_GOLD));
+    assert(!save_is_paint_unlocked(3u, SAVE_PAINT_DRIFT_CYAN));
 
     LegacySaveDataV5 legacy_v5;
     memset(&legacy_v5, 0, sizeof(legacy_v5));
@@ -299,7 +371,7 @@ int main(void)
     assert(fclose(v5_file) == 0);
     assert(save_init());
     data = save_get_data();
-    assert(data->version == 7u);
+    assert(data->version == 8u);
     assert(data->sprint[4].best_finish_ms == 85000u);
     assert(data->elimination[4].best_position == 0u);
     assert(save_record_elimination(4u, 110000u, 1u, true));
@@ -333,7 +405,7 @@ int main(void)
     assert(fclose(v4_file) == 0);
     assert(save_init());
     data = save_get_data();
-    assert(data->version == 7u);
+    assert(data->version == 8u);
     assert(data->single[0].best_finish_ms == 120000u);
     assert(data->sprint[4].best_finish_ms == 0u);
     assert(save_record_sprint(4u, 90000u, 1u));
@@ -364,7 +436,7 @@ int main(void)
     assert(fclose(v3_file) == 0);
     assert(save_init());
     data = save_get_data();
-    assert(data->version == 7u);
+    assert(data->version == 8u);
     assert(data->single[0].best_finish_ms == 120000u);
     assert(data->time_trial[1][0].best_lap_ms == 35000u);
     assert(data->endless[2].best_distance_m == 15000u);
@@ -399,13 +471,21 @@ int main(void)
     assert(fclose(legacy_file) == 0);
     assert(save_init());
     data = save_get_data();
-    assert(data->version == 7u);
+    assert(data->version == 8u);
     assert(data->selected_vehicle == 2u);
     assert(data->selected_paint[2] == 4u);
     assert(save_is_vehicle_unlocked(3u));
     assert(save_is_paint_unlocked(0u, 5u));
     assert(save_is_paint_unlocked(2u, 5u));
     assert(save_is_paint_unlocked(3u, 5u));
+    assert(!save_is_paint_unlocked(0u, SAVE_PAINT_CHAMPIONSHIP_GOLD));
+    assert(!save_is_paint_unlocked(0u, SAVE_PAINT_DRIFT_CYAN));
+    assert(save_unlock_paint_all(SAVE_PAINT_CHAMPIONSHIP_GOLD));
+    assert(save_is_paint_unlocked(0u, SAVE_PAINT_CHAMPIONSHIP_GOLD));
+    assert(save_is_paint_unlocked(3u, SAVE_PAINT_CHAMPIONSHIP_GOLD));
+    assert(save_unlock_paint_all(SAVE_PAINT_DRIFT_CYAN));
+    assert(save_is_paint_unlocked(0u, SAVE_PAINT_DRIFT_CYAN));
+    assert(save_is_paint_unlocked(3u, SAVE_PAINT_DRIFT_CYAN));
     assert(data->single[0].best_finish_ms == 120000u);
     assert(data->championship.championships_won == 1u);
     save_exit();
