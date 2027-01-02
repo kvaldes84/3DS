@@ -488,6 +488,16 @@ int main(void)
     assert(save_is_paint_unlocked(3u, SAVE_PAINT_DRIFT_CYAN));
     assert(data->single[0].best_finish_ms == 120000u);
     assert(data->championship.championships_won == 1u);
+    assert(save_set_selection(0u, SAVE_PAINT_CHAMPIONSHIP_GOLD));
+    assert(save_set_selection(3u, SAVE_PAINT_DRIFT_CYAN));
+    save_exit();
+
+    assert(save_init());
+    data = save_get_data();
+    assert(data->selected_vehicle == 3u);
+    assert(data->selected_paint[0] == SAVE_PAINT_CHAMPIONSHIP_GOLD);
+    assert(data->selected_paint[3] == SAVE_PAINT_DRIFT_CYAN);
+    assert(save_is_paint_unlocked(3u, SAVE_PAINT_DRIFT_CYAN));
     save_exit();
 
     FILE* corrupt = fopen(SAVE_DATA_PATH, "wb");
