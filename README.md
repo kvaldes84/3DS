@@ -34,7 +34,7 @@ Keep the `.3dsx` and matching `.smdh` together. Runtime assets will be packaged 
 
 ## Race flow
 
-The current single-race format uses a staggered eight-car grid, a 3-2-1-GO countdown, three laps, three intermediate checkpoints per lap, live standings, lap/best-lap timing, a results screen, and an in-place restart. The player and seven opponents remain stationary until GO. The results screen uses A to restart and START to exit.
+The current single-race format uses a staggered eight-car grid, a 3-2-1-GO countdown, three laps, three intermediate checkpoints per lap, live standings, lap/best-lap timing, a results screen, and an in-place restart. Seven opponents use individual pace, cornering, passing, defensive and recovery profiles. The player and seven opponents remain stationary until GO. The results screen uses A to restart and START to exit.
 
 ## Controls
 

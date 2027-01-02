@@ -137,3 +137,15 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 - Race integration audit, all prior audits and clean devkitPro build/package: passed.
 - Artifacts: `ArcadeRacer-build` 18450151135; `ArcadeRacer-SD-Package` 18449148885; `PICA200-ShadowMap-Probe` 18449842005.
 - Stage 4 implementation/CI acceptance is complete; runtime race flow remains for final consolidated verification.
+
+
+## Stage 5 — Opponent AI implementation
+
+- Scope remains isolated to `source/npc.c`, `source/npc.h` and NPC-specific tests. Player vehicle physics, collision resolution, track generation, menus, audio and rendering are unchanged.
+- Added per-rival cornering acceleration, racing-line offset, overtake aggression, defensive strength and recovery strength.
+- Rivals sample curvature ahead and move outside on approach, toward the apex, then back outside on exit.
+- Corner speed targets use each rival's lateral acceleration and braking capability.
+- Passing checks both candidate lanes against the player and opponents; unsafe passes fall back to following/braking.
+- Faster rivals behind trigger stable defensive-line behaviour.
+- Following limits now include time-to-collision; collision-displaced rivals recover toward their preferred corridor.
+- Added a host harness linking production `npc.c` and a static AI integration audit. Validation is pending.

@@ -110,7 +110,7 @@ Build a complete, enjoyable and expandable 3D arcade racing game for the New Nin
 | 2. Vehicle Dynamics | IMPLEMENTED + CI PASS | Dynamic bicycle model, independent heading, grip, braking, drift and elevation response. Runtime tuning remains. |
 | 3. Collisions | IMPLEMENTED + CI PASS | SAT vehicle contact, impact response, shoulder recovery and outer barrier envelope. Visible barrier geometry/runtime feel remain. |
 | 4. Race Framework | IMPLEMENTED + CI PASS | Grid, countdown, checkpoints, lap timing, standings, finish/results and restart. Runtime verification remains. |
-| 5. Opponent AI | NOT STARTED | Driving personalities, racing lines, overtaking, defending, braking, collision avoidance and recovery. |
+| 5. Opponent AI | IN PROGRESS | NPC-specific profiles, curvature-preview racing lines, corner braking, passing/defence and recovery implemented; host tests/CI pending. |
 | 6. Vehicle Platform | NOT STARTED | Three selectable vehicles, customization and reusable model integration. |
 | 7. Tracks and Environments | NOT STARTED | Track refinement, visible barrier alignment, production tools and content expansion. |
 | 8. Rendering | IN PROGRESS | Existing renderer, NSX conversion, scene visibility, shadow mapping and performance diagnostics are being refined. |

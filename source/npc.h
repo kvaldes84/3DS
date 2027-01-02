@@ -25,7 +25,12 @@ typedef struct
     float speed;
     float steering;
     float impact_lateral_speed;
+    float target_speed;
+    float target_lateral;
     bool braking;
+    bool corner_braking;
+    bool overtaking;
+    bool defending;
     NpcColor color;
 } NpcState;
 

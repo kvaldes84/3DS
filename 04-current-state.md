@@ -350,3 +350,10 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Host race-framework tests, collision tests, vehicle dynamics tests, all static audits and clean devkitPro build/package: passed.
 - Artifacts: `ArcadeRacer-build` 18450151135; `ArcadeRacer-SD-Package` 18449148885; `PICA200-ShadowMap-Probe` 18449842005 (expire 2027-01-16).
 - Runtime race flow, countdown readability, handling and AI balance remain for consolidated final verification.
+
+
+## Stage 5 opponent AI underway
+
+- NPC-only AI now has distinct driving profiles, curvature-preview racing lines, corner braking, overtaking/defending, time-to-collision following and recovery.
+- Player vehicle physics, collision subsystem, track generation, rendering, menus and audio are not modified by this stage.
+- Host NPC tests and CI integration are being added. Runtime opponent quality remains pending consolidated verification.

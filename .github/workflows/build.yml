@@ -150,6 +150,14 @@ jobs:
       - name: Audit race framework integration
         run: python3 tools/audit_race_framework.py
 
+      - name: Test production opponent AI
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/npc.c tests/npc_ai_test.c -lm -o /tmp/npc_ai_test
+          /tmp/npc_ai_test
+
+      - name: Audit opponent AI integration
+        run: python3 tools/audit_npc_ai.py
+
       - name: Audit collision subsystem integration
         run: python3 tools/audit_collision_system.py
 
