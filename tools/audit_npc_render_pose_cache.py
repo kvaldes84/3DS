@@ -83,8 +83,8 @@ reset = function_body(
 if "C3D_TexShadowParams(false, 0.0f);" not in reset or \
    "render_restore_scene_state();" not in eye:
     raise SystemExit("PICA shadow comparison is not reset before world rendering")
-road_draw = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count)")
-world_draw = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count)")
+road_draw = eye.find("RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)track_vertex_count)")
+world_draw = eye.find("RENDER_DRAW_ARRAYS(GPU_TRIANGLES, 0, (int)environment_vertex_count)")
 reset_after_road = eye.find("render_restore_scene_state();", road_draw)
 if road_draw < 0 or world_draw < 0 or reset_after_road < road_draw or reset_after_road > world_draw:
     raise SystemExit("PICA scene state is not restored between road and world draws")
