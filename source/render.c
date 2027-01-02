@@ -1484,6 +1484,7 @@ bool render_init(void)
 
     build_npc_color_variants();
     build_npc_lod_color_variants();
+    memset(npc_lod_active, 0, sizeof(npc_lod_active));
 
     npc_vertex_buffer = (RenderVertex*)linearAlloc(
         NPC_OPPONENT_COUNT * NSX_VERTEX_COUNT * sizeof(RenderVertex));
