@@ -6,9 +6,6 @@
 #include "track.h"
 #include "vehicle.h"
 
-#define NPC_MAX_SPEED_BASE 42.0f
-#define NPC_ACCELERATION_BASE 13.0f
-#define NPC_BRAKING_BASE 24.0f
 #define NPC_LOOKAHEAD_BASE 15.0f
 #define NPC_LOOKAHEAD_SPEED_SCALE 0.58f
 #define NPC_LATERAL_LIMIT 3.85f
@@ -25,18 +22,17 @@ typedef struct
     float braking;
     float lateral_acceleration;
     float preferred_lane;
-    float aggression;
 } NpcTuning;
 
 static const NpcTuning npc_tuning[NPC_OPPONENT_COUNT] =
 {
-    { 43.5f, 13.8f, 25.0f, 13.0f, -2.55f, 0.90f },
-    { 42.8f, 13.2f, 24.0f, 12.5f,  2.55f, 0.72f },
-    { 44.2f, 14.0f, 26.0f, 13.5f, -0.95f, 0.82f },
-    { 41.8f, 12.8f, 23.0f, 12.0f,  0.95f, 0.68f },
-    { 44.8f, 14.4f, 27.0f, 14.0f,  0.00f, 0.98f },
-    { 42.4f, 13.1f, 24.5f, 12.5f, -2.45f, 0.76f },
-    { 43.9f, 13.7f, 25.5f, 13.2f,  2.45f, 0.86f }
+    { 44.5f, 18.0f, 27.0f, 13.0f, -2.55f },
+    { 45.2f, 17.4f, 26.0f, 12.5f,  2.55f },
+    { 45.8f, 18.5f, 28.0f, 13.5f, -0.95f },
+    { 44.0f, 17.0f, 25.0f, 12.0f,  0.95f },
+    { 46.5f, 19.0f, 29.0f, 14.0f,  0.00f },
+    { 45.0f, 17.8f, 26.5f, 12.5f, -2.45f },
+    { 46.0f, 18.2f, 27.5f, 13.2f,  2.45f }
 };
 
 static const NpcColor npc_colors[NPC_OPPONENT_COUNT] =
