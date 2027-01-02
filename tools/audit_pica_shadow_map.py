@@ -120,9 +120,9 @@ if "register_shadow_caster" not in environment_c:
 if "environment_ground_vertex_count" not in environment_c:
     raise SystemExit("Environment ground vertex range is not tracked")
 
-if ".out texw texcoord0w" not in shader or "mov texw, inshadow.zzzz" not in shader:
+if ".out - texcoord0w outtc0.p" not in shader or "mov outtc0.p, inshadow.zzzz" not in shader:
     raise SystemExit("Road shader does not pass shadow depth through texcoord0w")
-if "mov outtc0, inshadow" not in shader:
+if "mov outtc0.xy, inshadow.xy" not in shader:
     raise SystemExit("Road shader does not pass global light-space shadow UVs")
 
 print(
