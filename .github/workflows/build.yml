@@ -126,6 +126,12 @@ jobs:
       - name: Validate curvature-only NPC track sampling
         run: python3 tools/audit_track_curvature_sampling.py
 
+      - name: Validate game-state architecture
+        run: python3 tools/audit_game_architecture.py
+
+      - name: Validate performance monitoring
+        run: python3 tools/audit_performance_monitor.py
+
       - name: Validate partial renderer initialization cleanup
         run: python3 tools/audit_renderer_lifecycle.py
 
