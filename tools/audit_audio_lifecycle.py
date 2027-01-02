@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Static audit for race-audio events, buffers and shutdown ownership."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+audio_c = (ROOT / "source/audio.c").read_text()
+audio_h = (ROOT / "source/audio.h").read_text()
+npc_c = (ROOT / "source/npc.c").read_text()
+npc_h = (ROOT / "source/npc.h").read_text()
+app_c = (ROOT / "source/app.c").read_text()
+
+required_audio = (
+    "AUDIO_ROAD_CHANNEL",
+    "AUDIO_COLLISION_CHANNEL",
+    "AUDIO_BUFFER_ROAD",
+    "generate_road_loop",
+    "generate_collision_sound",
+    "allocate_collision_buffer",
+    "collision_wave_buffer.looping = false",
+    "ndspChnWaveBufAdd(AUDIO_COLLISION_CHANNEL, &collision_wave_buffer)",
+    "NDSP_WBUF_DONE",
+    "ndspChnSetPaused(channels[i], paused)",
+    "ndspChnWaveBufClear(AUDIO_ROAD_CHANNEL)",
+    "ndspChnWaveBufClear(AUDIO_COLLISION_CHANNEL)",
+    "linearFree(collision_samples)",
+    "track_get_road_width()",
+    "track_get_length()",
+    "void audio_play_collision(float intensity, float pan)",
+)
+for token in required_audio:
+    if token not in audio_c:
+        raise SystemExit(f"Audio lifecycle is missing: {token}")
+
+if "audio_play_collision(float intensity, float pan);" not in audio_h:
+    raise SystemExit("Collision sound API is missing from audio.h")
+
+required_npc = (
+    "npc_player_contact",
+    "update_player_contact_events",
+    "npc_consume_player_collision_event",
+    "NPC_PLAYER_CONTACT_LONGITUDINAL",
+    "NPC_PLAYER_CONTACT_LATERAL",
+)
+for token in required_npc:
+    if token not in npc_c:
+        raise SystemExit(f"Player/NPC contact event is missing: {token}")
+
+if "npc_consume_player_collision_event" not in npc_h:
+    raise SystemExit("NPC contact event API is missing from npc.h")
+
+if "npc_consume_player_collision_event" not in app_c or \
+   "audio_play_collision(collision_intensity, collision_pan)" not in app_c:
+    raise SystemExit("The fixed-step app loop does not forward collision events to audio")
+
+exit_start = audio_c.index("void audio_exit(void)")
+ndsp_exit = audio_c.index("ndspExit()", exit_start)
+collision_free = audio_c.index("linearFree(collision_samples)", exit_start)
+if ndsp_exit > collision_free:
+    raise SystemExit("Collision PCM memory is freed before NDSP shuts down")
+
+update_start = audio_c.index("void audio_update(")
+update_end = audio_c.index("void audio_play_collision(", update_start)
+audio_update = audio_c[update_start:update_end]
+if "linearAlloc(" in audio_update or "linearFree(" in audio_update:
+    raise SystemExit("Audio update performs a forbidden per-frame allocation")
+
+print("Audio lifecycle audit passed: road loop, panned collision one-shot, contact latch, pause/stop cleanup and NDSP buffer ownership.")
