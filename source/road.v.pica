@@ -9,8 +9,8 @@
 .alias half myconst.wwww
 
 .out outpos position
-.out outtc0 texcoord0
-.out outtc0w texcoord0w
+.out outtc0 texcoord0.xy
+.out - texcoord0w outtc0.p
 .out outtc1 texcoord1
 .out outtc2 texcoord2
 .out outclr color
@@ -46,8 +46,8 @@
     add r3.y, half, r3.y
     mov r3.z, zeros
     mov r3.w, ones
-    mov outtc0, r3
-    mov outtc0w, -r2.zzzz
+    mov outtc0.xy, r3.xy
+    mov outtc0.p, -r2.zzzz
     mov outtc1, intex
     mov outtc2, intex
     mov outclr, inclr
