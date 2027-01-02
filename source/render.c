@@ -1536,22 +1536,46 @@ bool render_init(void)
         {  1.0f, -1.0f, -0.5f }, { -1.0f,  0.10f, -0.5f },
         {  1.0f, -1.0f, -0.5f }, {  1.0f,  0.10f, -0.5f }
     };
-    static const float sky_colors[12][3] = {
-        { 0.16f, 0.31f, 0.55f }, { 0.34f, 0.52f, 0.68f },
-        { 0.34f, 0.52f, 0.68f }, { 0.16f, 0.31f, 0.55f },
-        { 0.34f, 0.52f, 0.68f }, { 0.16f, 0.31f, 0.55f },
-        { 0.34f, 0.52f, 0.68f }, { 0.67f, 0.73f, 0.74f },
-        { 0.67f, 0.73f, 0.74f }, { 0.34f, 0.52f, 0.68f },
-        { 0.67f, 0.73f, 0.74f }, { 0.34f, 0.52f, 0.68f }
+    static const float sky_palettes[3][3][3] = {
+        /* North Ridge: clear, saturated blue with a cool pale horizon. */
+        {
+            { 0.16f, 0.31f, 0.55f },
+            { 0.34f, 0.52f, 0.68f },
+            { 0.67f, 0.73f, 0.74f }
+        },
+        /* Long Beach: coastal cyan light with warm marine haze. */
+        {
+            { 0.15f, 0.34f, 0.56f },
+            { 0.39f, 0.61f, 0.71f },
+            { 0.82f, 0.77f, 0.66f }
+        },
+        /* Laguna Seca: dry California light and a warmer horizon. */
+        {
+            { 0.18f, 0.31f, 0.49f },
+            { 0.48f, 0.56f, 0.62f },
+            { 0.82f, 0.68f, 0.50f }
+        }
     };
+    static const uint8_t sky_band[12] = {
+        0u, 1u, 1u, 0u, 1u, 0u,
+        1u, 2u, 2u, 1u, 2u, 1u
+    };
+    unsigned sky_palette = 0u;
+    const char* track_id = track_get_id();
+    if (track_id != NULL && strcmp(track_id, "long_beach_1983") == 0)
+        sky_palette = 1u;
+    else if (track_id != NULL && strcmp(track_id, "laguna_seca_1987") == 0)
+        sky_palette = 2u;
+
     for (unsigned i = 0; i < 12u; i++)
     {
+        const float* color = sky_palettes[sky_palette][sky_band[i]];
         sky_buffer[i].position[0] = sky_positions[i][0];
         sky_buffer[i].position[1] = sky_positions[i][1];
         sky_buffer[i].position[2] = sky_positions[i][2];
-        sky_buffer[i].color[0] = sky_colors[i][0];
-        sky_buffer[i].color[1] = sky_colors[i][1];
-        sky_buffer[i].color[2] = sky_colors[i][2];
+        sky_buffer[i].color[0] = color[0];
+        sky_buffer[i].color[1] = color[1];
+        sky_buffer[i].color[2] = color[2];
         sky_buffer[i].color[3] = 1.0f;
         sky_buffer[i].texcoord[0] = 0.0f;
         sky_buffer[i].texcoord[1] = 0.0f;
