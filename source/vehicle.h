@@ -1,5 +1,5 @@
-#ifndef ARCADRACER_VEHICLE_H
-#define ARCADRACER_VEHICLE_H
+#ifndef ARCADERACER_VEHICLE_H
+#define ARCADERACER_VEHICLE_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -15,6 +15,14 @@ typedef struct
     float steering;
     float lap_distance;
     uint32_t lap;
+    float heading_angle;
+    float yaw_rate;
+    float lateral_speed;
+    float slip_angle;
+    float steer_angle;
+    float grip;
+    float drift_amount;
+    bool handbrake_active;
 } VehicleState;
 
 void vehicle_init(void);

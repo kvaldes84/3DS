@@ -288,3 +288,11 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Artifacts: `ArcadeRacer-build` 18448054640; `ArcadeRacer-SD-Package` 18448244197; `PICA200-ShadowMap-Probe` 18448638350 (expire 2027-01-16).
 - Stage 1 implementation/CI acceptance is complete. Runtime behavior remains unverified until the final consolidated owner test.
 - Stage 2 design is documented in `docs/vehicle-dynamics-design.md`; implementation is next.
+
+
+## Stage 2 implementation underway
+
+- Replacing the distance/lateral-only motion prototype with an independent-heading, grip-limited bicycle model.
+- Adding controllable Y-button handbrake drift, grade-aware longitudinal acceleration and road/shoulder/off-road grip.
+- Extending existing player rendering, tire audio and HUD/menu control hints to consume the new dynamics telemetry.
+- A host C test harness will exercise the production vehicle source in CI. No runtime or frame-rate claim is made.

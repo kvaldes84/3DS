@@ -398,9 +398,10 @@ void audio_update(const VehicleState* player,
 
     /* Tire scrub is tied to high steering demand at racing speed, rather
        than playing continuously or reacting to steering at a standstill. */
-    const float steering_demand = fabsf(player->steering);
-    const float scrub = clampf((steering_demand - 0.58f) * 2.2f, 0.0f, 1.0f) *
-                        clampf((player->speed - 18.0f) / 20.0f, 0.0f, 1.0f);
+    const float steering_demand = fmaxf(
+        fabsf(player->steering) * 0.62f, player->drift_amount);
+    const float scrub = clampf((steering_demand - 0.34f) * 1.9f, 0.0f, 1.0f) *
+                        clampf((player->speed - 12.0f) / 20.0f, 0.0f, 1.0f);
     ndspChnSetRate(AUDIO_TIRE_CHANNEL,
                    AUDIO_SAMPLE_RATE * (0.85f + speed_ratio * 0.50f));
     set_channel_volume(AUDIO_TIRE_CHANNEL, scrub * 0.19f);

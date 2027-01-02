@@ -132,6 +132,11 @@ jobs:
       - name: Validate performance monitoring
         run: python3 tools/audit_performance_monitor.py
 
+      - name: Test production vehicle dynamics
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c tests/vehicle_dynamics_test.c -lm -o /tmp/vehicle_dynamics_test
+          /tmp/vehicle_dynamics_test
+
       - name: Validate partial renderer initialization cleanup
         run: python3 tools/audit_renderer_lifecycle.py
 

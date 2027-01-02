@@ -1,6 +1,6 @@
 # Vehicle Dynamics — Stage 2 Design
 
-> Status: Design selected; implementation begins after Stage 1 CI acceptance.
+> Status: Implementation underway; host test harness and CI integration added.
 > Target: New Nintendo 3DS XL, fixed 60 Hz simulation.
 
 ## Design decision

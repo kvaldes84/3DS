@@ -13,7 +13,7 @@ This log records implementation progress against `05-master-roadmap.md`. The roa
 |---:|---|---|---|
 | 0 | Integrated Baseline | AUDITED | Repository, main, 31 prior stacked draft PRs, CI, artifacts, source tree, build rules and current implementation inspected. Integration/merge review remains open. |
 | 1 | Architecture | IMPLEMENTED + CI PASS | Game-state manager and high-resolution diagnostics implemented. Architecture/performance audits, all existing source audits, clean devkitPro build and all three artifacts passed in workflow #53257726963. Consolidated runtime verification remains pending. |
-| 2 | Vehicle Dynamics | NOT STARTED | Existing acceleration/steering is a prototype; independent heading, grip, braking model, controlled slide and elevation response remain to implement. |
+| 2 | Vehicle Dynamics | IN PROGRESS | Implementing a grip-limited dynamic bicycle model in track-relative coordinates, with independent heading, slip angle, handbrake drift, road/shoulder/off-road grip and grade gravity. Host tests are being added against production vehicle.c. |
 | 3 | Collisions | PARTIAL | Player/NPC contact detection exists for audio; physical impact response, barriers and recovery need a dedicated system. |
 | 4 | Race Framework | PARTIAL | Closed-loop lap distance and a starting formation exist; countdown, checkpoints, race timing, finish, standings/results and restart flow remain. |
 | 5 | Opponent AI | PARTIAL | Seven opponents, pace profiles, lane selection, passing, defensive line choices and collision-aware following exist; robust racing-line planning, braking and recovery remain. |
@@ -70,3 +70,14 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 - Artifacts: `ArcadeRacer-build` ID `18448054640`; `ArcadeRacer-SD-Package` ID `18448244197`; `PICA200-ShadowMap-Probe` ID `18448638350`.
 - Artifact expiration: 2027-01-16.
 - This is build/CI evidence only. No emulator or physical hardware claim is made.
+
+
+## Stage 2 — Vehicle dynamics implementation
+
+- Selected the dynamic bicycle model in Frenet coordinates, documented in `docs/vehicle-dynamics-design.md`.
+- Extending the existing vehicle state rather than replacing fields consumed by NPC, HUD, audio and rendering.
+- Adding independent heading, yaw rate, lateral velocity, steering angle, slip angle, grip and drift telemetry.
+- Adding Y-button handbrake while preserving A acceleration, B brake, X headlights, Circle Pad/D-pad steering, SELECT pause and START exit.
+- Track shoulder width is exposed through a read-only accessor so surface grip remains data-driven.
+- Adding a host-compiled C test harness that links the production `source/vehicle.c` against deterministic track stubs. It covers acceleration/braking, heading, curve tracking, grip limits, drift/recovery, grade response, lap rollover and long-run finite-state bounds.
+- Stage 2 CI and clean 3DS build are pending. Runtime tuning remains deferred until the final consolidated owner test.

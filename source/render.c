@@ -1204,7 +1204,7 @@ static void update_player_car_transform(const TrackPose* pose)
 
     const float wheel_spin = fmodf(
         vehicle->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
-    const float steering = vehicle->steering * 0.436332313f;
+    const float steering = vehicle->steer_angle;
     const float wheel_cos = cosf(wheel_spin);
     const float wheel_sin = sinf(wheel_spin);
     const float steer_cos = cosf(steering);
@@ -1362,7 +1362,7 @@ static void update_speed_effects(const TrackPose* pose,
     const float speed_ratio = fminf(1.0f, fmaxf(0.0f, vehicle->speed / 45.0f));
     effect_phase += 0.08f + speed_ratio * 0.38f;
 
-    const bool drifting = fabsf(vehicle->steering) > 0.52f &&
+    const bool drifting = vehicle->drift_amount > 0.22f &&
                           vehicle->speed > 13.0f;
     const bool offroad = fabsf(vehicle->lateral_offset) >
                          track_get_road_width() * 0.5f - 0.22f;

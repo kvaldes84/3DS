@@ -131,7 +131,7 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
 
         draw_text(buffer, color_names[selected_color], 31.0f, 194.0f,
                   0.42f, white);
-        draw_text(buffer, "LEFT/RIGHT PAINT   A START RACE   B BACK",
+        draw_text(buffer, "LEFT/RIGHT  Y DRIFT  A START  B BACK",
                   30.0f, 229.0f, 0.22f, gold);
     }
 }

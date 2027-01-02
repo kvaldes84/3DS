@@ -37,8 +37,8 @@ bool hud_init(void)
         return false;
 
     if (C2D_TextParse(&detail_text, text_buffer,
-        "A  ACCELERATE   B  BRAKE   X  LIGHTS\n"
-        "CIRCLE PAD / D-PAD  STEER") == NULL)
+        "A ACCELERATE  B BRAKE  Y HANDBRAKE\n"
+        "X LIGHTS  CIRCLE PAD / D-PAD STEER") == NULL)
         return false;
 
     if (C2D_TextParse(&depth_label_text, text_buffer, "STEREO DEPTH") == NULL)
