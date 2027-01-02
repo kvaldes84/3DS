@@ -38,6 +38,7 @@ static uint16_t* nsx_index_buffer = NULL;
 static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
 static RenderVertex* npc_vertex_buffer = NULL;
 static bool headlights_on = false;
+static NpcColor player_car_color = NPC_COLOR_RED;
 static size_t player_shadow_vertex_start = 0;
 static size_t player_shadow_vertex_count = 0;
 static RenderVertex* track_vertex_buffer = NULL;
@@ -412,7 +413,7 @@ static void update_player_car_transform(void)
         const bool is_lens = part_index == NSX_LENS_L ||
                              part_index == NSX_LENS_R;
 
-        const RenderVertex* local = &scene_vertices[index];
+        const RenderVertex* local = &npc_local_vertices[player_car_color][i];
         RenderVertex* world = &vertex_buffer[index];
 
         float x = local->position[0] - part->pivot[0];
@@ -923,6 +924,12 @@ bool render_init(void)
     return true;
 }
 
+
+void render_set_player_color(NpcColor color)
+{
+    if ((unsigned)color < NPC_COLOR_COUNT)
+        player_car_color = color;
+}
 
 void render_draw(float slider)
 {
