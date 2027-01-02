@@ -2402,7 +2402,11 @@ bool environment_init(void)
     if (track_sample(185.0f, 0.0f, &main_stand_pose))
         build_grandstand(&main_stand_pose,
                          outside * (track_get_road_width() * 0.5f + 38.0f));
-    if (track_sample(track_get_length() * 0.58f, 0.0f, &corner_stand_pose))
+    /* Long Beach already has a dense downtown landmark and catch-fence
+       scene; one main stand preserves the spectator focal point without
+       pushing its environment mesh beyond the fixed vertex allocation. */
+    if (!long_beach &&
+        track_sample(track_get_length() * 0.58f, 0.0f, &corner_stand_pose))
         build_grandstand(&corner_stand_pose,
                          outside * (track_get_road_width() * 0.5f + 36.0f));
 
