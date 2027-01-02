@@ -11,7 +11,7 @@
 
 .out outpos position
 .out outtc0 texcoord0
-.out outtc0w texcoord0w
+.out texw texcoord0w
 .out outtc1 texcoord1
 .out outtc2 texcoord2
 .out outclr color
@@ -41,7 +41,7 @@
 
     mov outtc0, zeros
     mov outtc0.xy, inshadow.xy
-    mov outtc0w, inshadow.zzzz
+    mov texw, inshadow.zzzz
     mov outtc1, intex
     mov outtc2, intex
     mov outclr, inclr
