@@ -257,29 +257,55 @@ static bool allocate_collision_buffer(void)
     return true;
 }
 
-static void generate_music_loop(s16* output)
+static void generate_music_loop(s16* output, unsigned variant)
 {
-    /* Original four-bar synth cue: an A-minor / F / C / G progression.
-       PCM generation happens once at initialization, never in the frame loop. */
-    static const float melody[32] = {
-        440.00f, 523.25f, 659.25f, 523.25f,
-        392.00f, 440.00f, 523.25f, 659.25f,
-        349.23f, 440.00f, 523.25f, 659.25f,
-        392.00f, 493.88f, 587.33f, 493.88f,
-        440.00f, 523.25f, 659.25f, 783.99f,
-        698.46f, 659.25f, 523.25f, 440.00f,
-        392.00f, 493.88f, 587.33f, 698.46f,
-        659.25f, 587.33f, 523.25f, 440.00f
+    /* Three original eight-second cues share one PCM buffer. The menu uses
+       cue 0; a circuit/mode-selected cue is generated during track loading.
+       All synthesis happens outside the per-frame update. */
+    static const float melody[3][32] = {
+        {
+            440.00f, 523.25f, 659.25f, 523.25f,
+            392.00f, 440.00f, 523.25f, 659.25f,
+            349.23f, 440.00f, 523.25f, 659.25f,
+            392.00f, 493.88f, 587.33f, 493.88f,
+            440.00f, 523.25f, 659.25f, 783.99f,
+            698.46f, 659.25f, 523.25f, 440.00f,
+            392.00f, 493.88f, 587.33f, 698.46f,
+            659.25f, 587.33f, 523.25f, 440.00f
+        },
+        {
+            293.66f, 349.23f, 440.00f, 523.25f,
+            440.00f, 392.00f, 349.23f, 293.66f,
+            349.23f, 440.00f, 523.25f, 587.33f,
+            523.25f, 440.00f, 392.00f, 349.23f,
+            293.66f, 349.23f, 440.00f, 587.33f,
+            523.25f, 440.00f, 349.23f, 293.66f,
+            261.63f, 349.23f, 440.00f, 523.25f,
+            440.00f, 392.00f, 349.23f, 293.66f
+        },
+        {
+            329.63f, 392.00f, 493.88f, 587.33f,
+            493.88f, 440.00f, 392.00f, 329.63f,
+            392.00f, 493.88f, 587.33f, 659.25f,
+            587.33f, 493.88f, 440.00f, 392.00f,
+            329.63f, 392.00f, 493.88f, 659.25f,
+            587.33f, 493.88f, 392.00f, 329.63f,
+            293.66f, 392.00f, 493.88f, 587.33f,
+            493.88f, 440.00f, 392.00f, 329.63f
+        }
     };
-    static const float roots[4] = {
-        110.00f, 87.31f, 130.81f, 98.00f
+    static const float roots[3][4] = {
+        { 110.00f, 87.31f, 130.81f, 98.00f },
+        { 73.42f, 58.27f, 87.31f, 65.41f },
+        { 82.41f, 65.41f, 98.00f, 73.42f }
     };
     const float tau = 6.28318530718f;
     float lead_phase = 0.0f;
     float bass_phase = 0.0f;
     float pad_root_phase = 0.0f;
     float pad_fifth_phase = 0.0f;
-    uint32_t noise_state = 0x735A2D19u;
+    uint32_t noise_state = 0x735A2D19u ^ (variant * 0x9E3779B9u);
+    variant %= 3u;
 
     for (uint32_t i = 0u; i < AUDIO_MUSIC_SAMPLES; i++)
     {
@@ -288,8 +314,8 @@ static void generate_music_loop(s16* output)
         const unsigned beat = (unsigned)(((uint64_t)i * 2u) /
                                           (uint64_t)AUDIO_SAMPLE_RATE);
         const unsigned bar = (beat / 4u) & 3u;
-        const float lead_frequency = melody[eighth < 32u ? eighth : 31u];
-        const float root = roots[bar];
+        const float lead_frequency = melody[variant][eighth < 32u ? eighth : 31u];
+        const float root = roots[variant][bar];
 
         lead_phase += tau * lead_frequency / AUDIO_SAMPLE_RATE;
         bass_phase += tau * root / AUDIO_SAMPLE_RATE;
@@ -304,27 +330,38 @@ static void generate_music_loop(s16* output)
         const float beat_time = (float)beat_sample / AUDIO_SAMPLE_RATE;
         const float kick_envelope = fmaxf(0.0f, 1.0f - beat_time * 15.0f);
         const float kick_frequency = 48.0f + 70.0f * kick_envelope;
-        const float kick = (beat % 2u == 0u)
+        const bool kick_on = variant == 2u
+            ? (beat % 4u == 0u)
+            : (variant == 1u ? (beat % 4u == 0u || beat % 4u == 2u)
+                             : (beat % 2u == 0u));
+        const float kick = kick_on
             ? sinf(tau * kick_frequency * beat_time) *
-              kick_envelope * 0.24f : 0.0f;
+              kick_envelope * (variant == 1u ? 0.20f : 0.24f) : 0.0f;
 
         noise_state = noise_state * 1664525u + 1013904223u;
         const float noise = (float)((noise_state >> 16) & 0x7FFFu) /
                             16383.5f - 1.0f;
+        const uint32_t hat_period = variant == 2u ? 3675u : 5512u;
         const float hat_envelope =
-            fmaxf(0.0f, 1.0f - (float)(i % 5512u) /
+            fmaxf(0.0f, 1.0f - (float)(i % hat_period) /
                               (AUDIO_SAMPLE_RATE * 0.045f));
-        const float hat = noise * hat_envelope * 0.035f;
+        const float hat = noise * hat_envelope *
+            (variant == 1u ? 0.025f : 0.035f);
         const float snare_envelope =
             fmaxf(0.0f, 1.0f - beat_time * 18.0f);
-        const float snare = (beat % 2u == 1u)
+        const bool snare_on = variant == 2u
+            ? (beat % 4u == 2u)
+            : (variant == 1u ? (beat % 4u == 3u) : (beat % 2u == 1u));
+        const float snare = snare_on
             ? noise * snare_envelope * 0.075f : 0.0f;
 
         const float lead = sinf(lead_phase) * 0.20f +
                            sinf(lead_phase * 2.0f) * 0.055f;
-        const float bass = sinf(bass_phase) * 0.20f;
-        const float pad = sinf(pad_root_phase) * 0.075f +
-                          sinf(pad_fifth_phase) * 0.055f;
+        const float bass = sinf(bass_phase) *
+            (variant == 1u ? 0.23f : 0.20f);
+        const float pad = sinf(pad_root_phase) *
+            (variant == 2u ? 0.095f : 0.075f) +
+            sinf(pad_fifth_phase) * 0.055f;
         output[i] = sample_from_float(
             (lead + bass + pad + kick + hat + snare) * 0.78f);
     }
@@ -434,7 +471,7 @@ bool audio_init(void)
     generate_road_loop(audio_samples[AUDIO_BUFFER_ROAD]);
     generate_rain_loop(audio_samples[AUDIO_BUFFER_RAIN]);
     generate_collision_sound(collision_samples);
-    generate_music_loop(music_samples);
+    generate_music_loop(music_samples, 0u);
 
     for (unsigned i = 0; i < AUDIO_BUFFER_COUNT; i++)
         DSP_FlushDataCache(audio_samples[i],
@@ -478,6 +515,18 @@ void audio_stop_menu(void)
     ndspChnWaveBufClear(AUDIO_MENU_MUSIC_CHANNEL);
     music_wave_buffer.status = NDSP_WBUF_FREE;
     menu_music_active = false;
+}
+
+void audio_prepare_race_theme(unsigned theme_index)
+{
+    if (!audio_ready || music_samples == NULL ||
+        race_active || menu_music_active)
+        return;
+
+    generate_music_loop(music_samples, theme_index % 3u);
+    DSP_FlushDataCache(music_samples,
+                       AUDIO_MUSIC_SAMPLES * sizeof(s16));
+    music_wave_buffer.status = NDSP_WBUF_FREE;
 }
 
 void audio_start_race(void)
