@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ASSET_DIR = ROOT / "assets" / "source" / "vehicles" / "nsx"
 SOURCE = ASSET_DIR / "nsx_model.h"
 OUTPUT = ASSET_DIR / "nsx_lod.h"
-CELL_SIZE = 0.05
+CELL_SIZE = 0.09
 
 
 def array_body(source: str, declaration: str) -> str:
@@ -83,8 +83,11 @@ def cluster_mesh(vertices, indices, parts):
 
         for old_index in indices[part["first"]:part["first"] + part["count"]]:
             vertex = vertices[old_index]
-            key = tuple(math.floor(value / CELL_SIZE + 0.5)
-                        for value in vertex["p"])
+            key = (
+                tuple(math.floor(value / CELL_SIZE + 0.5)
+                      for value in vertex["p"])
+                + tuple(math.floor(value + 0.5) for value in vertex["n"])
+            )
             local_index = cluster_ids.get(key)
             if local_index is None:
                 local_index = len(accumulators)
