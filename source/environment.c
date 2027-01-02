@@ -1632,26 +1632,56 @@ static void build_laguna_terrain(void)
 }
 
 static void add_laguna_oak_billboard(const TrackPose* pose,
-                                      float height, float width)
+                                       float height, float width)
 {
+    /* Crossed, irregular silhouettes keep distant oaks readable without
+       spending near-tree geometry on the far bowl. */
+    static const float outline_lateral[7] =
+        { -0.42f, -0.58f, -0.38f, -0.12f, 0.25f, 0.54f, 0.39f };
+    static const float outline_height[7] =
+        { 0.18f, 0.42f, 0.66f, 1.00f, 0.80f, 0.49f, 0.20f };
+
     for (unsigned plane = 0; plane < 2u; plane++)
     {
-        float base[3], left[3], crown[3], right[3];
+        float base[4][3];
+        float outline[7][3];
+        float center[3];
         const float yaw = (float)plane * 1.57079632679f;
         const float side_x = cosf(yaw);
         const float side_z = sinf(yaw);
-        point_on_ground_pose(pose, 0.0f, 0.05f, 0.0f, base);
-        point_on_ground_pose(pose, side_x * width * 0.5f,
-                             height * 0.30f, side_z * width * 0.5f, left);
-        point_on_ground_pose(pose, 0.0f, height, 0.0f, crown);
-        point_on_ground_pose(pose, -side_x * width * 0.5f,
-                             height * 0.30f, -side_z * width * 0.5f, right);
-        const float shade = plane == 0u ? 1.0f : 0.88f;
-        add_quad(base, left, crown, right,
-                 0.24f * shade, 0.31f * shade, 0.16f * shade);
+
+        point_on_ground_pose(pose, -width * 0.035f, 0.04f, 0.0f, base[0]);
+        point_on_ground_pose(pose, width * 0.035f, 0.04f, 0.0f, base[1]);
+        point_on_ground_pose(pose, width * 0.035f, height * 0.30f,
+                             0.0f, base[2]);
+        point_on_ground_pose(pose, -width * 0.035f, height * 0.30f,
+                             0.0f, base[3]);
+        add_quad(base[0], base[1], base[2], base[3],
+                 0.25f, 0.18f, 0.11f);
+
+        point_on_ground_pose(pose, 0.0f, height * 0.54f, 0.0f, center);
+        for (unsigned i = 0; i < 7u; i++)
+        {
+            point_on_ground_pose(
+                pose,
+                side_x * outline_lateral[i] * width,
+                height * outline_height[i],
+                side_z * outline_lateral[i] * width,
+                outline[i]);
+        }
+
+        const float shade = plane == 0u ? 1.0f : 0.86f;
+        for (unsigned i = 0; i < 7u; i++)
+        {
+            const unsigned next = (i + 1u) % 7u;
+            const float facet = (i & 1u) ? 0.94f : 1.0f;
+            add_triangle(center, outline[i], outline[next],
+                         0.22f * shade * facet,
+                         0.30f * shade * facet,
+                         0.15f * shade * facet);
+        }
     }
 }
-
 static void add_laguna_oak_tree(const TrackPose* pose,
                                  float height, float width)
 {
@@ -1888,7 +1918,8 @@ bool environment_init(void)
         build_laguna_terrain();
         build_grass_verges();
         build_gravel_runoff();
-        build_safety_barriers();
+        /* Laguna's own mapped guardrail zones replace the generic second
+           barrier line used by the other permanent-circuit environments. */
         build_laguna_woodland();
         build_laguna_scrub_and_rocks();
         build_laguna_guardrails();
