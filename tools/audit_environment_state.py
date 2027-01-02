@@ -5,6 +5,7 @@ source = Path("source/environment_state.c").read_text(encoding="utf-8")
 test = Path("tests/environment_state_test.c").read_text(encoding="utf-8")
 workflow = Path(".github/workflows/build.yml").read_text(encoding="utf-8")
 game = Path("source/game.c").read_text(encoding="utf-8")
+renderer = Path("source/render.c").read_text(encoding="utf-8")
 
 for token in (
     "ENVIRONMENT_PRESET_CLEAR",
@@ -53,4 +54,19 @@ for token in (
     if token not in game:
         raise SystemExit(f"Environment state is not integrated into game flow: {token}")
 
-print("Environment-state audit passed.")
+for token in (
+    '#include "environment_state.h"',
+    "update_sky_environment();",
+    "sky_day_colors",
+    "state->daylight",
+    "state->cloud_cover",
+    "effect_add_weather_quad",
+    "environment->rain_intensity",
+):
+    if token not in renderer:
+        raise SystemExit(f"Renderer weather integration is missing: {token}")
+
+if "C3D_RenderTargetCreate" in renderer[renderer.index("static void update_sky_environment"):renderer.index("void render_draw(float slider)")]:
+    raise SystemExit("Weather sky update must not allocate a render target")
+
+print("Environment-state and renderer weather audit passed.")

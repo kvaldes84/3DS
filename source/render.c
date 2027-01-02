@@ -12,6 +12,7 @@
 #include "vehicle_models.h"
 #include "npc.h"
 #include "environment.h"
+#include "environment_state.h"
 #include "vshader_shbin.h"
 #include "road_shbin.h"
 #include "shadow_shbin.h"
@@ -186,6 +187,11 @@ static C3D_RenderTarget* target_left = NULL;
 static C3D_RenderTarget* target_right = NULL;
 static RenderVertex* vertex_buffer = NULL;
 static RenderVertex* sky_buffer = NULL;
+static float sky_day_colors[12][3];
+static const uint8_t sky_band[12] = {
+    0u, 1u, 1u, 0u, 1u, 0u,
+    1u, 2u, 2u, 1u, 2u, 1u
+};
 static RenderVertex* effect_buffer = NULL;
 static size_t effect_vertex_count = 0;
 static float effect_phase = 0.0f;
@@ -1629,6 +1635,15 @@ static void effect_add_quad(const float a[3], const float b[3],
     effect_add_vertex(d, red, green, blue, alpha);
 }
 
+static void effect_add_weather_quad(const float a[3], const float b[3],
+                                    const float c[3], const float d[3],
+                                    float alpha)
+{
+    if (effect_vertex_count + 6u > MAX_EFFECT_VERTICES)
+        return;
+    effect_add_quad(a, b, c, d, 0.68f, 0.78f, 0.88f, alpha);
+}
+
 static void effect_point(const float origin[3], const float right[3],
                          const float forward[3], float x, float y,
                          float forward_offset, float output[3])
@@ -1646,7 +1661,9 @@ static void update_speed_effects(const TrackPose* pose,
         return;
 
     const float speed_ratio = fminf(1.0f, fmaxf(0.0f, vehicle->speed / 45.0f));
-    effect_phase += 0.08f + speed_ratio * 0.38f;
+    const EnvironmentState* environment = environment_state_get();
+    if (environment == NULL || !environment->paused)
+        effect_phase += 0.08f + speed_ratio * 0.38f;
 
     const bool drifting = vehicle->drift_amount > 0.22f &&
                           vehicle->speed > 13.0f;
@@ -1787,6 +1804,34 @@ static void update_speed_effects(const TrackPose* pose,
                          -size * 0.5f, size, 0.04f, p3);
             effect_add_quad(p0, p1, p2, p3,
                             1.0f, 0.64f, 0.19f, 0.94f);
+        }
+    }
+
+    if (environment != NULL && environment->rain_intensity > 0.01f)
+    {
+        const unsigned rain_count = 2u +
+            (unsigned)(environment->rain_intensity * 6.0f);
+        for (unsigned drop = 0u; drop < rain_count; drop++)
+        {
+            const float phase = effect_phase * 0.17f +
+                                (float)drop * 1.71f;
+            const float lateral = sinf(phase) * 5.2f;
+            const float forward = -4.0f + (float)drop * 2.1f;
+            const float height = 3.2f +
+                (float)((drop * 3u) % 5u) * 0.72f;
+            float p0[3], p1[3], p2[3], p3[3];
+            effect_point(pose->position, pose->right, pose->forward,
+                         lateral, height, forward, p0);
+            effect_point(pose->position, pose->right, pose->forward,
+                         lateral + 0.025f, height, forward, p1);
+            effect_point(pose->position, pose->right, pose->forward,
+                         lateral + 0.19f, height - 0.62f,
+                         forward - 0.10f, p2);
+            effect_point(pose->position, pose->right, pose->forward,
+                         lateral + 0.165f, height - 0.62f,
+                         forward - 0.10f, p3);
+            effect_add_weather_quad(p0, p1, p2, p3,
+                0.22f + environment->rain_intensity * 0.34f);
         }
     }
 
@@ -2547,10 +2592,6 @@ bool render_init(void)
             { 0.82f, 0.68f, 0.50f }
         }
     };
-    static const uint8_t sky_band[12] = {
-        0u, 1u, 1u, 0u, 1u, 0u,
-        1u, 2u, 2u, 1u, 2u, 1u
-    };
     unsigned sky_palette = 0u;
     const char* track_id = track_get_id();
     if (track_id != NULL && strcmp(track_id, "long_beach_1983") == 0)
@@ -2567,6 +2608,9 @@ bool render_init(void)
         sky_buffer[i].color[0] = color[0];
         sky_buffer[i].color[1] = color[1];
         sky_buffer[i].color[2] = color[2];
+        sky_day_colors[i][0] = color[0];
+        sky_day_colors[i][1] = color[1];
+        sky_day_colors[i][2] = color[2];
         sky_buffer[i].color[3] = 1.0f;
         sky_buffer[i].texcoord[0] = 0.0f;
         sky_buffer[i].texcoord[1] = 0.0f;
@@ -2629,6 +2673,41 @@ void render_set_player_color(NpcColor color)
     }
 }
 
+static void update_sky_environment(void)
+{
+    static const float night_colours[3][3] = {
+        { 0.012f, 0.020f, 0.055f },
+        { 0.035f, 0.048f, 0.085f },
+        { 0.055f, 0.075f, 0.13f }
+    };
+    static const float dusk_horizon[3] = { 0.78f, 0.36f, 0.19f };
+    const EnvironmentState* state = environment_state_get();
+    if (state == NULL || sky_buffer == NULL)
+        return;
+
+    const float cloud_dim = 1.0f - state->cloud_cover * 0.24f;
+    const float rain_dim = 1.0f - state->rain_intensity * 0.10f;
+    const float overcast = state->cloud_cover * 0.30f;
+    for (unsigned i = 0u; i < 12u; i++)
+    {
+        const unsigned band = sky_band[i];
+        for (unsigned channel = 0u; channel < 3u; channel++)
+        {
+            float colour = night_colours[band][channel] +
+                (sky_day_colors[i][channel] -
+                 night_colours[band][channel]) * state->daylight;
+            if (state->preset == ENVIRONMENT_PRESET_DUSK && band == 2u)
+                colour += (dusk_horizon[channel] - colour) * 0.58f;
+            const float grey = 0.22f + (float)channel * 0.025f;
+            colour = (colour * (1.0f - overcast) +
+                      grey * overcast) * cloud_dim * rain_dim;
+            sky_buffer[i].color[channel] = fminf(
+                fmaxf(colour, 0.0f), 1.0f);
+        }
+    }
+    GSPGPU_FlushDataCache(sky_buffer, 12u * sizeof(RenderVertex));
+}
+
 void render_draw(float slider)
 {
     memset(&render_stats, 0, sizeof(render_stats));
@@ -2643,6 +2722,7 @@ void render_draw(float slider)
     const bool player_pose_valid = vehicle_get_track_pose(&player_pose);
     update_player_car_transform(player_pose_valid ? &player_pose : NULL);
     update_npc_car_transforms(player_pose_valid ? &player_pose : NULL);
+    update_sky_environment();
     if (player_pose_valid)
     {
         update_speed_effects(&player_pose, vehicle_get_state());
