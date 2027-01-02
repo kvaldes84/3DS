@@ -173,8 +173,8 @@ Older parallel PRs #14 and #15 were closed after their changes were consolidated
 
 ### Remaining technical work before consolidated runtime verification
 
-- Inspect the final PR #16 build and correct any compiler or linker failures.
-- Review the full stacked diff for lifecycle, memory ownership, buffer bounds and cross-PR integration.
+- Review the complete stacked diff for lifecycle, memory ownership, buffer bounds and cross-PR integration.
+- Keep the final Azahar/New Nintendo 3DS XL runtime pass consolidated after implementation and internal checks are complete.
 - Keep the 60 FPS target unclaimed until full-scene frame pacing is measured with eight cars and stereo enabled on a New Nintendo 3DS XL.
 - No new terrain, NPC, audio, pause, shadow or render changes in this stack have yet received consolidated Azahar runtime verification.
 ## Final terrain and opponent refinements — 2027-01-02
