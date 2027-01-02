@@ -6,6 +6,45 @@
 
 #include "menu.h"
 
+typedef enum
+{
+    MENU_PAGE_HOME = 0,
+    MENU_PAGE_CIRCUIT,
+    MENU_PAGE_PAINT
+} MenuPage;
+
+static const char* const circuit_names[] =
+{
+    "NORTH RIDGE CIRCUIT",
+    "LONG BEACH 1983",
+    "LAGUNA SECA 1987"
+};
+
+static const char* const circuit_ids[] =
+{
+    "north_ridge_circuit",
+    "long_beach_1983",
+    "laguna_seca_1987"
+};
+
+static const char* const color_names[NPC_COLOR_COUNT] =
+{
+    "FORMULA RED",
+    "SUNBURST YELLOW",
+    "RACING BLUE",
+    "ONYX BLACK",
+    "PEARL WHITE"
+};
+
+static const u32 color_values[NPC_COLOR_COUNT] =
+{
+    0xD71920FF,
+    0xE8AE14FF,
+    0x1246B0FF,
+    0x171A20FF,
+    0xE0E4E8FF
+};
+
 static void draw_rect(float x, float y, float width, float height, u32 color)
 {
     C2D_DrawRectangle(x, y, 0.1f, width, height,
@@ -22,7 +61,8 @@ static void draw_text(C2D_TextBuf buffer, const char* value,
 }
 
 static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
-                      bool circuit_page, unsigned selected)
+                      MenuPage page, unsigned selected_circuit,
+                      unsigned selected_color)
 {
     const u32 background = C2D_Color32(8, 15, 25, 255);
     const u32 panel = C2D_Color32(17, 29, 43, 255);
@@ -44,53 +84,62 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
     draw_text(buffer, "COASTAL GRAND PRIX", 31.0f, 65.0f,
               0.42f, muted);
 
-    if (!circuit_page)
+    if (page == MENU_PAGE_HOME)
     {
         draw_rect(30.0f, 112.0f, 340.0f, 58.0f, selected_panel);
         draw_rect(30.0f, 112.0f, 5.0f, 58.0f, gold);
         draw_text(buffer, "CIRCUIT", 48.0f, 124.0f, 0.72f, white);
-        draw_text(buffer, "OPEN CIRCUIT SELECTION", 49.0f, 149.0f,
+        draw_text(buffer, "CHOOSE A RACE VENUE", 49.0f, 149.0f,
                   0.32f, muted);
         draw_text(buffer, "A  OPEN", 30.0f, 190.0f, 0.34f, gold);
     }
-    else
+    else if (page == MENU_PAGE_CIRCUIT)
     {
         draw_text(buffer, "SELECT CIRCUIT", 31.0f, 105.0f,
                   0.48f, white);
+        for (unsigned i = 0; i < 3u; i++)
+        {
+            const float y = 139.0f + (float)i * 29.0f;
+            draw_rect(30.0f, y, 340.0f, 25.0f,
+                      selected_circuit == i ? selected_panel : panel);
+            if (selected_circuit == i)
+                draw_rect(30.0f, y, 4.0f, 25.0f, gold);
+            draw_text(buffer, circuit_names[i], 46.0f, y + 5.0f,
+                      0.37f, selected_circuit == i ? white : muted);
+        }
+        draw_text(buffer, "UP/DOWN SELECT   A CONTINUE   B BACK",
+                  30.0f, 229.0f, 0.22f, gold);
+    }
+    else
+    {
+        draw_text(buffer, "CHOOSE YOUR NSX PAINT", 31.0f, 105.0f,
+                  0.48f, white);
+        draw_text(buffer, "1991 NSX  /  FACTORY-INSPIRED COLOURS",
+                  31.0f, 124.0f, 0.27f, muted);
 
-        draw_rect(30.0f, 139.0f, 340.0f, 31.0f,
-                  selected == 0u ? selected_panel : panel);
-        if (selected == 0u)
-            draw_rect(30.0f, 139.0f, 4.0f, 31.0f, gold);
-        draw_text(buffer, "NORTH RIDGE CIRCUIT", 46.0f, 145.0f,
-                  0.42f, selected == 0u ? white : muted);
+        for (unsigned i = 0; i < NPC_COLOR_COUNT; i++)
+        {
+            const float x = 35.0f + (float)i * 66.0f;
+            draw_rect(x, 151.0f, 58.0f, 34.0f,
+                      selected_color == i ? gold : border);
+            draw_rect(x + 3.0f, 154.0f, 52.0f, 28.0f,
+                      color_values[i]);
+            if (selected_color == i)
+                draw_rect(x + 4.0f, 183.0f, 50.0f, 3.0f, gold);
+        }
 
-        draw_rect(30.0f, 175.0f, 340.0f, 31.0f,
-                  selected == 1u ? selected_panel : panel);
-        if (selected == 1u)
-            draw_rect(30.0f, 175.0f, 4.0f, 31.0f, gold);
-        draw_rect(30.0f, 175.0f, 340.0f, 26.0f,
-                  selected == 1u ? selected_panel : panel);
-        if (selected == 1u)
-            draw_rect(30.0f, 175.0f, 4.0f, 26.0f, gold);
-        draw_text(buffer, "LONG BEACH 1983", 46.0f, 180.0f,
-                  0.38f, selected == 1u ? white : muted);
-
-        draw_rect(30.0f, 205.0f, 340.0f, 20.0f,
-                  selected == 2u ? selected_panel : panel);
-        if (selected == 2u)
-            draw_rect(30.0f, 205.0f, 4.0f, 20.0f, gold);
-        draw_text(buffer, "LAGUNA SECA 1987", 46.0f, 207.0f,
-                  0.32f, selected == 2u ? white : muted);
-
-        draw_text(buffer, "UP/DOWN SELECT   A START   B BACK",
+        draw_text(buffer, color_names[selected_color], 31.0f, 194.0f,
+                  0.42f, white);
+        draw_text(buffer, "LEFT/RIGHT PAINT   A START RACE   B BACK",
                   30.0f, 229.0f, 0.22f, gold);
     }
 }
 
-bool menu_run(char* selected_track, size_t selected_track_size)
+bool menu_run(char* selected_track, size_t selected_track_size,
+              NpcColor* selected_color)
 {
-    if (selected_track == NULL || selected_track_size == 0u)
+    if (selected_track == NULL || selected_track_size == 0u ||
+        selected_color == NULL)
         return false;
 
     bool citro3d_started = false;
@@ -121,8 +170,11 @@ bool menu_run(char* selected_track, size_t selected_track_size)
         gspWaitForVBlank();
     }
 
-    bool circuit_page = false;
-    unsigned selected = 0u;
+    MenuPage page = MENU_PAGE_HOME;
+    unsigned selected_circuit = 0u;
+    unsigned color_index = (unsigned)*selected_color;
+    if (color_index >= NPC_COLOR_COUNT)
+        color_index = NPC_COLOR_RED;
     bool finished = false;
 
     while (aptMainLoop() && !finished)
@@ -133,37 +185,51 @@ bool menu_run(char* selected_track, size_t selected_track_size)
         if ((down & KEY_START) != 0u)
             break;
 
-        if (!circuit_page)
+        if (page == MENU_PAGE_HOME)
         {
             if ((down & KEY_A) != 0u)
-                circuit_page = true;
+                page = MENU_PAGE_CIRCUIT;
+        }
+        else if (page == MENU_PAGE_CIRCUIT)
+        {
+            if ((down & KEY_B) != 0u)
+                page = MENU_PAGE_HOME;
+            if ((down & KEY_UP) != 0u)
+                selected_circuit = selected_circuit == 0u
+                    ? 2u : selected_circuit - 1u;
+            if ((down & KEY_DOWN) != 0u)
+                selected_circuit = (selected_circuit + 1u) % 3u;
+            if ((down & KEY_A) != 0u)
+            {
+                const size_t id_length = strlen(circuit_ids[selected_circuit]) + 1u;
+                if (id_length <= selected_track_size)
+                {
+                    strcpy(selected_track, circuit_ids[selected_circuit]);
+                    page = MENU_PAGE_PAINT;
+                }
+            }
         }
         else
         {
             if ((down & KEY_B) != 0u)
-                circuit_page = false;
-            if ((down & KEY_UP) != 0u)
-                selected = selected == 0u ? 2u : selected - 1u;
-            if ((down & KEY_DOWN) != 0u)
-                selected = (selected + 1u) % 3u;
+                page = MENU_PAGE_CIRCUIT;
+            if ((down & KEY_LEFT) != 0u)
+                color_index = color_index == 0u
+                    ? NPC_COLOR_COUNT - 1u : color_index - 1u;
+            if ((down & KEY_RIGHT) != 0u)
+                color_index = (color_index + 1u) % NPC_COLOR_COUNT;
             if ((down & KEY_A) != 0u)
             {
-                const char* id = selected == 0u
-                    ? "north_ridge_circuit"
-                    : (selected == 1u
-                        ? "long_beach_1983" : "laguna_seca_1987");
-                if (strlen(id) + 1u <= selected_track_size)
-                {
-                    strcpy(selected_track, id);
-                    result = true;
-                    finished = true;
-                }
+                *selected_color = (NpcColor)color_index;
+                result = true;
+                finished = true;
             }
         }
 
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C2D_Prepare();
-        draw_menu(target, text_buffer, circuit_page, selected);
+        draw_menu(target, text_buffer, page,
+                  selected_circuit, color_index);
         C3D_FrameEnd(0);
     }
 
