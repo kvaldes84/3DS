@@ -8,6 +8,7 @@ game = Path("source/game.c").read_text(encoding="utf-8")
 renderer = Path("source/render.c").read_text(encoding="utf-8")
 menu = Path("source/menu.c").read_text(encoding="utf-8")
 menu_header = Path("source/menu.h").read_text(encoding="utf-8")
+audio = Path("source/audio.c").read_text(encoding="utf-8")
 
 for token in (
     "ENVIRONMENT_PRESET_CLEAR",
@@ -85,4 +86,13 @@ for token in (
 if "C3D_RenderTargetCreate" in renderer[renderer.index("static void update_sky_environment"):renderer.index("void render_draw(float slider)")]:
     raise SystemExit("Weather sky update must not allocate a render target")
 
-print("Environment-state and renderer weather audit passed.")
+for token in (
+    "AUDIO_BUFFER_RAIN",
+    "generate_rain_loop",
+    "AUDIO_RAIN_CHANNEL",
+    "environment->rain_intensity",
+):
+    if token not in audio:
+        raise SystemExit(f"Rain audio integration is missing: {token}")
+
+print("Environment-state, renderer and audio weather audit passed.")

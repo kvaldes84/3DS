@@ -1,4 +1,5 @@
 #include "audio.h"
+#include "environment_state.h"
 
 #include <3ds.h>
 #include <math.h>
@@ -21,6 +22,7 @@
 #define AUDIO_COLLISION_CHANNEL 6
 #define AUDIO_MUSIC_CHANNEL 7
 #define AUDIO_MENU_MUSIC_CHANNEL 8
+#define AUDIO_RAIN_CHANNEL 8
 #define AUDIO_MENU_MUSIC_VOLUME 0.055f
 #define AUDIO_MENU_FADE_STEPS 5
 #define AUDIO_MENU_FADE_STEP_NS 8000000LL
@@ -37,6 +39,7 @@ typedef enum
     AUDIO_BUFFER_TIRE,
     AUDIO_BUFFER_CROWD,
     AUDIO_BUFFER_ROAD,
+    AUDIO_BUFFER_RAIN,
     AUDIO_BUFFER_COUNT
 } AudioBufferId;
 
@@ -167,6 +170,30 @@ static void generate_crowd_loop(s16* output)
         }
         output[i] = sample_from_float(murmur * 0.055f);
     }
+}
+
+static void generate_rain_loop(s16* output)
+{
+    /* A soft, original broadband rainfall bed with sparse high-frequency
+       droplets. The 200 ms loop is crossfaded and generated only at startup. */
+    u32 random_state = 0x51A7E11Du;
+    float low_pass = 0.0f;
+    float high_pass = 0.0f;
+    for (u32 i = 0u; i < AUDIO_LOOP_SAMPLES; i++)
+    {
+        random_state = random_state * 1664525u + 1013904223u;
+        const float noise =
+            (float)((random_state >> 16) & 0x7FFFu) / 16383.5f - 1.0f;
+        low_pass += (noise - low_pass) * 0.045f;
+        high_pass += (noise - high_pass) * 0.42f;
+        const float droplets =
+            ((i % 277u) < 3u ? high_pass * 0.65f : 0.0f) +
+            ((i % 431u) < 2u ? noise * 0.22f : 0.0f);
+        output[i] = sample_from_float(
+            (low_pass * 0.20f + (high_pass - low_pass) * 0.075f +
+             droplets * 0.12f) * 0.48f);
+    }
+    crossfade_loop_end(output);
 }
 
 static void generate_road_loop(s16* output)
@@ -391,6 +418,7 @@ bool audio_init(void)
         !allocate_audio_buffer(AUDIO_BUFFER_TIRE) ||
         !allocate_audio_buffer(AUDIO_BUFFER_CROWD) ||
         !allocate_audio_buffer(AUDIO_BUFFER_ROAD) ||
+        !allocate_audio_buffer(AUDIO_BUFFER_RAIN) ||
         !allocate_collision_buffer() ||
         !allocate_music_buffer())
     {
@@ -404,6 +432,7 @@ bool audio_init(void)
     generate_tire_loop(audio_samples[AUDIO_BUFFER_TIRE]);
     generate_crowd_loop(audio_samples[AUDIO_BUFFER_CROWD]);
     generate_road_loop(audio_samples[AUDIO_BUFFER_ROAD]);
+    generate_rain_loop(audio_samples[AUDIO_BUFFER_RAIN]);
     generate_collision_sound(collision_samples);
     generate_music_loop(music_samples);
 
@@ -472,6 +501,8 @@ void audio_start_race(void)
                       0.045f, AUDIO_SAMPLE_RATE);
     configure_channel(AUDIO_ROAD_CHANNEL, AUDIO_BUFFER_ROAD,
                       0.0f, AUDIO_SAMPLE_RATE);
+    configure_channel(AUDIO_RAIN_CHANNEL, AUDIO_BUFFER_RAIN,
+                      0.0f, AUDIO_SAMPLE_RATE);
 
     ndspChnWaveBufClear(AUDIO_COLLISION_CHANNEL);
     ndspChnSetFormat(AUDIO_COLLISION_CHANNEL, NDSP_FORMAT_MONO_PCM16);
@@ -495,6 +526,13 @@ void audio_update(const VehicleState* player,
         return;
     if (opponents == NULL)
         opponent_count = 0u;
+
+    const EnvironmentState* environment = environment_state_get();
+    const float rain_intensity = environment != NULL
+        ? clampf(environment->rain_intensity, 0.0f, 1.0f) : 0.0f;
+    ndspChnSetRate(AUDIO_RAIN_CHANNEL,
+                   AUDIO_SAMPLE_RATE * (0.92f + rain_intensity * 0.18f));
+    set_channel_volume(AUDIO_RAIN_CHANNEL, rain_intensity * 0.085f);
 
     const float speed_ratio = clampf(player->speed / 45.0f, 0.0f, 1.0f);
     const float engine_rate = AUDIO_SAMPLE_RATE *
@@ -614,7 +652,8 @@ void audio_set_paused(bool paused)
     const int channels[] = {
         AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
         AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL,
-        AUDIO_ROAD_CHANNEL, AUDIO_COLLISION_CHANNEL, AUDIO_MUSIC_CHANNEL
+        AUDIO_ROAD_CHANNEL, AUDIO_COLLISION_CHANNEL, AUDIO_MUSIC_CHANNEL,
+        AUDIO_RAIN_CHANNEL
     };
     for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
         ndspChnSetPaused(channels[i], paused);
@@ -633,7 +672,7 @@ void audio_stop_race(void)
             AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
             AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL,
             AUDIO_ROAD_CHANNEL, AUDIO_COLLISION_CHANNEL,
-            AUDIO_MUSIC_CHANNEL
+            AUDIO_MUSIC_CHANNEL, AUDIO_RAIN_CHANNEL
         };
         for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
             ndspChnSetPaused(channels[i], false);
@@ -654,6 +693,7 @@ void audio_stop_race(void)
     ndspChnWaveBufClear(AUDIO_TIRE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_CROWD_CHANNEL);
     ndspChnWaveBufClear(AUDIO_ROAD_CHANNEL);
+    ndspChnWaveBufClear(AUDIO_RAIN_CHANNEL);
     ndspChnWaveBufClear(AUDIO_COLLISION_CHANNEL);
     ndspChnWaveBufClear(AUDIO_MUSIC_CHANNEL);
     collision_wave_buffer.status = NDSP_WBUF_FREE;
