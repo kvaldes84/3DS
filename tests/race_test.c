@@ -10,6 +10,7 @@
 
 static VehicleState player_state;
 static NpcState opponents[NPC_OPPONENT_COUNT];
+static size_t active_opponent_count = NPC_OPPONENT_COUNT;
 
 void vehicle_init(void)
 {
@@ -29,14 +30,21 @@ const VehicleState* vehicle_get_state(void)
     return &player_state;
 }
 
+void npc_init_count(size_t opponent_count)
+{
+    active_opponent_count = opponent_count > NPC_OPPONENT_COUNT
+        ? NPC_OPPONENT_COUNT : opponent_count;
+    memset(opponents, 0, sizeof(opponents));
+}
+
 void npc_init(void)
 {
-    memset(opponents, 0, sizeof(opponents));
+    npc_init_count(NPC_OPPONENT_COUNT);
 }
 
 void npc_set_grid_position(size_t index, float distance, float lateral_offset)
 {
-    if (index >= NPC_OPPONENT_COUNT)
+    if (index >= active_opponent_count)
         return;
     opponents[index].distance = distance;
     opponents[index].lateral_offset = lateral_offset;
@@ -49,7 +57,7 @@ const NpcState* npc_get_states(void)
 
 size_t npc_get_count(void)
 {
-    return NPC_OPPONENT_COUNT;
+    return active_opponent_count;
 }
 
 float track_get_length(void)
@@ -138,11 +146,48 @@ static void test_standings_and_restart(void)
     assert(opponents[0].distance == -6.0f);
 }
 
-int main(void)
+
+static void test_time_trial_mode(void)
+{
+    assert(race_init_mode(GAME_MODE_TIME_TRIAL));
+    assert(race_get_snapshot()->mode == GAME_MODE_TIME_TRIAL);
+    assert(race_get_snapshot()->total_laps == 1u);
+    assert(npc_get_count() == 0u);
+
+    size_t count = 0u;
+    (void)race_get_standings(&count);
+    assert(count == 1u);
+
+    advance_countdown();
+    player_state.distance = 1000.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_state() == RACE_STATE_FINISHED);
+    assert(race_get_snapshot()->current_lap == 1u);
+    assert(race_get_snapshot()->finish_time > 0.0f);
+}
+
+static void test_endless_mode(void)
+{
+    assert(race_init_mode(GAME_MODE_ENDLESS));
+    assert(race_get_snapshot()->mode == GAME_MODE_ENDLESS);
+    assert(race_get_snapshot()->total_laps == 0u);
+    assert(race_get_snapshot()->checkpoint_count == 0u);
+    assert(npc_get_count() == NPC_OPPONENT_COUNT);
+
+    advance_countdown();
+    player_state.distance = 5200.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_state() == RACE_STATE_RUNNING);
+    assert(race_get_snapshot()->distance == 5200.0f);
+    assert(race_get_snapshot()->current_lap == 0u);
+}
+\nint main(void)
 {
     test_starting_grid_and_countdown();
     test_checkpoints_lap_timing_and_finish();
     test_standings_and_restart();
+    test_time_trial_mode();
+    test_endless_mode();
     puts("Race framework tests passed.");
     return 0;
 }

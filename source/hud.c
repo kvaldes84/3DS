@@ -308,12 +308,27 @@ void hud_draw(float slider)
     const unsigned speed_mph =
         (unsigned)(vehicle->speed * 2.236936f + 0.5f);
     char status[64];
-    (void)snprintf(status, sizeof(status),
-        "PLACE %u/%u  %03u mph  LAP %02u/%02u",
-        race != NULL ? (unsigned)race->position : 1u,
-        NPC_RACER_COUNT, speed_mph,
-        race != NULL ? (unsigned)race->current_lap : (unsigned)vehicle->lap,
-        race != NULL ? (unsigned)race->total_laps : 3u);
+    if (race != NULL && race->mode == GAME_MODE_ENDLESS)
+    {
+        (void)snprintf(status, sizeof(status),
+            "DIST %05.2f KM  %03u MPH",
+            race->distance / 1000.0f, speed_mph);
+    }
+    else if (race != NULL && race->mode == GAME_MODE_TIME_TRIAL)
+    {
+        (void)snprintf(status, sizeof(status),
+            "TIME TRIAL  %03u MPH  LAP %u/1",
+            speed_mph, (unsigned)race->current_lap);
+    }
+    else
+    {
+        (void)snprintf(status, sizeof(status),
+            "PLACE %u/%u  %03u mph  LAP %02u/%02u",
+            race != NULL ? (unsigned)race->position : 1u,
+            NPC_RACER_COUNT, speed_mph,
+            race != NULL ? (unsigned)race->current_lap : (unsigned)vehicle->lap,
+            race != NULL ? (unsigned)race->total_laps : 3u);
+    }
     draw_dynamic_text(status, 20.0f, 112.0f, 0.57f, 0.3f, status_color);
 
     char total_time[16];
@@ -331,10 +346,13 @@ void hud_draw(float slider)
     draw_dynamic_text(timing, 20.0f, 132.0f, 0.27f, 0.3f, detail_color);
 
     char checkpoint[32];
-    (void)snprintf(checkpoint, sizeof(checkpoint),
-        "CHECKPOINT %u/%u",
-        race != NULL ? (unsigned)race->checkpoint : 0u,
-        race != NULL ? (unsigned)race->checkpoint_count : 4u);
+    if (race != NULL && race->mode == GAME_MODE_ENDLESS)
+        (void)snprintf(checkpoint, sizeof(checkpoint), "ENDLESS RUN");
+    else
+        (void)snprintf(checkpoint, sizeof(checkpoint),
+            "CHECKPOINT %u/%u",
+            race != NULL ? (unsigned)race->checkpoint : 0u,
+            race != NULL ? (unsigned)race->checkpoint_count : 4u);
     draw_dynamic_text(checkpoint, 20.0f, 148.0f, 0.25f, 0.3f, label_color);
 
     C2D_DrawRectangle(20.0f, 169.0f, 0.3f, 280.0f, 8.0f,

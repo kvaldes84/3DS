@@ -35,6 +35,7 @@ typedef struct
 } NpcState;
 
 void npc_init(void);
+void npc_init_count(size_t opponent_count);
 void npc_set_grid_position(size_t index, float distance, float lateral_offset);
 void npc_update(float delta_time);
 void npc_exit(void);

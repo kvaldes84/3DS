@@ -8,6 +8,7 @@
 #include "vehicle.h"
 
 #define RACE_TOTAL_LAPS 3u
+#define RACE_TIME_TRIAL_LAPS 1u
 #define RACE_CHECKPOINT_COUNT 3u
 #define RACE_COUNTDOWN_SECONDS 3.0f
 #define RACE_GO_DISPLAY_SECONDS 0.75f
@@ -21,6 +22,7 @@ static const float checkpoint_fractions[RACE_CHECKPOINT_COUNT] = {
 typedef struct
 {
     RaceState state;
+    GameMode mode;
     float track_length;
     float countdown_remaining;
     float go_display_remaining;
@@ -103,7 +105,10 @@ static float next_checkpoint_distance(void)
 
 static void update_snapshot(void)
 {
+    race_snapshot.mode = race_manager.mode;
     race_snapshot.state = race_manager.state;
+    const VehicleState* player = vehicle_get_state();
+    race_snapshot.distance = player != NULL ? player->distance : 0.0f;
     race_snapshot.elapsed_time = race_manager.elapsed_time;
     race_snapshot.current_lap_time =
         race_manager.state == RACE_STATE_FINISHED
@@ -122,7 +127,8 @@ static void update_snapshot(void)
     race_snapshot.total_laps = race_manager.total_laps;
     race_snapshot.position = race_manager.position;
     race_snapshot.checkpoint = race_manager.checkpoint_index;
-    race_snapshot.checkpoint_count = RACE_CHECKPOINT_COUNT + 1u;
+    race_snapshot.checkpoint_count = race_manager.total_laps > 0u
+        ? RACE_CHECKPOINT_COUNT + 1u : 0u;
 
     if (race_manager.state == RACE_STATE_COUNTDOWN)
     {
@@ -144,8 +150,13 @@ static void update_snapshot(void)
 
 bool race_init(void)
 {
+    return race_init_mode(GAME_MODE_SINGLE_RACE);
+}
+
+bool race_init_mode(GameMode mode)
+{
     const float track_length = track_get_length();
-    if (track_length <= 0.0f)
+    if (track_length <= 0.0f || (unsigned)mode >= GAME_MODE_COUNT)
         return false;
 
     memset(&race_manager, 0, sizeof(race_manager));
@@ -153,12 +164,15 @@ bool race_init(void)
     memset(race_standings, 0, sizeof(race_standings));
     race_standing_count = 0u;
 
+    race_manager.mode = mode;
     race_manager.track_length = track_length;
-    race_manager.total_laps = RACE_TOTAL_LAPS;
+    race_manager.total_laps = mode == GAME_MODE_TIME_TRIAL
+        ? RACE_TIME_TRIAL_LAPS
+        : (mode == GAME_MODE_ENDLESS ? 0u : RACE_TOTAL_LAPS);
     race_manager.state = RACE_STATE_GRID;
     race_manager.countdown_remaining = RACE_COUNTDOWN_SECONDS;
 
-    npc_init();
+    npc_init_count(mode == GAME_MODE_TIME_TRIAL ? 0u : NPC_OPPONENT_COUNT);
     vehicle_set_grid_position(0.0f, 0.0f);
 
     const size_t opponent_count = npc_get_count();
@@ -179,7 +193,7 @@ bool race_init(void)
 
 bool race_restart(void)
 {
-    return race_init();
+    return race_init_mode(race_manager.mode);
 }
 
 static void process_checkpoints(void)
@@ -248,7 +262,8 @@ void race_update(float delta_time)
             if (race_manager.go_display_remaining < 0.0f)
                 race_manager.go_display_remaining = 0.0f;
         }
-        process_checkpoints();
+        if (race_manager.mode != GAME_MODE_ENDLESS)
+            process_checkpoints();
     }
 
     update_standings();

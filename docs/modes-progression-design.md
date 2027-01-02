@@ -1,0 +1,46 @@
+# Modes and Progression — Implementation Design
+
+Target hardware: New Nintendo 3DS XL. This design extends the existing fixed-step race/game manager without changing the default Single Race flow.
+
+## Mode contracts
+
+| Mode | Opponents | Race length | Finish condition | Primary record |
+|---|---:|---:|---|---|
+| Single Race | 7 | 3 laps | Finish line after lap 3 | Best finish time and best position per circuit |
+| Time Trial | 0 | 1 lap | Finish line after lap 1 | Best lap and best total time per circuit/vehicle |
+| Championship | 7 | 3 laps per round | Four rounds, one per circuit | Total points and championship wins |
+| Endless | 7 | No lap limit | No finish; player exits manually | Maximum distance and elapsed time |
+
+The selected circuit is the first Championship round. The remaining circuits follow in the fixed roster order, wrapping once, so every championship uses all four circuits exactly once. Championship points are 10, 8, 6, 5, 4, 3, 2 and 1 for positions 1–8.
+
+Endless uses the selected closed circuit as a continuous loop, with distance accumulating across repeated laps. It has no countdown reset, lap finish, checkpoint requirement or automatic results state; the HUD reports distance and elapsed time. Opponents remain present so the mode retains the existing competitive driving systems.
+
+## Architecture
+
+- A shared `GameMode` enum is passed from menu selection to game and race managers.
+- `race_init_mode()` configures lap count and opponent count; the existing `race_init()` remains a Single Race compatibility wrapper.
+- NPC storage remains statically sized for seven rivals, but the active count is configurable. Time Trial uses zero active opponents without a second AI implementation.
+- Fixed-step vehicle, collision, camera and render systems remain shared. Race-specific completion/checkpoint logic is mode-aware.
+- Championship heat transitions are owned by `game.c`, not by the renderer or HUD. A heat transition tears down track-dependent renderer/HUD resources before selecting and initializing the next track.
+- Persistent records are owned by a separate save module. Gameplay systems report completed results; they do not write files directly.
+
+## Persistent data
+
+Save data is versioned and checksummed. It stores:
+- per-circuit Single Race best finish time, best position and best lap;
+- per-circuit/per-vehicle Time Trial best lap and total time;
+- best Championship points and championship wins;
+- Endless maximum distance and corresponding elapsed time;
+- unlocked vehicle and paint flags.
+
+Writes occur on result/record changes, not per frame. Save writes use a temporary file followed by rename so an interrupted write does not replace the previous valid save. Invalid, missing or unsupported save data loads safe defaults. Save failures must not block starting or completing a race.
+
+## Acceptance
+
+- Single Race remains the default and preserves its current three-lap/eight-racer behaviour.
+- Time Trial has no NPC opponents and completes after one valid lap.
+- Championship runs all four circuits once, carries points across heats and produces a final championship result.
+- Endless accumulates distance indefinitely and never triggers lap-based finish logic.
+- Records survive application restart and corrupted/older save files fail safely.
+- CI host tests cover mode configuration, race completion, points, record comparison, checksum and save serialization.
+- Runtime verification remains consolidated at the end of the roadmap.

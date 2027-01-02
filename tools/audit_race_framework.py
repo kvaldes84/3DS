@@ -15,6 +15,10 @@ for token in (
     "update_standings",
     "RACE_STATE_FINISHED",
     "race_restart",
+    "race_init_mode(GameMode mode)",
+    "GAME_MODE_TIME_TRIAL",
+    "GAME_MODE_ENDLESS",
+    "npc_init_count(",
 ):
     if token not in race:
         raise SystemExit(f"Race manager is missing {token}")
@@ -38,4 +42,10 @@ if "npc_set_grid_position" not in npc or "vehicle_set_grid_position" not in vehi
 if "malloc(" in race or "linearAlloc(" in race:
     raise SystemExit("Race update must not allocate memory per frame")
 
-print("Race framework audit passed: grid, countdown, checkpoints, timing, standings, finish and restart are integrated.")
+if "race_manager.total_laps = mode == GAME_MODE_TIME_TRIAL" not in race:
+    raise SystemExit("Time Trial does not use a single lap")
+if "race_manager.mode != GAME_MODE_ENDLESS" not in race:
+    raise SystemExit("Endless mode still uses lap-based finish logic")
+if "npc_init_count(mode == GAME_MODE_TIME_TRIAL ? 0u" not in race:
+    raise SystemExit("Time Trial still initializes AI opponents")
+print("Race framework audit passed: single race, solo time trial and non-finishing endless mode are configured.")

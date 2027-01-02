@@ -31,6 +31,7 @@ bool game_init(void)
     char selected_track[32] = {0};
     NpcColor selected_color = NPC_COLOR_RED;
     VehicleModelId selected_vehicle = vehicle_get_selected_model();
+    GameMode selected_mode = GAME_MODE_SINGLE_RACE;
 
     game_state = GAME_STATE_MENU;
     audio_ready = false;
@@ -45,7 +46,7 @@ bool game_init(void)
         audio_start_menu();
 
     if (!menu_run(selected_track, sizeof(selected_track),
-                  &selected_vehicle, &selected_color))
+                  &selected_vehicle, &selected_color, &selected_mode))
     {
         game_state = GAME_STATE_EXITING;
         return false;
@@ -84,7 +85,7 @@ bool game_init(void)
     }
 
     render_set_player_color(selected_color);
-    if (!race_init())
+    if (!race_init_mode(selected_mode))
     {
         game_state = GAME_STATE_EXITING;
         return false;

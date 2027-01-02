@@ -6,8 +6,10 @@
 
 #include "npc.h"
 #include "vehicle.h"
+#include "game_mode.h"
 
 bool menu_run(char* selected_track, size_t selected_track_size,
-              VehicleModelId* selected_vehicle, NpcColor* selected_color);
+              VehicleModelId* selected_vehicle, NpcColor* selected_color,
+              GameMode* selected_mode);
 
 #endif

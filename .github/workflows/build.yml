@@ -198,6 +198,9 @@ jobs:
       - name: Audit race framework integration
         run: python3 tools/audit_race_framework.py
 
+      - name: Audit game mode selection
+        run: python3 tools/audit_game_modes.py
+
       - name: Test production opponent AI
         run: |
           cc -std=c11 -Wall -Wextra -Werror -Isource source/npc.c tests/npc_ai_test.c -lm -o /tmp/npc_ai_test

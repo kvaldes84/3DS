@@ -102,6 +102,7 @@ static const float grid_lateral[NPC_OPPONENT_COUNT] =
 static NpcState opponents[NPC_OPPONENT_COUNT];
 static NpcBehaviorState npc_behavior[NPC_OPPONENT_COUNT];
 static bool npc_ready;
+static size_t npc_active_count;
 
 static float clampf(float value, float minimum, float maximum)
 {
@@ -126,7 +127,7 @@ static bool lane_is_clear(float distance, float candidate,
             return false;
     }
 
-    for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
+    for (size_t i = 0; i < npc_active_count; i++)
     {
         if (i == self_index)
             continue;
@@ -261,13 +262,13 @@ static float choose_target_lane(size_t index, float distance,
     float lead_speed = tuning->max_speed;
     bool lead_found = false;
 
-    for (size_t i = 0; i < NPC_OPPONENT_COUNT + 1u; i++)
+    for (size_t i = 0; i <= npc_active_count; i++)
     {
         float other_distance;
         float other_lateral;
         float other_speed;
 
-        if (i == NPC_OPPONENT_COUNT)
+        if (i == npc_active_count)
         {
             const VehicleState* player = vehicle_get_state();
             if (player == NULL)
@@ -356,7 +357,7 @@ static float choose_target_lane(size_t index, float distance,
         }
     }
 
-    for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
+    for (size_t i = 0; i < npc_active_count; i++)
     {
         if (i == index)
             continue;
@@ -398,7 +399,7 @@ static void apply_following_limit(size_t index, float target_lane,
         }
     }
 
-    for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
+    for (size_t i = 0; i < npc_active_count; i++)
     {
         if (i == index)
             continue;
@@ -428,17 +429,20 @@ static void apply_following_limit(size_t index, float target_lane,
     }
 }
 
-void npc_init(void)
+void npc_init_count(size_t opponent_count)
 {
     memset(opponents, 0, sizeof(opponents));
     memset(npc_behavior, 0, sizeof(npc_behavior));
+    npc_active_count = opponent_count > NPC_OPPONENT_COUNT
+        ? NPC_OPPONENT_COUNT : opponent_count;
     if (track_get_length() <= 0.0f)
     {
         npc_ready = false;
+        npc_active_count = 0u;
         return;
     }
 
-    for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
+    for (size_t i = 0; i < npc_active_count; i++)
     {
         opponents[i].distance = grid_distance[i];
         opponents[i].lateral_offset = grid_lateral[i];
@@ -449,10 +453,15 @@ void npc_init(void)
     npc_ready = true;
 }
 
+void npc_init(void)
+{
+    npc_init_count(NPC_OPPONENT_COUNT);
+}
+
 void npc_set_grid_position(size_t index, float distance,
                            float lateral_offset)
 {
-    if (!npc_ready || index >= NPC_OPPONENT_COUNT)
+    if (!npc_ready || index >= npc_active_count)
         return;
 
     NpcState* npc = &opponents[index];
@@ -485,7 +494,7 @@ void npc_update(float delta_time)
     bool defending[NPC_OPPONENT_COUNT];
 
     /* Decide for the whole field before integrating any opponent. */
-    for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
+    for (size_t i = 0; i < npc_active_count; i++)
     {
         const NpcTuning* tuning = &npc_tuning[i];
         const float distance = opponents[i].distance;
@@ -552,7 +561,7 @@ void npc_update(float delta_time)
         apply_following_limit(i, target_lanes[i], &target_speeds[i]);
     }
 
-    for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
+    for (size_t i = 0; i < npc_active_count; i++)
     {
         const NpcTuning* tuning = &npc_tuning[i];
         NpcState* npc = &opponents[i];
@@ -603,7 +612,7 @@ void npc_apply_collision(size_t index,
                          float distance_correction,
                          float lateral_correction)
 {
-    if (!npc_ready || index >= NPC_OPPONENT_COUNT)
+    if (!npc_ready || index >= npc_active_count)
         return;
 
     NpcState* npc = &opponents[index];
@@ -619,6 +628,7 @@ void npc_apply_collision(size_t index,
 void npc_exit(void)
 {
     npc_ready = false;
+    npc_active_count = 0u;
     memset(opponents, 0, sizeof(opponents));
     memset(npc_behavior, 0, sizeof(npc_behavior));
 }
@@ -630,7 +640,7 @@ const NpcState* npc_get_states(void)
 
 size_t npc_get_count(void)
 {
-    return npc_ready ? NPC_OPPONENT_COUNT : 0u;
+    return npc_ready ? npc_active_count : 0u;
 }
 
 unsigned npc_get_player_position(void)
@@ -643,7 +653,7 @@ unsigned npc_get_player_position(void)
         return 1u;
 
     unsigned position = 1u;
-    for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
+    for (size_t i = 0; i < npc_active_count; i++)
     {
         if (opponents[i].distance > player->distance)
             position++;

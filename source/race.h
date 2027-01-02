@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "game_mode.h"
+
 typedef enum
 {
     RACE_STATE_GRID = 0,
@@ -15,7 +17,9 @@ typedef enum
 
 typedef struct
 {
+    GameMode mode;
     RaceState state;
+    float distance;
     float elapsed_time;
     float current_lap_time;
     float last_lap_time;
@@ -39,6 +43,7 @@ typedef struct
 } RaceStanding;
 
 bool race_init(void);
+bool race_init_mode(GameMode mode);
 bool race_restart(void);
 void race_update(float delta_time);
 const RaceSnapshot* race_get_snapshot(void);

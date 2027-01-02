@@ -1,0 +1,29 @@
+from pathlib import Path
+
+menu = Path("source/menu.c").read_text(encoding="utf-8")
+menu_h = Path("source/menu.h").read_text(encoding="utf-8")
+game = Path("source/game.c").read_text(encoding="utf-8")
+mode_h = Path("source/game_mode.h").read_text(encoding="utf-8")
+
+for token in (
+    "GAME_MODE_SINGLE_RACE",
+    "GAME_MODE_TIME_TRIAL",
+    "GAME_MODE_CHAMPIONSHIP",
+    "GAME_MODE_ENDLESS",
+):
+    if token not in mode_h or token not in menu:
+        raise SystemExit(f"Mode roster is missing: {token}")
+for token in (
+    "MENU_PAGE_MODE",
+    "mode_names[GAME_MODE_COUNT]",
+    "mode_descriptions[GAME_MODE_COUNT]",
+    "mode = (GameMode)(((unsigned)mode + 1u) % GAME_MODE_COUNT)",
+    "*selected_mode = mode",
+):
+    if token not in menu:
+        raise SystemExit(f"Mode selection flow is missing: {token}")
+if "GameMode* selected_mode" not in menu_h:
+    raise SystemExit("Menu API does not return the selected game mode")
+if "race_init_mode(selected_mode)" not in game:
+    raise SystemExit("Game manager does not pass the selected mode to the race manager")
+print("Game mode menu audit passed: four modes flow from menu selection into the game manager.")

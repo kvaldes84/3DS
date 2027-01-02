@@ -5,10 +5,12 @@
 #include <string.h>
 
 #include "menu.h"
+#include "game_mode.h"
 
 typedef enum
 {
     MENU_PAGE_HOME = 0,
+    MENU_PAGE_MODE,
     MENU_PAGE_CIRCUIT,
     MENU_PAGE_VEHICLE,
     MENU_PAGE_PAINT
@@ -31,6 +33,22 @@ static const char* const circuit_ids[] =
 };
 
 #define CIRCUIT_COUNT (sizeof(circuit_ids) / sizeof(circuit_ids[0]))
+
+static const char* const mode_names[GAME_MODE_COUNT] =
+{
+    "SINGLE RACE",
+    "TIME TRIAL",
+    "CHAMPIONSHIP",
+    "ENDLESS"
+};
+
+static const char* const mode_descriptions[GAME_MODE_COUNT] =
+{
+    "3 LAPS  /  7 RIVALS",
+    "1 LAP  /  SOLO",
+    "4 CIRCUITS  /  POINTS",
+    "DISTANCE RECORD"
+};
 
 static const char* const color_names[NPC_COLOR_COUNT] =
 {
@@ -67,7 +85,8 @@ static void draw_text(C2D_TextBuf buffer, const char* value,
 
 static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
                       MenuPage page, unsigned selected_circuit,
-                      unsigned selected_vehicle, unsigned selected_color)
+                      unsigned selected_vehicle, unsigned selected_color,
+                      GameMode selected_mode)
 {
     const u32 background = C2D_Color32(8, 15, 25, 255);
     const u32 panel = C2D_Color32(17, 29, 43, 255);
@@ -93,10 +112,29 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
     {
         draw_rect(30.0f, 112.0f, 340.0f, 58.0f, selected_panel);
         draw_rect(30.0f, 112.0f, 5.0f, 58.0f, gold);
-        draw_text(buffer, "CIRCUIT", 48.0f, 124.0f, 0.72f, white);
-        draw_text(buffer, "CHOOSE A RACE VENUE", 49.0f, 149.0f,
+        draw_text(buffer, "RACE MODE", 48.0f, 124.0f, 0.72f, white);
+        draw_text(buffer, "CHOOSE HOW TO COMPETE", 49.0f, 149.0f,
                   0.32f, muted);
         draw_text(buffer, "A  OPEN", 30.0f, 190.0f, 0.34f, gold);
+    }
+    else if (page == MENU_PAGE_MODE)
+    {
+        draw_text(buffer, "SELECT MODE", 31.0f, 105.0f,
+                  0.48f, white);
+        for (unsigned i = 0u; i < GAME_MODE_COUNT; i++)
+        {
+            const float y = 121.0f + (float)i * 24.0f;
+            draw_rect(30.0f, y, 340.0f, 22.0f,
+                      selected_mode == (GameMode)i ? selected_panel : panel);
+            if (selected_mode == (GameMode)i)
+                draw_rect(30.0f, y, 4.0f, 22.0f, gold);
+            draw_text(buffer, mode_names[i], 46.0f, y + 2.0f,
+                      0.32f, selected_mode == (GameMode)i ? white : muted);
+            draw_text(buffer, mode_descriptions[i], 224.0f, y + 4.0f,
+                      0.24f, muted);
+        }
+        draw_text(buffer, "UP/DOWN SELECT   A CONTINUE   B BACK",
+                  30.0f, 229.0f, 0.22f, gold);
     }
     else if (page == MENU_PAGE_CIRCUIT)
     {
@@ -177,10 +215,12 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
 }
 
 bool menu_run(char* selected_track, size_t selected_track_size,
-              VehicleModelId* selected_vehicle, NpcColor* selected_color)
+              VehicleModelId* selected_vehicle, NpcColor* selected_color,
+              GameMode* selected_mode)
 {
     if (selected_track == NULL || selected_track_size == 0u ||
-        selected_vehicle == NULL || selected_color == NULL)
+        selected_vehicle == NULL || selected_color == NULL ||
+        selected_mode == NULL)
         return false;
 
     bool citro3d_started = false;
@@ -212,6 +252,8 @@ bool menu_run(char* selected_track, size_t selected_track_size,
     }
 
     MenuPage page = MENU_PAGE_HOME;
+    GameMode mode = (unsigned)*selected_mode < GAME_MODE_COUNT
+        ? *selected_mode : GAME_MODE_SINGLE_RACE;
     unsigned selected_circuit = 0u;
     unsigned vehicle_index = (unsigned)*selected_vehicle;
     if (vehicle_index >= VEHICLE_MODEL_COUNT)
@@ -232,12 +274,25 @@ bool menu_run(char* selected_track, size_t selected_track_size,
         if (page == MENU_PAGE_HOME)
         {
             if ((down & KEY_A) != 0u)
+                page = MENU_PAGE_MODE;
+        }
+        else if (page == MENU_PAGE_MODE)
+        {
+            if ((down & KEY_B) != 0u)
+                page = MENU_PAGE_HOME;
+            if ((down & KEY_UP) != 0u)
+                mode = mode == GAME_MODE_SINGLE_RACE
+                    ? (GameMode)(GAME_MODE_COUNT - 1u)
+                    : (GameMode)((unsigned)mode - 1u);
+            if ((down & KEY_DOWN) != 0u)
+                mode = (GameMode)(((unsigned)mode + 1u) % GAME_MODE_COUNT);
+            if ((down & KEY_A) != 0u)
                 page = MENU_PAGE_CIRCUIT;
         }
         else if (page == MENU_PAGE_CIRCUIT)
         {
             if ((down & KEY_B) != 0u)
-                page = MENU_PAGE_HOME;
+                page = MENU_PAGE_MODE;
             if ((down & KEY_UP) != 0u)
                 selected_circuit = selected_circuit == 0u
                     ? (unsigned)CIRCUIT_COUNT - 1u
@@ -279,6 +334,7 @@ bool menu_run(char* selected_track, size_t selected_track_size,
             {
                 *selected_vehicle = (VehicleModelId)vehicle_index;
                 *selected_color = (NpcColor)color_index;
+                *selected_mode = mode;
                 result = true;
                 finished = true;
             }
@@ -287,7 +343,7 @@ bool menu_run(char* selected_track, size_t selected_track_size,
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C2D_Prepare();
         draw_menu(target, text_buffer, page,
-                  selected_circuit, vehicle_index, color_index);
+                  selected_circuit, vehicle_index, color_index, mode);
         C3D_FrameEnd(0);
     }
 
