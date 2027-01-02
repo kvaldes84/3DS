@@ -393,6 +393,11 @@ static void build_safety_barriers(void)
 
 static void add_pine_tree(const TrackPose* pose, float height, float width)
 {
+    float ground[3];
+    point_on_ground_pose(pose, 0.0f, 0.03f, 0.0f, ground);
+    register_shadow_caster(ground[0], ground[1] - 0.03f,
+                           ground[2], height, width * 0.48f, 0.22f);
+
     const float trunk = width * 0.09f;
     float trunk_base[4][3];
     float trunk_top[4][3];
@@ -516,6 +521,14 @@ static void add_box(const TrackPose* pose, float center_lateral,
         p[i + 4u][1] = p[i][1] + height;
         p[i + 4u][2] = p[i][2];
     }
+
+    float caster_ground[3];
+    point_on_ground_pose(pose, center_lateral, 0.05f,
+                         center_forward, caster_ground);
+    register_shadow_caster(caster_ground[0], caster_ground[1] - 0.05f,
+        caster_ground[2], height,
+        sqrtf(half_lateral * half_lateral +
+              half_forward * half_forward), 0.18f);
 
     add_quad(p[0], p[1], p[2], p[3], red * 0.72f, green * 0.72f, blue * 0.72f);
     add_quad(p[4], p[7], p[6], p[5], red, green, blue);
@@ -928,11 +941,42 @@ static void add_city_asset_world(const LongBeachAssetVertex* vertices,
                                   float center_x, float center_z,
                                   float scale, float yaw)
 {
-    if (vertices == NULL || (vertex_count % 3u) != 0u)
+    if (vertices == NULL || vertex_count < 3u ||
+        (vertex_count % 3u) != 0u)
         return;
 
     const float cosine = cosf(yaw);
     const float sine = sinf(yaw);
+    float min_x = vertices[0].x, max_x = vertices[0].x;
+    float min_y = vertices[0].y, max_y = vertices[0].y;
+    float min_z = vertices[0].z, max_z = vertices[0].z;
+    for (size_t i = 1u; i < vertex_count; i++)
+    {
+        min_x = fminf(min_x, vertices[i].x);
+        max_x = fmaxf(max_x, vertices[i].x);
+        min_y = fminf(min_y, vertices[i].y);
+        max_y = fmaxf(max_y, vertices[i].y);
+        min_z = fminf(min_z, vertices[i].z);
+        max_z = fmaxf(max_z, vertices[i].z);
+    }
+
+    const float object_height = (max_y - min_y) * scale;
+    const float object_radius = 0.5f * sqrtf(
+        (max_x - min_x) * (max_x - min_x) +
+        (max_z - min_z) * (max_z - min_z)) * scale;
+    if (object_height >= 4.0f && object_radius >= 2.0f)
+    {
+        const float local_center_x = (min_x + max_x) * 0.5f;
+        const float local_center_z = (min_z + max_z) * 0.5f;
+        const float caster_x = center_x +
+            (local_center_x * cosine + local_center_z * sine) * scale;
+        const float caster_z = center_z +
+            (-local_center_x * sine + local_center_z * cosine) * scale;
+        register_shadow_caster(caster_x,
+            track_ground_height(caster_x, caster_z) +
+                min_y * scale + 0.035f,
+            caster_z, object_height, object_radius, 0.16f);
+    }
     for (size_t i = 0; i + 2u < vertex_count; i += 3u)
     {
         float world[3][3];
@@ -1001,8 +1045,43 @@ static void add_city_asset_mesh(const LongBeachAssetVertex* vertices,
                                 const TrackPose* pose,
                                 float lateral, float scale)
 {
-    if (vertices == NULL || pose == NULL || (vertex_count % 3u) != 0u)
+    if (vertices == NULL || pose == NULL || vertex_count < 3u ||
+        (vertex_count % 3u) != 0u)
         return;
+
+    float min_x = vertices[0].x, max_x = vertices[0].x;
+    float min_y = vertices[0].y, max_y = vertices[0].y;
+    float min_z = vertices[0].z, max_z = vertices[0].z;
+    for (size_t i = 1u; i < vertex_count; i++)
+    {
+        min_x = fminf(min_x, vertices[i].x);
+        max_x = fmaxf(max_x, vertices[i].x);
+        min_y = fminf(min_y, vertices[i].y);
+        max_y = fmaxf(max_y, vertices[i].y);
+        min_z = fminf(min_z, vertices[i].z);
+        max_z = fmaxf(max_z, vertices[i].z);
+    }
+
+    const float object_height = (max_y - min_y) * scale;
+    const float object_radius = 0.5f * sqrtf(
+        (max_x - min_x) * (max_x - min_x) +
+        (max_z - min_z) * (max_z - min_z)) * scale;
+    if (object_height >= 4.0f && object_radius >= 2.0f)
+    {
+        const float center_lateral =
+            lateral + (min_x + max_x) * 0.5f * scale;
+        const float center_forward = (min_z + max_z) * 0.5f * scale;
+        const float caster_x = pose->position[0] +
+            pose->right[0] * center_lateral +
+            pose->forward[0] * center_forward;
+        const float caster_z = pose->position[2] +
+            pose->right[2] * center_lateral +
+            pose->forward[2] * center_forward;
+        register_shadow_caster(caster_x,
+            track_ground_height(caster_x, caster_z) +
+                min_y * scale + 0.035f,
+            caster_z, object_height, object_radius, 0.16f);
+    }
 
     for (size_t i = 0; i + 2u < vertex_count; i += 3u)
     {
@@ -1276,6 +1355,14 @@ static void add_world_box(float x0, float y0, float z0,
                            float x1, float y1, float z1,
                            float red, float green, float blue)
 {
+    const float box_width = fabsf(x1 - x0);
+    const float box_depth = fabsf(z1 - z0);
+    const float box_height = fabsf(y1 - y0);
+    register_shadow_caster((x0 + x1) * 0.5f, fminf(y0, y1),
+        (z0 + z1) * 0.5f, box_height,
+        0.5f * sqrtf(box_width * box_width +
+                     box_depth * box_depth), 0.16f);
+
     float p000[3] = { x0, y0, z0 };
     float p100[3] = { x1, y0, z0 };
     float p110[3] = { x1, y0, z1 };
@@ -1826,6 +1913,11 @@ static void add_laguna_oak_billboard(const TrackPose* pose,
 static void add_laguna_oak_tree(const TrackPose* pose,
                                  float height, float width)
 {
+    float ground[3];
+    point_on_ground_pose(pose, 0.0f, 0.03f, 0.0f, ground);
+    register_shadow_caster(ground[0], ground[1] - 0.03f,
+                           ground[2], height, width * 0.52f, 0.20f);
+
     add_box(pose, 0.0f, 0.0f, width * 0.075f, width * 0.075f,
             height * 0.40f, 0.30f, 0.20f, 0.11f);
 
