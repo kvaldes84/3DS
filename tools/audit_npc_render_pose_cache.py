@@ -24,7 +24,7 @@ for token in required:
         raise SystemExit(f"Missing render-pose cache declaration: {token}")
 
 transform = function_body(
-    "static void update_npc_car_transforms(void)",
+    "static void update_npc_car_transforms(",
     "static void update_player_car_transform(const TrackPose* pose)",
 )
 contact = function_body(
@@ -47,9 +47,11 @@ if "const NpcMeshTransform animation" not in transform or \
     raise SystemExit("Full and shadow LOD meshes do not share one NPC animation transform")
 if "if (!use_lod && distance_from_player <= SHADOW_CAR_RANGE)" not in transform:
     raise SystemExit("Distant full-detail opponents still receive unnecessary shadow-LOD transforms")
-if "npc_render_pose_valid[npc_index] = false;" not in transform or \
+if "npc_render_pose_valid[i] = false;" not in transform or \
    "npc_render_pose_valid[npc_index] = true;" not in transform:
     raise SystemExit("NPC pose cache validity is not reset and set around sampling")
+if "render_visibility_npc(player_pose, pose, relative_distance)" not in transform:
+    raise SystemExit("NPC track poses are not culled against the chase-camera frustum")
 if "track_sample(" in contact:
     raise SystemExit("NPC contact shadows still repeat track_sample()")
 if "npc_render_pose_valid[i]" not in contact or \
@@ -86,6 +88,8 @@ world_draw = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_
 reset_after_road = eye.find("render_restore_scene_state();", road_draw)
 if road_draw < 0 or world_draw < 0 or reset_after_road < road_draw or reset_after_road > world_draw:
     raise SystemExit("PICA scene state is not restored between road and world draws")
+if "npc_render_pose_valid[i]" not in eye:
+    raise SystemExit("Stereo rendering does not use the cached NPC visibility result")
 if draw.count("vehicle_get_track_pose(") != 1:
     raise SystemExit("The player track pose must be sampled exactly once per rendered frame")
 if "update_player_car_transform(player_pose_valid ? &player_pose : NULL);" not in draw:
