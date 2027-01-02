@@ -232,8 +232,10 @@ void hud_draw_results(const RaceSnapshot* race)
     C2D_DrawRectangle(10.0f, 10.0f, 0.2f, 300.0f, 4.0f,
         accent, accent, accent, accent);
 
-    draw_dynamic_text("RACE RESULTS", 24.0f, 20.0f, 0.55f, 0.4f,
-                      title_color);
+    draw_dynamic_text(
+        race->mode == GAME_MODE_ELIMINATION
+            ? "ELIMINATION RESULTS" : "RACE RESULTS",
+        24.0f, 20.0f, 0.55f, 0.4f, title_color);
     draw_dynamic_text("FINAL STANDINGS", 24.0f, 44.0f, 0.27f, 0.4f,
                       detail_color);
 
@@ -246,11 +248,20 @@ void hud_draw_results(const RaceSnapshot* race)
         char line[64];
         if (standings[i].is_player)
         {
-            char finish_time[16];
-            format_race_time(race->finish_time,
-                             finish_time, sizeof(finish_time));
-            (void)snprintf(line, sizeof(line), "%u   YOU       %s",
-                           (unsigned)standings[i].position, finish_time);
+            if (race->player_eliminated)
+            {
+                (void)snprintf(line, sizeof(line),
+                    "%u   YOU       ELIMINATED",
+                    (unsigned)standings[i].position);
+            }
+            else
+            {
+                char finish_time[16];
+                format_race_time(race->finish_time,
+                                 finish_time, sizeof(finish_time));
+                (void)snprintf(line, sizeof(line), "%u   YOU       %s",
+                               (unsigned)standings[i].position, finish_time);
+            }
             draw_dynamic_text(line, 24.0f, 64.0f + (float)i * 17.0f,
                               0.31f, 0.4f, player_color);
         }
@@ -374,7 +385,14 @@ void hud_draw(float slider)
     const unsigned speed_mph =
         (unsigned)(vehicle->speed * 2.236936f + 0.5f);
     char status[64];
-    if (race != NULL && race->mode == GAME_MODE_ENDLESS)
+    if (race != NULL && race->mode == GAME_MODE_ELIMINATION)
+    {
+        (void)snprintf(status, sizeof(status),
+            "ELIMINATION  PLACE %u/%u  LAP %u/%u",
+            (unsigned)race->position, NPC_RACER_COUNT,
+            (unsigned)race->current_lap, (unsigned)race->total_laps);
+    }
+    else if (race != NULL && race->mode == GAME_MODE_ENDLESS)
     {
         (void)snprintf(status, sizeof(status),
             "DIST %05.2f KM  %03u MPH",

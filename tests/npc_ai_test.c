@@ -188,6 +188,41 @@ static void test_following_braking_and_recovery(void)
     assert(get_rival_zero()->lateral_offset < 4.5f);
 }
 
+static void test_stable_racer_ids_and_elimination(void)
+{
+    reset_scene(PROFILE_FLAT);
+    const NpcState* states = npc_get_states();
+    assert(states[0].racer_id == 1u);
+    assert(states[0].profile_id == 0u);
+    assert(states[6].racer_id == 7u);
+    assert(states[6].profile_id == 6u);
+
+    assert(npc_eliminate_racer(3u));
+    assert(npc_get_count() == 6u);
+    states = npc_get_states();
+    for (size_t i = 0u; i < npc_get_count(); i++)
+        assert(states[i].racer_id != 3u);
+
+    bool found_seven = false;
+    for (size_t i = 0u; i < npc_get_count(); i++)
+    {
+        if (states[i].racer_id == 7u)
+        {
+            found_seven = true;
+            assert(states[i].profile_id == 6u);
+        }
+    }
+    assert(found_seven);
+    assert(!npc_eliminate_racer(3u));
+    assert(npc_eliminate_racer(7u));
+    assert(npc_get_count() == 5u);
+
+    npc_update(1.0f / 60.0f);
+    states = npc_get_states();
+    for (size_t i = 0u; i < npc_get_count(); i++)
+        assert(states[i].racer_id != 3u && states[i].racer_id != 7u);
+}
+
 static void test_distinct_personality_tuning(void)
 {
     reset_scene(PROFILE_FLAT);
@@ -205,6 +240,7 @@ int main(void)
     test_overtaking_and_defending();
     test_following_braking_and_recovery();
     test_distinct_personality_tuning();
+    test_stable_racer_ids_and_elimination();
     puts("Opponent AI tests passed.");
     return 0;
 }

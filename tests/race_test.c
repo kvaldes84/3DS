@@ -35,6 +35,11 @@ void npc_init_count(size_t opponent_count)
     active_opponent_count = opponent_count > NPC_OPPONENT_COUNT
         ? NPC_OPPONENT_COUNT : opponent_count;
     memset(opponents, 0, sizeof(opponents));
+    for (size_t i = 0u; i < active_opponent_count; i++)
+    {
+        opponents[i].racer_id = (uint8_t)(i + 1u);
+        opponents[i].profile_id = (uint8_t)i;
+    }
 }
 
 void npc_init(void)
@@ -53,6 +58,21 @@ void npc_set_grid_position(size_t index, float distance, float lateral_offset)
 const NpcState* npc_get_states(void)
 {
     return opponents;
+}
+
+bool npc_eliminate_racer(uint8_t racer_id)
+{
+    for (size_t i = 0u; i < active_opponent_count; i++)
+    {
+        if (opponents[i].racer_id != racer_id)
+            continue;
+        const size_t last = active_opponent_count - 1u;
+        if (i != last)
+            opponents[i] = opponents[last];
+        active_opponent_count--;
+        return true;
+    }
+    return false;
 }
 
 size_t npc_get_count(void)
@@ -191,6 +211,37 @@ static void test_sprint_mode(void)
     assert(npc_get_count() == NPC_OPPONENT_COUNT);
 }
 
+static void test_elimination_mode(void)
+{
+    assert(race_init_mode(GAME_MODE_ELIMINATION));
+    assert(race_get_snapshot()->mode == GAME_MODE_ELIMINATION);
+    assert(race_get_snapshot()->total_laps == NPC_RACER_COUNT - 1u);
+    assert(npc_get_count() == NPC_OPPONENT_COUNT);
+
+    advance_countdown();
+    player_state.distance = 1000.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_state() == RACE_STATE_RUNNING);
+    assert(npc_get_count() == NPC_OPPONENT_COUNT - 1u);
+
+    size_t count = 0u;
+    const RaceStanding* standings = race_get_standings(&count);
+    assert(count == NPC_RACER_COUNT - 1u);
+    for (size_t i = 0u; i < count; i++)
+        assert(standings[i].racer_id != 7u);
+
+    for (size_t i = 0u; i < npc_get_count(); i++)
+        opponents[i].distance = 2500.0f + (float)i;
+    player_state.distance = 2000.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_state() == RACE_STATE_FINISHED);
+    assert(race_get_snapshot()->player_eliminated);
+    assert(race_get_snapshot()->position == NPC_RACER_COUNT - 1u);
+    assert(race_restart());
+    assert(!race_get_snapshot()->player_eliminated);
+    assert(npc_get_count() == NPC_OPPONENT_COUNT);
+}
+
 static void test_championship_mode_configuration(void)
 {
     assert(race_init_mode(GAME_MODE_CHAMPIONSHIP));
@@ -222,6 +273,7 @@ int main(void)
     test_standings_and_restart();
     test_time_trial_mode();
     test_sprint_mode();
+    test_elimination_mode();
     test_championship_mode_configuration();
     test_endless_mode();
     puts("Race framework tests passed.");

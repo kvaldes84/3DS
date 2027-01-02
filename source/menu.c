@@ -53,6 +53,7 @@ static const char* const mode_names[GAME_MODE_COUNT] =
     "SPRINT",
     "TIME TRIAL",
     "CHAMPIONSHIP",
+    "ELIMINATION",
     "ENDLESS"
 };
 
@@ -62,6 +63,7 @@ static const char* const mode_descriptions[GAME_MODE_COUNT] =
     "1 LAP  /  7 RIVALS",
     "1 LAP  /  SOLO",
     "5 CIRCUITS  /  POINTS",
+    "LAST PLACE OUT  /  7 LAPS",
     "DISTANCE RECORD"
 };
 

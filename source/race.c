@@ -9,6 +9,7 @@
 
 #define RACE_TOTAL_LAPS 3u
 #define RACE_TIME_TRIAL_LAPS 1u
+#define RACE_ELIMINATION_LAPS (NPC_RACER_COUNT - 1u)
 #define RACE_CHECKPOINT_COUNT 3u
 #define RACE_COUNTDOWN_SECONDS 3.0f
 #define RACE_GO_DISPLAY_SECONDS 0.75f
@@ -36,6 +37,7 @@ typedef struct
     uint32_t checkpoint_index;
     uint32_t checkpoint_lap;
     uint32_t position;
+    bool player_eliminated;
 } RaceManager;
 
 static RaceManager race_manager;
@@ -63,7 +65,7 @@ static void update_standings(void)
                            race_standing_count < NPC_RACER_COUNT; i++)
         {
             race_standings[race_standing_count++] = (RaceStanding) {
-                .racer_id = (uint8_t)(i + 1u), .is_player = false,
+                .racer_id = opponents[i].racer_id, .is_player = false,
                 .distance = opponents[i].distance, .position = 1u
             };
         }
@@ -126,6 +128,7 @@ static void update_snapshot(void)
             : race_manager.total_laps;
     race_snapshot.total_laps = race_manager.total_laps;
     race_snapshot.position = race_manager.position;
+    race_snapshot.player_eliminated = race_manager.player_eliminated;
     race_snapshot.checkpoint = race_manager.checkpoint_index;
     race_snapshot.checkpoint_count = race_manager.total_laps > 0u
         ? RACE_CHECKPOINT_COUNT + 1u : 0u;
@@ -169,7 +172,9 @@ bool race_init_mode(GameMode mode)
     race_manager.total_laps =
         (mode == GAME_MODE_TIME_TRIAL || mode == GAME_MODE_SPRINT)
             ? RACE_TIME_TRIAL_LAPS
-            : (mode == GAME_MODE_ENDLESS ? 0u : RACE_TOTAL_LAPS);
+            : (mode == GAME_MODE_ELIMINATION
+                ? RACE_ELIMINATION_LAPS
+                : (mode == GAME_MODE_ENDLESS ? 0u : RACE_TOTAL_LAPS));
     race_manager.state = RACE_STATE_GRID;
     race_manager.countdown_remaining = RACE_COUNTDOWN_SECONDS;
 
@@ -223,6 +228,43 @@ static void process_checkpoints(void)
         race_manager.lap_start_time = race_manager.elapsed_time;
         race_manager.checkpoint_index = 0u;
         race_manager.checkpoint_lap++;
+
+        if (race_manager.mode == GAME_MODE_ELIMINATION)
+        {
+            update_standings();
+            if (race_standing_count <= 1u)
+            {
+                race_manager.state = RACE_STATE_FINISHED;
+                race_manager.finish_time = race_manager.elapsed_time;
+                return;
+            }
+
+            const RaceStanding last = race_standings[race_standing_count - 1u];
+            if (last.is_player)
+            {
+                race_manager.player_eliminated = true;
+                race_manager.position = last.position;
+                race_manager.state = RACE_STATE_FINISHED;
+                race_manager.finish_time = race_manager.elapsed_time;
+                return;
+            }
+
+            if (!npc_eliminate_racer(last.racer_id))
+            {
+                race_manager.state = RACE_STATE_FINISHED;
+                race_manager.finish_time = race_manager.elapsed_time;
+                return;
+            }
+
+            update_standings();
+            if (race_standing_count <= 1u)
+            {
+                race_manager.state = RACE_STATE_FINISHED;
+                race_manager.position = 1u;
+                race_manager.finish_time = race_manager.elapsed_time;
+            }
+            return;
+        }
 
         if (race_manager.completed_laps >= race_manager.total_laps)
         {

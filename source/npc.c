@@ -258,7 +258,7 @@ static float choose_target_lane(size_t index, float distance,
                                 float* speed_limit, bool* overtaking,
                                 bool* defending)
 {
-    const NpcTuning* tuning = &npc_tuning[index];
+    const NpcTuning* tuning = &npc_tuning[opponents[index].profile_id];
     const NpcState* self = &opponents[index];
     float target = racing_line_target;
     float lead_gap = NPC_PASSING_GAP;
@@ -388,7 +388,7 @@ static void apply_following_limit(size_t index, float target_lane,
 {
     const NpcState* self = &opponents[index];
     float nearest_gap = 1000.0f;
-    float lead_speed = npc_tuning[index].max_speed;
+    float lead_speed = npc_tuning[self->profile_id].max_speed;
 
     const VehicleState* player = vehicle_get_state();
     if (player != NULL)
@@ -447,6 +447,8 @@ void npc_init_count(size_t opponent_count)
 
     for (size_t i = 0; i < npc_active_count; i++)
     {
+        opponents[i].racer_id = (uint8_t)(i + 1u);
+        opponents[i].profile_id = (uint8_t)i;
         opponents[i].distance = grid_distance[i];
         opponents[i].lateral_offset = grid_lateral[i];
         opponents[i].color = npc_colors[i];
@@ -499,7 +501,7 @@ void npc_update(float delta_time)
     /* Decide for the whole field before integrating any opponent. */
     for (size_t i = 0; i < npc_active_count; i++)
     {
-        const NpcTuning* tuning = &npc_tuning[i];
+        const NpcTuning* tuning = &npc_tuning[opponents[i].profile_id];
         const float distance = opponents[i].distance;
         const float speed = opponents[i].speed;
         float current_curvature = 0.0f;
@@ -566,7 +568,7 @@ void npc_update(float delta_time)
 
     for (size_t i = 0; i < npc_active_count; i++)
     {
-        const NpcTuning* tuning = &npc_tuning[i];
+        const NpcTuning* tuning = &npc_tuning[opponents[i].profile_id];
         NpcState* npc = &opponents[i];
         npc->target_speed = target_speeds[i];
         npc->target_lateral = target_lanes[i];
@@ -626,6 +628,31 @@ void npc_apply_collision(size_t index,
     npc->lateral_offset = clampf(
         npc->lateral_offset + lateral_correction,
         -NPC_LATERAL_LIMIT - 0.8f, NPC_LATERAL_LIMIT + 0.8f);
+}
+
+bool npc_eliminate_racer(uint8_t racer_id)
+{
+    if (!npc_ready || racer_id == 0u)
+        return false;
+
+    for (size_t i = 0u; i < npc_active_count; i++)
+    {
+        if (opponents[i].racer_id != racer_id)
+            continue;
+
+        const size_t last = npc_active_count - 1u;
+        if (i != last)
+        {
+            opponents[i] = opponents[last];
+            npc_behavior[i] = npc_behavior[last];
+        }
+        memset(&opponents[last], 0, sizeof(opponents[last]));
+        memset(&npc_behavior[last], 0, sizeof(npc_behavior[last]));
+        npc_active_count--;
+        return true;
+    }
+
+    return false;
 }
 
 void npc_exit(void)

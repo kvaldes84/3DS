@@ -29,6 +29,7 @@ typedef struct
     uint32_t current_lap;
     uint32_t total_laps;
     uint32_t position;
+    bool player_eliminated;
     uint32_t checkpoint;
     uint32_t checkpoint_count;
     int countdown_display;
