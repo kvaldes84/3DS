@@ -2241,6 +2241,22 @@ size_t environment_get_ground_vertex_count(void)
     return environment_ready ? environment_ground_vertex_count : 0u;
 }
 
+void environment_bake_ground_shadows(EnvironmentShadowSampler sampler)
+{
+    if (!environment_ready || sampler == NULL)
+        return;
+
+    for (size_t i = 0; i < environment_ground_vertex_count; i++)
+    {
+        const float shadow = fminf(fmaxf(
+            sampler(environment_vertices[i].position), 0.0f), 0.35f);
+        const float illumination = 1.0f - shadow;
+        environment_vertices[i].color[0] *= illumination;
+        environment_vertices[i].color[1] *= illumination;
+        environment_vertices[i].color[2] *= illumination;
+    }
+}
+
 const EnvironmentShadowCaster* environment_get_shadow_casters(
     size_t* out_count)
 {
