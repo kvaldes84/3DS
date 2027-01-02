@@ -153,7 +153,7 @@ def validate_route(path: Path):
 
 def render_header(routes) -> str:
     lines = [
-        "/* Generated from data/tracks/*.json by tools/track_route_pipeline.py. */",
+        "/* Generated from the project track route JSON sources. */",
         "#pragma once",
         ""
     ]

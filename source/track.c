@@ -69,45 +69,7 @@ static const TrackDefinition north_ridge_circuit =
  * early chicane; the old west hairpin is bypassed at Linden before the Pine
  * Avenue / Michelob / Hyatt garage / Convention Center / Seaside Way sequence.
  */
-static const TrackControlPoint long_beach_control_points[] =
-{
-    { 0.000f, 0.0f, 0.000f },
-    { -87.449f, 0.0f, -27.045f },
-    { -177.130f, 0.0f, -45.026f },
-    { -268.416f, 0.0f, -49.059f },
-    { -359.180f, 0.0f, -38.573f },
-    { -434.025f, 0.0f, 13.221f },
-    { -516.717f, 0.0f, -8.290f },
-    { -587.489f, 0.0f, -57.304f },
-    { -671.239f, 0.0f, -22.638f },
-    { -750.204f, 0.0f, 23.611f },
-    { -828.062f, 0.0f, 71.743f },
-    { -907.333f, 0.0f, 117.459f },
-    { -966.534f, 0.0f, 182.094f },
-    { -974.252f, 0.0f, 272.333f },
-    { -934.152f, 0.0f, 350.216f },
-    { -845.789f, 0.0f, 371.103f },
-    { -765.230f, 0.0f, 414.505f },
-    { -683.543f, 0.0f, 455.018f },
-    { -594.946f, 0.0f, 468.203f },
-    { -503.509f, 0.0f, 466.567f },
-    { -411.996f, 0.0f, 468.563f },
-    { -320.469f, 0.0f, 469.633f },
-    { -228.935f, 0.0f, 470.169f },
-    { -137.400f, 0.0f, 470.334f },
-    { -45.865f, 0.0f, 470.376f },
-    { 45.669f, 0.0f, 470.894f },
-    { 137.200f, 0.0f, 471.671f },
-    { 228.708f, 0.0f, 473.907f },
-    { 319.479f, 0.0f, 467.582f },
-    { 390.894f, 0.0f, 414.986f },
-    { 415.020f, 0.0f, 329.449f },
-    { 379.596f, 0.0f, 246.948f },
-    { 299.535f, 0.0f, 207.293f },
-    { 220.767f, 0.0f, 162.984f },
-    { 148.243f, 0.0f, 107.141f },
-    { 75.876f, 0.0f, 51.101f }
-};
+
 
 static const TrackDefinition long_beach_circuit =
 {
@@ -133,33 +95,7 @@ static const TrackDefinition long_beach_circuit =
  * 33 m below the entry crest by the old Turn 9 / final sector.
  * Coordinates and elevation are metres.
  */
-static const TrackControlPoint laguna_seca_control_points[] =
-{
-    {    0.000,  0.00, -539.983 } /* Start/finish straight */,
-    { -212.416,  0.00, -539.983 },
-    { -368.933,  0.00, -531.040 },
-    { -458.371,  1.00, -469.551 },
-    { -519.860,  2.00, -368.933 } /* Turn 1 */,
-    { -525.450,  3.00, -257.135 },
-    { -469.551,  5.00, -167.697 },
-    { -380.113,  7.00, -128.567 } /* Turn 2 hairpin exit */,
-    { -279.494, 10.00,  -78.258 },
-    { -229.185, 14.00,   22.360 },
-    { -206.826, 20.00,  162.107 },
-    { -145.337, 28.00,  301.854 },
-    {  -44.719, 38.00,  396.882 } /* Turn 4 / uphill crest */,
-    {   83.848, 40.00,  430.422 },
-    {  218.006, 36.00,  402.472 },
-    {  335.393, 30.00,  335.393 },
-    {  408.062, 22.00,  245.955 } /* Turn 5: Corkscrew entry */,
-    {  385.702, 14.00,  167.697 } /* Turn 6: Corkscrew exit */,
-    {  430.422,  4.00,   95.028 } /* Turn 7: downhill sweep */,
-    {  391.292, -2.00,    5.590 },
-    {  301.854, -11.00,  -89.438 } /* Turn 8: final sector */,
-    {  190.056, -5.00, -201.236 },
-    {  100.618, -2.00, -335.393 },
-    {   33.539,  0.00, -458.371 }
-};
+
 static const TrackDefinition laguna_seca_circuit =
 {
     "laguna_seca_1987",
