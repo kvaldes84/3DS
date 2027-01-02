@@ -1422,10 +1422,16 @@ bool render_init(void)
         return false;
 
     build_npc_color_variants();
+    build_npc_lod_color_variants();
 
     npc_vertex_buffer = (RenderVertex*)linearAlloc(
         NPC_OPPONENT_COUNT * NSX_VERTEX_COUNT * sizeof(RenderVertex));
     if (npc_vertex_buffer == NULL)
+        return false;
+
+    npc_lod_vertex_buffer = (RenderVertex*)linearAlloc(
+        NPC_OPPONENT_COUNT * NSX_LOD_VERTEX_COUNT * sizeof(RenderVertex));
+    if (npc_lod_vertex_buffer == NULL)
         return false;
 
     npc_shadow_buffer = (RenderVertex*)linearAlloc(
@@ -1454,6 +1460,16 @@ bool render_init(void)
            NSX_INDEX_COUNT * sizeof(uint16_t));
     GSPGPU_FlushDataCache(
         nsx_index_buffer, (u32)(NSX_INDEX_COUNT * sizeof(uint16_t)));
+
+    nsx_lod_index_buffer = (uint16_t*)linearAlloc(
+        NSX_LOD_INDEX_COUNT * sizeof(uint16_t));
+    if (nsx_lod_index_buffer == NULL)
+        return false;
+    memcpy(nsx_lod_index_buffer, nsx_lod_indices,
+           NSX_LOD_INDEX_COUNT * sizeof(uint16_t));
+    GSPGPU_FlushDataCache(
+        nsx_lod_index_buffer,
+        (u32)(NSX_LOD_INDEX_COUNT * sizeof(uint16_t)));
 
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, vertex_buffer, sizeof(RenderVertex), 3, 0x210);
