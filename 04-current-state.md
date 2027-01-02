@@ -7,23 +7,30 @@
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
 - Active implementation branch: roadmap/full-game-development
-- Current stacked PRs: [#54 — Restore visibility of the race scene](https://github.com/kvaldes84/3DS/pull/54), [#55 — Cache static vehicle vertex attributes](https://github.com/kvaldes84/3DS/pull/55), [#56 — Avoid full track-pose work in NPC curvature queries](https://github.com/kvaldes84/3DS/pull/56), and [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
+- Current stacked PRs: [#54 — Restore visibility of the race scene](https://github.com/kvaldes84/3DS/pull/54), [#55 — Cache static vehicle vertex attributes](https://github.com/kvaldes84/3DS/pull/55), [#56 — Avoid full track-pose work in NPC curvature queries](https://github.com/kvaldes84/3DS/pull/56), and [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57). PR #57 is open/draft and targets `performance/curvature-only-track-sampling`; no merge to `main` has occurred.
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
-- All feature PRs remain draft/unmerged. The default branch has not been changed.
+- The active implementation is still on the stacked feature branch. The default branch has not been changed.
 
 ## Current implementation
 
 ### Application and gameplay
 
 - libctru application lifecycle, Home Menu-aware loop, controller input, fixed 60 Hz vehicle/NPC simulation and stereo-aware chase camera.
-- Selectable inland permanent circuit, provisional Long Beach street circuit and 1987 Laguna Seca route.
-- Player NSX with paint selection, animated wheels, pop-up headlight pods, brake lights and contact shadow.
-- Seven NSX opponents, giving eight racers including the player.
+- Four selectable circuits: North Ridge, Long Beach 1983, Laguna Seca 1987 and Mesa Run Desert.
+- Three selectable player vehicles (NSX, Aero GT and Rally Compact) with per-vehicle paint selection, animated wheels, brake lights and contact shadows. The NSX retains its pop-up headlight pods.
+- Seven AI opponents, giving eight racers including the player. NPCs use the shared NSX opponent model with distinct pace/handling profiles.
 - Opponents use individual pace profiles, lane selection, passing attempts, collision-aware following and restrained defensive line choices.
 - Deterministic corner errors give each opponent a short speed lift and small line deviation. The target lane is checked against the player and nearby opponents before the deviation is applied. The lateral controller returns the rival to its normal line.
 - No rubberband speed boosts or changes to player handling.
+
+### Modes and progression
+
+- Four selectable modes: Single Race (three laps, seven rivals), Time Trial (one lap, no NPCs), Championship (four circuits once each, three laps per round, cumulative points) and Endless (no lap/checkpoint finish, distance/time score).
+- Championship points use 10/8/6/5/4/3/2/1 for finishing positions 1–8. The final screen displays total player points and each round's finishing position.
+- Versioned save data uses CRC-32 validation and temporary-file/rename writes. It stores Single Race, Time Trial, Championship and Endless records, unlock masks, and selected vehicle/paint. Existing vehicles/paints remain unlocked by default.
+- The mode menu displays saved records for the selected mode and circuit.
 
 ### Terrain and scene integration
 
@@ -96,7 +103,8 @@
 - Select pauses/resumes vehicle/NPC simulation and race audio channels.
 - Race shutdown briefly fades master volume before clearing race buffers, including when paused, then restores master volume for menu/UI sounds.
 - Adds a speed-responsive road-rumble loop and a 180 ms spatialized collision transient. New player/NPC contact entries are latched per opponent with exit hysteresis; a short cooldown and NDSP buffer-state check prevent repeated collision playback. Collision audio does not alter race physics.
-- Sounds are original procedural audio, not recorded vehicle or venue samples.
+- Original procedural audio includes engine/effects plus an eight-second synth cue used for both menu and race music. Music uses separate NDSP channels for menu fade-out and race pause/resume; no third-party recording or copyrighted composition is used.
+- The bottom screen includes a 40-point circuit minimap with live player/opponent markers.
 
 ## Current stacked pull-request chain
 
@@ -179,12 +187,7 @@ A successful CI build does not prove correct runtime appearance or the 60 FPS ta
 
 ## Next work
 
-The terrain, opponent, audio, road-material, sky, static/dynamic-shadow and current source-level performance changes are implemented in the stacked PR chain. Automated audits and clean devkitPro builds pass; runtime visuals and frame pacing remain unverified.
-
-1. Run one consolidated Azahar test covering boot, circuit selection, player paint, eight-car race, terrain/road alignment, static and dynamic shadows, opponent LOD, collision/road audio, pause/resume and clean exit.
-2. Correct any visual or audible defects found in that consolidated test without broad unrelated changes.
-3. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured on a New Nintendo 3DS XL.
-4. After runtime issues are resolved, review the stacked PR chain for integration and merge readiness.
+Stage 11 — Advanced Expansion is the active implementation target. Research and implement additional vehicles/circuits, weather, day/night, customization, race formats and multiplayer possibilities without imposing arbitrary feature limits. Preserve the existing Single Race baseline and use measured New 3DS CPU, GPU, memory and stereo costs to choose implementation techniques. Release certification and consolidated runtime/hardware verification remain later roadmap work.
 
 
 ## Scene visibility correction
@@ -437,3 +440,13 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Long Beach had previously reached the environment vertex cap before completing construction. Reduced distant building detail, terrain subdivision, street markings, fence density and one grandstand. The complete environment now builds with headroom.
 - Artifacts: `ArcadeRacer-build` 18451209024; `ArcadeRacer-SD-Package` 18452495609; `PICA200-ShadowMap-Probe` 18452375769 (expire 2027-01-16).
 - Emulator visuals, handling, camera framing and full-scene performance remain unverified until the consolidated final test pass.
+
+
+## Latest roadmap execution update — 2027-01-02
+
+- Latest branch HEAD: `0f44195035760c980f50812b0379314b517b882b`. The latest code-bearing build was tested at `c8e9b6cbc6572799ca88a50bb1143c8175964de0`; the later HEAD commit only updated README and roadmap documentation.
+- Workflow [#53303802792](https://github.com/kvaldes84/3DS/actions/runs/53303802792) passed all source audits and the clean devkitPro build/package.
+- Artifacts: `ArcadeRacer-build` 18468142192; `ArcadeRacer-SD-Package` 18468501315; `PICA200-ShadowMap-Probe` 18468266288.
+- Stage 10 code includes four modes, configurable active NPC count, championship heat/points progression, versioned CRC-checked SD saves, per-mode record persistence and saved record display in the menu.
+- Host race tests cover Single Race, Time Trial, Championship configuration and Endless behavior. Host save tests cover record updates, selected vehicle/paint, unlock flags, CRC validation, reload persistence and corrupt-file recovery.
+- No emulator or physical New Nintendo 3DS XL verification is claimed. The one consolidated runtime test remains deferred until the remaining roadmap implementation and internal checks are complete.
