@@ -208,6 +208,11 @@ static void game_record_race_result(void)
             track_index, finish_ms, race->position,
             !race->player_eliminated);
     }
+    else if (active_mode == GAME_MODE_DRIFT_CHALLENGE)
+    {
+        (void)save_record_drift(
+            track_index, race->drift_score, race->drift_best_combo);
+    }
     else if (active_mode == GAME_MODE_TIME_TRIAL)
     {
         (void)save_record_time_trial(

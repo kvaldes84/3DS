@@ -370,6 +370,7 @@ void race_register_collision(float intensity)
     race_manager.drift_combo_seconds = 0.0f;
     race_manager.drift_combo = 0u;
     race_manager.drift_penalty_latched = true;
+    update_snapshot();
 }
 
 void race_update(float delta_time)

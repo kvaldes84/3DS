@@ -222,6 +222,9 @@ jobs:
       - name: Audit game mode selection
         run: python3 tools/audit_game_modes.py
 
+      - name: Audit Drift Challenge integration
+        run: python3 tools/audit_drift_challenge.py
+
       - name: Audit championship progression
         run: python3 tools/audit_championship_flow.py
 
