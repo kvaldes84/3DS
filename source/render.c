@@ -877,24 +877,25 @@ static void update_npc_contact_shadows(void)
     }
 }
 
+typedef struct
+{
+    float wheel_cos;
+    float wheel_sin;
+    float steer_cos;
+    float steer_sin;
+    float pod_cos;
+    float pod_sin;
+} NpcMeshTransform;
+
 static void transform_npc_mesh(const NpcState* npc,
                                const TrackPose* pose,
+                               const NpcMeshTransform* animation,
                                const RenderVertex* local_vertices,
                                RenderVertex* output_vertices,
                                const uint8_t* vertex_parts,
                                const NsxPart* parts,
                                size_t vertex_count)
 {
-    const float wheel_spin = fmodf(
-        npc->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
-    const float steering = npc->steering * 0.436332313f;
-    const float wheel_cos = cosf(wheel_spin);
-    const float wheel_sin = sinf(wheel_spin);
-    const float steer_cos = cosf(steering);
-    const float steer_sin = sinf(steering);
-    const float pod_cos = cosf(NSX_POD_DOWN_RAD);
-    const float pod_sin = sinf(NSX_POD_DOWN_RAD);
-
     for (size_t i = 0; i < vertex_count; i++)
     {
         const size_t part_index = vertex_parts[i];
@@ -919,8 +920,8 @@ static void transform_npc_mesh(const NpcState* npc,
 
         if (is_wheel || is_pod)
         {
-            const float rotation_cos = is_wheel ? wheel_cos : pod_cos;
-            const float rotation_sin = is_wheel ? wheel_sin : pod_sin;
+            const float rotation_cos = is_wheel ? animation->wheel_cos : animation->pod_cos;
+            const float rotation_sin = is_wheel ? animation->wheel_sin : animation->pod_sin;
             const float rotated_y = y * rotation_cos - z * rotation_sin;
             const float rotated_z = y * rotation_sin + z * rotation_cos;
             y = rotated_y;
@@ -929,8 +930,8 @@ static void transform_npc_mesh(const NpcState* npc,
 
         if (is_front_wheel)
         {
-            const float rotated_x = x * steer_cos + z * steer_sin;
-            const float rotated_z = -x * steer_sin + z * steer_cos;
+            const float rotated_x = x * animation->steer_cos + z * animation->steer_sin;
+            const float rotated_z = -x * animation->steer_sin + z * animation->steer_cos;
             x = rotated_x;
             z = rotated_z;
         }
@@ -995,6 +996,15 @@ static void update_npc_car_transforms(void)
             npc_lod_active[npc_index] = false;
 
         const bool use_lod = npc_lod_active[npc_index];
+        const float wheel_spin = fmodf(
+            npc->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
+        const float steering = npc->steering * 0.436332313f;
+        const NpcMeshTransform animation =
+        {
+            cosf(wheel_spin), sinf(wheel_spin),
+            cosf(steering), sinf(steering),
+            cosf(NSX_POD_DOWN_RAD), sinf(NSX_POD_DOWN_RAD)
+        };
         RenderVertex* output_vertices;
         const RenderVertex* local_vertices;
         const uint8_t* vertex_parts;
@@ -1020,7 +1030,7 @@ static void update_npc_car_transforms(void)
             vertex_count = NSX_VERTEX_COUNT;
         }
 
-        transform_npc_mesh(npc, pose, local_vertices, output_vertices,
+        transform_npc_mesh(npc, pose, &animation, local_vertices, output_vertices,
                            vertex_parts, parts, vertex_count);
         GSPGPU_FlushDataCache(
             output_vertices,
@@ -1033,7 +1043,7 @@ static void update_npc_car_transforms(void)
             RenderVertex* shadow_lod = npc_lod_vertex_buffer +
                 npc_index * NSX_LOD_VERTEX_COUNT;
             transform_npc_mesh(
-                npc, pose, npc_lod_local_vertices[npc->color], shadow_lod,
+                npc, pose, &animation, npc_lod_local_vertices[npc->color], shadow_lod,
                 npc_lod_vertex_part, nsx_lod_parts, NSX_LOD_VERTEX_COUNT);
             GSPGPU_FlushDataCache(
                 shadow_lod,
