@@ -18,8 +18,8 @@
 #define CLEAR_COLOR 0x68B0D8FF
 #define MAX_SCENE_VERTICES 81920
 #define MAX_EFFECT_VERTICES 128
-#define ROAD_SHADOW_WIDTH 128u
-#define ROAD_SHADOW_HEIGHT 1024u
+#define ROAD_SHADOW_WIDTH 512u
+#define ROAD_SHADOW_HEIGHT 512u
 #define ROAD_SHADOW_BIAS 0.00025f
 #define ROAD_LIGHT_DIR_X -0.36f
 #define ROAD_LIGHT_DIR_Y 0.86f
@@ -110,11 +110,36 @@ static int view_projection_location = -1;
 static bool citro3d_ready = false;
 static bool shader_ready = false;
 
-static float shadow_depth_raw(const float position[3])
+typedef struct
 {
-    return -(position[0] * ROAD_LIGHT_DIR_X +
-             position[1] * ROAD_LIGHT_DIR_Y +
-             position[2] * ROAD_LIGHT_DIR_Z);
+    float right[3];
+    float up[3];
+    float forward[3];
+    float scale_u;
+    float bias_u;
+    float scale_v;
+    float bias_v;
+    float scale_depth;
+    float bias_depth;
+    bool ready;
+} ShadowProjection;
+
+static ShadowProjection road_shadow_projection;
+
+static float dot3(const float a[3], const float b[3])
+{
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+static void normalize3(float vector[3])
+{
+    const float length = sqrtf(dot3(vector, vector));
+    if (length > 0.0001f)
+    {
+        vector[0] /= length;
+        vector[1] /= length;
+        vector[2] /= length;
+    }
 }
 
 static unsigned shadow_morton_index(unsigned x, unsigned y)
@@ -153,114 +178,141 @@ static void unpack_shadow_pixel(u32 packed, float* depth, float* strength)
         *strength = (float)((packed >> 24) & 0xFFu) / 255.0f;
 }
 
-static bool find_nearest_track(float x, float z,
-                               float* out_distance,
-                               float* out_lateral,
-                               float* out_nearest_distance,
-                               float* out_road_y)
+static void shadow_project(const float position[3],
+                           float* out_u, float* out_v, float* out_depth)
 {
-    const float road_length = track_get_length();
-    if (road_length <= 0.0f)
-        return false;
-
-    const unsigned coarse_steps = 144u;
-    const float coarse_spacing = road_length / (float)coarse_steps;
-    float best_distance = 0.0f;
-    float best_distance_sq = 1.0e30f;
-
-    for (unsigned i = 0; i < coarse_steps; i++)
-    {
-        const float distance = coarse_spacing * (float)i;
-        TrackPose pose;
-        if (!track_sample(distance, 0.0f, &pose))
-            continue;
-        const float dx = x - pose.position[0];
-        const float dz = z - pose.position[2];
-        const float distance_sq = dx * dx + dz * dz;
-        if (distance_sq < best_distance_sq)
-        {
-            best_distance_sq = distance_sq;
-            best_distance = distance;
-        }
-    }
-
-    /* Refine around the closest coarse sample to approximately one metre. */
-    for (int step = -12; step <= 12; step++)
-    {
-        const float distance = best_distance +
-            coarse_spacing * (float)step / 12.0f;
-        TrackPose pose;
-        if (!track_sample(distance, 0.0f, &pose))
-            continue;
-        const float dx = x - pose.position[0];
-        const float dz = z - pose.position[2];
-        const float distance_sq = dx * dx + dz * dz;
-        if (distance_sq < best_distance_sq)
-        {
-            best_distance_sq = distance_sq;
-            best_distance = distance;
-        }
-    }
-
-    best_distance = fmodf(best_distance, road_length);
-    if (best_distance < 0.0f)
-        best_distance += road_length;
-
-    TrackPose center_pose;
-    if (!track_sample(best_distance, 0.0f, &center_pose))
-        return false;
-    const float dx = x - center_pose.position[0];
-    const float dz = z - center_pose.position[2];
-    const float lateral = dx * center_pose.right[0] +
-                          dz * center_pose.right[2];
-    TrackPose road_pose;
-    if (!track_sample(best_distance, lateral, &road_pose))
-        return false;
-
-    if (out_distance != NULL)
-        *out_distance = best_distance;
-    if (out_lateral != NULL)
-        *out_lateral = lateral;
-    if (out_nearest_distance != NULL)
-        *out_nearest_distance = sqrtf(best_distance_sq);
-    if (out_road_y != NULL)
-        *out_road_y = road_pose.position[1];
-    return true;
+    const float raw_u = dot3(position, road_shadow_projection.right);
+    const float raw_v = dot3(position, road_shadow_projection.up);
+    const float raw_depth = dot3(position, road_shadow_projection.forward);
+    if (out_u != NULL)
+        *out_u = raw_u * road_shadow_projection.scale_u +
+                 road_shadow_projection.bias_u;
+    if (out_v != NULL)
+        *out_v = raw_v * road_shadow_projection.scale_v +
+                 road_shadow_projection.bias_v;
+    if (out_depth != NULL)
+        *out_depth = raw_depth * road_shadow_projection.scale_depth +
+                     road_shadow_projection.bias_depth;
 }
 
-static float road_vertex_illumination(float u, float v, float curvature)
+static float sample_shadow_strength(const float position[3])
 {
-    const float across = fabsf((u - 0.5f) * 2.0f);
-    const float edge_shade = 1.0f - 0.16f * across * across;
-    const float curve_shade = 1.0f -
-        fminf(fabsf(curvature) * 2.5f, 0.08f);
-    const float subtle_variation = 0.985f +
-        0.015f * sinf(v * 6.28318530718f * 8.0f);
-    return fminf(fmaxf(edge_shade * curve_shade * subtle_variation,
-                       0.72f), 1.0f);
+    if (!road_shadow_projection.ready)
+        return 0.0f;
+
+    float u = 0.0f, v = 0.0f, depth = 0.0f;
+    shadow_project(position, &u, &v, &depth);
+    if (u < 0.0f || u > 1.0f || v < 0.0f || v > 1.0f)
+        return 0.0f;
+
+    const float fx = u * (float)(ROAD_SHADOW_WIDTH - 1u);
+    const float fy = v * (float)(ROAD_SHADOW_HEIGHT - 1u);
+    const unsigned x0 = (unsigned)fx;
+    const unsigned y0 = (unsigned)fy;
+    const unsigned x1 = x0 + 1u < ROAD_SHADOW_WIDTH ? x0 + 1u : x0;
+    const unsigned y1 = y0 + 1u < ROAD_SHADOW_HEIGHT ? y0 + 1u : y0;
+    const float tx = fx - (float)x0;
+    const float ty = fy - (float)y0;
+    const u32* pixels = (const u32*)road_shadow_texture.data;
+    const unsigned xs[4] = { x0, x1, x0, x1 };
+    const unsigned ys[4] = { y0, y0, y1, y1 };
+    const float weights[4] =
+    {
+        (1.0f - tx) * (1.0f - ty),
+        tx * (1.0f - ty),
+        (1.0f - tx) * ty,
+        tx * ty
+    };
+
+    float shadow = 0.0f;
+    for (unsigned i = 0; i < 4u; i++)
+    {
+        float stored_depth = 1.0f;
+        float strength = 0.0f;
+        unpack_shadow_pixel(
+            pixels[shadow_morton_index(xs[i], ys[i])],
+            &stored_depth, &strength);
+        if (depth > stored_depth + ROAD_SHADOW_BIAS)
+            shadow += strength * weights[i];
+    }
+    return fminf(fmaxf(shadow, 0.0f), 0.35f);
 }
 
-static bool build_road_shadow_map(const TrackVertex* track_mesh,
-                                  size_t track_vertex_count,
-                                  float* out_depth_scale,
-                                  float* out_depth_bias)
+static bool build_scene_shadow_map(const TrackVertex* track_mesh,
+                                   size_t track_vertex_count,
+                                   const EnvironmentVertex* environment_mesh,
+                                   size_t environment_vertex_count)
 {
     if (track_mesh == NULL || track_vertex_count == 0u ||
-        out_depth_scale == NULL || out_depth_bias == NULL)
+        environment_mesh == NULL || environment_vertex_count == 0u)
         return false;
 
     size_t caster_count = 0u;
     const EnvironmentShadowCaster* casters =
         environment_get_shadow_casters(&caster_count);
 
-    float minimum_depth = shadow_depth_raw(track_mesh[0].position);
-    float maximum_depth = minimum_depth;
-    for (size_t i = 1u; i < track_vertex_count; i++)
+    const float light_to_scene[3] =
     {
-        const float depth = shadow_depth_raw(track_mesh[i].position);
-        minimum_depth = fminf(minimum_depth, depth);
-        maximum_depth = fmaxf(maximum_depth, depth);
-    }
+        -ROAD_LIGHT_DIR_X, -ROAD_LIGHT_DIR_Y, -ROAD_LIGHT_DIR_Z
+    };
+    const float world_up[3] = { 0.0f, 1.0f, 0.0f };
+    road_shadow_projection.forward[0] = light_to_scene[0];
+    road_shadow_projection.forward[1] = light_to_scene[1];
+    road_shadow_projection.forward[2] = light_to_scene[2];
+    normalize3(road_shadow_projection.forward);
+
+    road_shadow_projection.right[0] =
+        world_up[1] * road_shadow_projection.forward[2] -
+        world_up[2] * road_shadow_projection.forward[1];
+    road_shadow_projection.right[1] =
+        world_up[2] * road_shadow_projection.forward[0] -
+        world_up[0] * road_shadow_projection.forward[2];
+    road_shadow_projection.right[2] =
+        world_up[0] * road_shadow_projection.forward[1] -
+        world_up[1] * road_shadow_projection.forward[0];
+    normalize3(road_shadow_projection.right);
+
+    road_shadow_projection.up[0] =
+        road_shadow_projection.forward[1] *
+            road_shadow_projection.right[2] -
+        road_shadow_projection.forward[2] *
+            road_shadow_projection.right[1];
+    road_shadow_projection.up[1] =
+        road_shadow_projection.forward[2] *
+            road_shadow_projection.right[0] -
+        road_shadow_projection.forward[0] *
+            road_shadow_projection.right[2];
+    road_shadow_projection.up[2] =
+        road_shadow_projection.forward[0] *
+            road_shadow_projection.right[1] -
+        road_shadow_projection.forward[1] *
+            road_shadow_projection.right[0];
+    normalize3(road_shadow_projection.up);
+
+    const float* first_position = environment_mesh[0].position;
+    float min_u = dot3(first_position, road_shadow_projection.right);
+    float max_u = min_u;
+    float min_v = dot3(first_position, road_shadow_projection.up);
+    float max_v = min_v;
+    float min_depth = dot3(first_position, road_shadow_projection.forward);
+    float max_depth = min_depth;
+
+#define EXPAND_SHADOW_BOUNDS(position_) do { \
+    const float shadow_u_ = dot3((position_), road_shadow_projection.right); \
+    const float shadow_v_ = dot3((position_), road_shadow_projection.up); \
+    const float shadow_d_ = dot3((position_), road_shadow_projection.forward); \
+    min_u = fminf(min_u, shadow_u_); max_u = fmaxf(max_u, shadow_u_); \
+    min_v = fminf(min_v, shadow_v_); max_v = fmaxf(max_v, shadow_v_); \
+    min_depth = fminf(min_depth, shadow_d_); \
+    max_depth = fmaxf(max_depth, shadow_d_); \
+} while (0)
+
+    for (size_t i = 0; i < environment_vertex_count; i++)
+        EXPAND_SHADOW_BOUNDS(environment_mesh[i].position);
+    for (size_t i = 0; i < track_vertex_count; i++)
+        EXPAND_SHADOW_BOUNDS(track_mesh[i].position);
+
+    float maximum_caster_radius = 0.0f;
     for (size_t i = 0; casters != NULL && i < caster_count; i++)
     {
         float top[3] =
@@ -269,18 +321,31 @@ static bool build_road_shadow_map(const TrackVertex* track_mesh,
             casters[i].position[1] + casters[i].height,
             casters[i].position[2]
         };
-        const float depth = shadow_depth_raw(top);
-        minimum_depth = fminf(minimum_depth, depth);
-        maximum_depth = fmaxf(maximum_depth, depth);
+        EXPAND_SHADOW_BOUNDS(top);
+        maximum_caster_radius = fmaxf(maximum_caster_radius,
+            casters[i].radius + casters[i].height * 0.05f);
     }
+#undef EXPAND_SHADOW_BOUNDS
 
-    const float padding = fmaxf((maximum_depth - minimum_depth) * 0.05f,
-                                2.0f);
-    minimum_depth -= padding;
-    maximum_depth += padding;
-    const float depth_range = fmaxf(maximum_depth - minimum_depth, 1.0f);
-    *out_depth_scale = 1.0f / depth_range;
-    *out_depth_bias = -minimum_depth * *out_depth_scale;
+    const float uv_padding = maximum_caster_radius + 12.0f;
+    min_u -= uv_padding;
+    max_u += uv_padding;
+    min_v -= uv_padding;
+    max_v += uv_padding;
+    const float depth_padding =
+        fmaxf((max_depth - min_depth) * 0.02f, 2.0f);
+    min_depth -= depth_padding;
+    max_depth += depth_padding;
+
+    const float range_u = fmaxf(max_u - min_u, 1.0f);
+    const float range_v = fmaxf(max_v - min_v, 1.0f);
+    const float range_depth = fmaxf(max_depth - min_depth, 1.0f);
+    road_shadow_projection.scale_u = 1.0f / range_u;
+    road_shadow_projection.bias_u = -min_u / range_u;
+    road_shadow_projection.scale_v = 1.0f / range_v;
+    road_shadow_projection.bias_v = -min_v / range_v;
+    road_shadow_projection.scale_depth = 1.0f / range_depth;
+    road_shadow_projection.bias_depth = -min_depth / range_depth;
 
     if (!C3D_TexInitWithParams(&road_shadow_texture, NULL,
             (C3D_TexInitParams){
@@ -292,7 +357,8 @@ static bool build_road_shadow_map(const TrackVertex* track_mesh,
     if (road_shadow_texture.data == NULL)
         return false;
     C3D_TexSetFilter(&road_shadow_texture, GPU_LINEAR, GPU_LINEAR);
-    C3D_TexSetWrap(&road_shadow_texture, GPU_CLAMP_TO_EDGE, GPU_REPEAT);
+    C3D_TexSetWrap(&road_shadow_texture,
+                   GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
 
     u32* pixels = (u32*)road_shadow_texture.data;
     const size_t pixel_count =
@@ -301,78 +367,43 @@ static bool build_road_shadow_map(const TrackVertex* track_mesh,
     for (size_t i = 0; i < pixel_count; i++)
         pixels[i] = clear_pixel;
 
-    const float road_length = track_get_length();
-    const float safe_extent = track_get_road_width() * 0.5f +
-                              track_get_shoulder_width();
-    if (road_length <= 0.0f || safe_extent <= 0.1f)
-        return false;
-
     for (size_t i = 0; casters != NULL && i < caster_count; i++)
     {
         const EnvironmentShadowCaster* caster = &casters[i];
-        float road_y = caster->position[1];
-        float shadow_x = caster->position[0];
-        float shadow_z = caster->position[2];
-        float distance = 0.0f;
-        float lateral = 0.0f;
-        float nearest_distance = 0.0f;
-        bool found = false;
-
-        for (unsigned iteration = 0; iteration < 2u; iteration++)
-        {
-            const float vertical =
-                caster->position[1] + caster->height - road_y;
-            if (vertical <= 0.5f)
-            {
-                found = false;
-                break;
-            }
-            shadow_x = caster->position[0] -
-                (ROAD_LIGHT_DIR_X / ROAD_LIGHT_DIR_Y) * vertical;
-            shadow_z = caster->position[2] -
-                (ROAD_LIGHT_DIR_Z / ROAD_LIGHT_DIR_Y) * vertical;
-            found = find_nearest_track(shadow_x, shadow_z, &distance,
-                                       &lateral, &nearest_distance, &road_y);
-            if (!found)
-                break;
-        }
-        if (!found)
-            continue;
-
-        const float shadow_radius = caster->radius + caster->height * 0.10f;
-        if (nearest_distance > safe_extent + shadow_radius)
-            continue;
-
-        const float u = fminf(fmaxf(
-            (lateral / safe_extent + 1.0f) * 0.5f, 0.0f), 1.0f);
-        const float v = distance / road_length;
-        const int center_x = (int)(u * (float)(ROAD_SHADOW_WIDTH - 1u) + 0.5f);
-        const int center_y = (int)(v * (float)(ROAD_SHADOW_HEIGHT - 1u) + 0.5f);
-        int radius_x = (int)(shadow_radius / (2.0f * safe_extent) *
-                             (float)(ROAD_SHADOW_WIDTH - 1u) + 0.5f);
-        int radius_y = (int)(shadow_radius / road_length *
-                             (float)(ROAD_SHADOW_HEIGHT - 1u) + 0.5f);
-        if (radius_x < 1) radius_x = 1;
-        if (radius_y < 1) radius_y = 1;
-        if (radius_x > (int)ROAD_SHADOW_WIDTH / 2)
-            radius_x = (int)ROAD_SHADOW_WIDTH / 2;
-        if (radius_y > (int)ROAD_SHADOW_HEIGHT / 8)
-            radius_y = (int)ROAD_SHADOW_HEIGHT / 8;
-
         float top[3] =
         {
             caster->position[0],
             caster->position[1] + caster->height,
             caster->position[2]
         };
-        const float caster_depth = fminf(fmaxf(
-            shadow_depth_raw(top) * *out_depth_scale + *out_depth_bias,
-            0.0f), 1.0f);
+        float u = 0.0f, v = 0.0f, depth = 0.0f;
+        shadow_project(top, &u, &v, &depth);
+        if (u < 0.0f || u > 1.0f || v < 0.0f || v > 1.0f)
+            continue;
+
+        const float radius = caster->radius + caster->height * 0.05f;
+        int radius_x = (int)(radius * road_shadow_projection.scale_u *
+                             (float)(ROAD_SHADOW_WIDTH - 1u) + 0.5f);
+        int radius_y = (int)(radius * road_shadow_projection.scale_v *
+                             (float)(ROAD_SHADOW_HEIGHT - 1u) + 0.5f);
+        if (radius_x < 1) radius_x = 1;
+        if (radius_y < 1) radius_y = 1;
+        if (radius_x > (int)ROAD_SHADOW_WIDTH / 3)
+            radius_x = (int)ROAD_SHADOW_WIDTH / 3;
+        if (radius_y > (int)ROAD_SHADOW_HEIGHT / 3)
+            radius_y = (int)ROAD_SHADOW_HEIGHT / 3;
+
+        const int center_x =
+            (int)(u * (float)(ROAD_SHADOW_WIDTH - 1u) + 0.5f);
+        const int center_y =
+            (int)(v * (float)(ROAD_SHADOW_HEIGHT - 1u) + 0.5f);
+        const float caster_depth = fminf(fmaxf(depth, 0.0f), 1.0f);
 
         for (int dy = -radius_y; dy <= radius_y; dy++)
         {
-            int y = (center_y + dy) % (int)ROAD_SHADOW_HEIGHT;
-            if (y < 0) y += (int)ROAD_SHADOW_HEIGHT;
+            const int y = center_y + dy;
+            if (y < 0 || y >= (int)ROAD_SHADOW_HEIGHT)
+                continue;
             for (int dx = -radius_x; dx <= radius_x; dx++)
             {
                 const int x = center_x + dx;
@@ -412,7 +443,20 @@ static bool build_road_shadow_map(const TrackVertex* track_mesh,
     }
 
     C3D_TexFlush(&road_shadow_texture);
+    road_shadow_projection.ready = true;
     return true;
+}
+
+static float road_vertex_illumination(float u, float v, float curvature)
+{
+    const float across = fabsf((u - 0.5f) * 2.0f);
+    const float edge_shade = 1.0f - 0.16f * across * across;
+    const float curve_shade = 1.0f -
+        fminf(fabsf(curvature) * 2.5f, 0.08f);
+    const float subtle_variation = 0.985f +
+        0.015f * sinf(v * 6.28318530718f * 8.0f);
+    return fminf(fmaxf(edge_shade * curve_shade * subtle_variation,
+                       0.72f), 1.0f);
 }
 
 static void add_vertex(float x, float y, float z,
