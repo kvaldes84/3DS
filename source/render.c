@@ -308,7 +308,7 @@ static void build_npc_color_variants(void)
                     0.0f, 1.0f - fabsf(source->normal[1])), 3.0f);
                 const float intensity = 0.66f + 0.34f * diffuse;
                 const float clearcoat =
-                    npc_vertex_part[i] == NSX_BODY
+                    player_car_vertex_part[i] == NSX_BODY
                     ? powf(fmaxf(0.0f,
                         source->normal[1] * NSX_CLEARCOAT_HALF_Y +
                         source->normal[2] * NSX_CLEARCOAT_HALF_Z),
