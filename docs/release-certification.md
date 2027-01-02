@@ -5,8 +5,8 @@
 
 ## Automated build evidence
 
-Latest full workflow: [#53329605805](https://github.com/kvaldes84/3DS/actions/runs/53329605805).
-- Branch commit: `0a415689ff2ba3da61fd6cea92b435a924c18b86`.
+Latest full workflow: [#53330287980](https://github.com/kvaldes84/3DS/actions/runs/53330287980).
+- Branch commit: `12291d90bb8cc86801b6ebf69b4dc861d35fcd84`.
 - Latest production implementation commit: `8c05553db2aed96305d47f332ee22a2c4dbe24f8`.
 - The run validates the three procedural soundtrack themes, eight player paint finishes, six-colour NPC palette separation, save-v2-through-v7 migration into v8, two progression reward unlocks and selection persistence, all source audits and the clean devkitPro build/package.
 - Source audits: passed.
@@ -14,9 +14,9 @@ Latest full workflow: [#53329605805](https://github.com/kvaldes84/3DS/actions/ru
 - Clean devkitPro build and Homebrew Launcher package: passed.
 
 Artifacts:
-- `ArcadeRacer-build` — artifact 18477378937.
-- `ArcadeRacer-SD-Package` — artifact 18479195047.
-- `PICA200-ShadowMap-Probe` — artifact 18477588572.
+- `ArcadeRacer-build` — artifact 18478118598.
+- `ArcadeRacer-SD-Package` — artifact 18478407843.
+- `PICA200-ShadowMap-Probe` — artifact 18478304595.
 
 The build archive was downloaded and inspected:
 - `ArcadeRacer.3dsx`: 1,170,540 bytes.
