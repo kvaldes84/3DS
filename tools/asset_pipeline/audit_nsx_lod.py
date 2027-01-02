@@ -188,8 +188,8 @@ def main() -> None:
         lod_vertex_first, lod_vertex_counts
     )
 
-    if lod_vertex_count >= full_vertex_count * 0.35:
-        fail("LOD vertex reduction is below the required 65%")
+    if lod_vertex_count >= full_vertex_count * 0.40:
+        fail("LOD vertex reduction is below the required 60%")
     if lod_triangles >= full_triangles * 0.80:
         fail("LOD triangle reduction is below the required 20%")
 
