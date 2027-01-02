@@ -1,4 +1,5 @@
 #include "audio.h"
+#include "track.h"
 
 #include <3ds.h>
 #include <math.h>
@@ -14,6 +15,7 @@
 #define AUDIO_AMBIENCE_CHANNEL 2
 #define AUDIO_TIRE_CHANNEL 3
 #define AUDIO_CROWD_CHANNEL 4
+#define AUDIO_OFFROAD_CHANNEL 5
 
 typedef enum
 {
@@ -22,6 +24,7 @@ typedef enum
     AUDIO_BUFFER_AMBIENCE,
     AUDIO_BUFFER_TIRE,
     AUDIO_BUFFER_CROWD,
+    AUDIO_BUFFER_OFFROAD,
     AUDIO_BUFFER_COUNT
 } AudioBufferId;
 
@@ -100,6 +103,36 @@ static void generate_tire_loop(s16* output)
                            sinf(phase * 2.0f) * 0.12f;
         output[i] = sample_from_float(rasp * 0.42f);
     }
+}
+
+static void generate_offroad_loop(s16* output)
+{
+    /* Original gravel/shoulder rumble: filtered broadband noise with a
+       low mechanical pulse. Crossfade the loop tail to avoid a click. */
+    u32 random_state = 0x71C4A29Bu;
+    float low_pass = 0.0f;
+    s16 raw[AUDIO_LOOP_SAMPLES];
+    for (u32 i = 0; i < AUDIO_LOOP_SAMPLES; i++)
+    {
+        random_state = random_state * 1664525u + 1013904223u;
+        const float noise =
+            (float)((random_state >> 16) & 0x7FFFu) / 16383.5f - 1.0f;
+        low_pass += (noise - low_pass) * 0.12f;
+        const float grit = noise - low_pass;
+        const float pulse = sinf(6.28318530718f * 38.0f *
+            (float)i / (float)AUDIO_LOOP_SAMPLES);
+        raw[i] = sample_from_float(
+            (low_pass * 0.38f + grit * 0.22f + pulse * 0.12f) * 0.42f);
+    }
+    for (u32 i = 0; i < 96u; i++)
+    {
+        const float blend = (float)(i + 1u) / 96.0f;
+        const float tail = (float)raw[AUDIO_LOOP_SAMPLES - 96u + i];
+        const float head = (float)raw[i];
+        output[AUDIO_LOOP_SAMPLES - 96u + i] =
+            (s16)(tail * (1.0f - blend) + head * blend);
+    }
+    memcpy(output, raw, AUDIO_LOOP_SAMPLES * sizeof(s16));
 }
 
 static void generate_crowd_loop(s16* output)
@@ -201,6 +234,7 @@ bool audio_init(void)
     generate_ambience_loop(audio_samples[AUDIO_BUFFER_AMBIENCE]);
     generate_tire_loop(audio_samples[AUDIO_BUFFER_TIRE]);
     generate_crowd_loop(audio_samples[AUDIO_BUFFER_CROWD]);
+    generate_offroad_loop(audio_samples[AUDIO_BUFFER_OFFROAD]);
 
     for (unsigned i = 0; i < AUDIO_BUFFER_COUNT; i++)
         DSP_FlushDataCache(audio_samples[i],
@@ -229,6 +263,8 @@ void audio_start_race(void)
                       0.0f, AUDIO_SAMPLE_RATE);
     configure_channel(AUDIO_CROWD_CHANNEL, AUDIO_BUFFER_CROWD,
                       0.045f, AUDIO_SAMPLE_RATE);
+    configure_channel(AUDIO_OFFROAD_CHANNEL, AUDIO_BUFFER_OFFROAD,
+                      0.0f, AUDIO_SAMPLE_RATE);
 }
 
 void audio_update(const VehicleState* player,
@@ -291,6 +327,15 @@ void audio_update(const VehicleState* player,
                    AUDIO_SAMPLE_RATE * (0.85f + speed_ratio * 0.50f));
     set_channel_volume(AUDIO_TIRE_CHANNEL, scrub * 0.19f);
 
+    const float half_road = track_get_road_width() * 0.5f;
+    const float offroad = clampf(
+        (fabsf(player->lateral_offset) - half_road + 0.25f) / 0.90f,
+        0.0f, 1.0f);
+    ndspChnSetRate(AUDIO_OFFROAD_CHANNEL,
+        AUDIO_SAMPLE_RATE * (0.85f + speed_ratio * 0.55f));
+    set_channel_volume(AUDIO_OFFROAD_CHANNEL,
+        offroad * speed_ratio * 0.16f);
+
     /* A low stadium bed is audible during a race and is ducked with the
        other channels when the player pauses or exits the event. */
     set_channel_volume(AUDIO_CROWD_CHANNEL, 0.045f);
@@ -304,7 +349,8 @@ void audio_set_paused(bool paused)
     audio_paused = paused;
     const int channels[] = {
         AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
-        AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL
+        AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL,
+        AUDIO_OFFROAD_CHANNEL
     };
     for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
         ndspChnSetPaused(channels[i], paused);
@@ -341,6 +387,7 @@ void audio_stop_race(void)
     ndspChnWaveBufClear(AUDIO_AMBIENCE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_TIRE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_CROWD_CHANNEL);
+    ndspChnWaveBufClear(AUDIO_OFFROAD_CHANNEL);
 
     /* Restore menu/UI audio after the race channels have been cleared. */
     ndspSetMasterVol(AUDIO_MASTER_VOLUME);
@@ -350,7 +397,8 @@ void audio_exit(void)
 {
     if (!ndsp_started && audio_samples[0] == NULL &&
         audio_samples[1] == NULL && audio_samples[2] == NULL &&
-        audio_samples[3] == NULL && audio_samples[4] == NULL)
+        audio_samples[3] == NULL && audio_samples[4] == NULL &&
+        audio_samples[5] == NULL)
         return;
 
     if (audio_ready)
