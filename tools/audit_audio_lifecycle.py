@@ -8,7 +8,7 @@ audio_c = (ROOT / "source/audio.c").read_text()
 audio_h = (ROOT / "source/audio.h").read_text()
 npc_c = (ROOT / "source/npc.c").read_text()
 npc_h = (ROOT / "source/npc.h").read_text()
-app_c = (ROOT / "source/app.c").read_text()
+game_c = (ROOT / "source/game.c").read_text()
 
 required_audio = (
     "AUDIO_ROAD_CHANNEL",
@@ -49,9 +49,9 @@ for token in required_npc:
 if "npc_consume_player_collision_event" not in npc_h:
     raise SystemExit("NPC contact event API is missing from npc.h")
 
-if "npc_consume_player_collision_event" not in app_c or \
-   "audio_play_collision(collision_intensity, collision_pan)" not in app_c:
-    raise SystemExit("The fixed-step app loop does not forward collision events to audio")
+if "npc_consume_player_collision_event" not in game_c or \
+   "audio_play_collision(collision_intensity, collision_pan)" not in game_c:
+    raise SystemExit("The fixed-step game update does not forward collision events to audio")
 
 exit_start = audio_c.index("void audio_exit(void)")
 ndsp_exit = audio_c.index("ndspExit()", exit_start)
