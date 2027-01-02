@@ -18,7 +18,8 @@ Record any black screen, missing geometry, crash or frozen input before continui
 
 - View all four vehicles: NSX, Aero GT, Rally Compact and V8 Grand Tourer.
 - Confirm each model faces the correct direction and has aligned wheels, bodywork and collision silhouette.
-- Cycle through all six paint finishes.
+- Confirm the six original paint finishes are initially selectable.
+- Confirm Championship Gold and Drift Cyan are visibly marked locked on a fresh save and cannot be selected.
 - Select a vehicle and paint, start a race, return to the menu and confirm the selection is retained.
 
 ## 3. Circuit smoke test
@@ -78,9 +79,11 @@ Test with the 3D slider at zero, a middle setting and maximum:
 ## 8. Persistence and stability
 
 1. Complete at least one record-setting run in Drift Challenge and one conventional mode.
-2. Return to the title/menu and confirm the saved records and selected vehicle/paint remain.
-3. Close and reopen the application; confirm the data persists.
-4. Run repeated races and restarts. Watch for crashes, missing assets, stuck audio or progressively worsening frame pacing.
+2. Achieve an x5 Drift Challenge combo and confirm Drift Cyan unlocks for all four vehicles.
+3. Complete a five-round Championship win and confirm Championship Gold unlocks for all four vehicles.
+4. Return to the title/menu and confirm saved records, unlocks and selected vehicle/paint remain.
+5. Close and reopen the application; confirm the data persists.
+6. Run repeated races and restarts. Watch for crashes, missing assets, stuck audio or progressively worsening frame pacing.
 
 ## 9. Performance observations
 
