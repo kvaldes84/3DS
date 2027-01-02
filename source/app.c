@@ -7,6 +7,7 @@
 #include "hud.h"
 #include "menu.h"
 #include "vehicle.h"
+#include "npc.h"
 #include "camera.h"
 #include "track.h"
 
@@ -49,6 +50,7 @@ void app_run(void)
     }
 
     vehicle_init();
+    npc_init();
 
     u64 previous_time = osGetTime();
     float simulation_accumulator = 0.0f;
@@ -75,6 +77,7 @@ void app_run(void)
         while (simulation_accumulator >= VEHICLE_FIXED_STEP)
         {
             vehicle_update(input_get_state(), VEHICLE_FIXED_STEP);
+            npc_update(VEHICLE_FIXED_STEP);
             simulation_accumulator -= VEHICLE_FIXED_STEP;
         }
 
@@ -91,6 +94,7 @@ void app_run(void)
         C3D_FrameEnd(0);
     }
 
+    npc_exit();
     hud_exit();
     render_exit();
     gfxExit();
