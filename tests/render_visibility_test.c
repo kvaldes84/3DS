@@ -1,6 +1,7 @@
 #include "render_visibility.h"
 
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -42,6 +43,26 @@ int main(void)
     rotated_player.right[2] = 1.0f;
     npc = pose(100.0f, 0.0f, 12.0f);
     assert(render_visibility_npc(&rotated_player, &npc, 100.0f));
+
+
+    /* The conservative near/far limits include their exact boundaries. */
+    npc = pose(0.0f, 0.0f, 11.0f);
+    assert(render_visibility_npc(&player, &npc, -11.0f));
+    npc = pose(0.0f, 0.0f, -220.0f);
+    assert(render_visibility_npc(&player, &npc, 220.0f));
+    assert(!render_visibility_npc(&player, &npc, 220.01f));
+
+    /* Invalid pose data must never leak into GPU vertex transforms. */
+    npc = pose(0.0f, 0.0f, -100.0f);
+    npc.position[0] = NAN;
+    assert(!render_visibility_npc(&player, &npc, 100.0f));
+    npc = pose(0.0f, 0.0f, -100.0f);
+    TrackPose invalid_player = player;
+    invalid_player.forward[2] = INFINITY;
+    assert(!render_visibility_npc(&invalid_player, &npc, 100.0f));
+    invalid_player = player;
+    invalid_player.right[0] = NAN;
+    assert(!render_visibility_npc(&invalid_player, &npc, 100.0f));
 
     puts("NPC camera-frustum visibility tests passed.");
     return 0;
