@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: audio/road-collision-on-shadow-stack
-- Current PR: [#50 — Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
+- Active implementation branch: performance/cache-npc-render-poses
+- Current PR: [#52 — Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -69,6 +69,8 @@
 
 ### Opponent LOD and performance
 
+- Each visible opponent's interpolated track pose is calculated once per rendered frame and shared by its animated car mesh and contact-shadow geometry. This removes a repeated binary-search track lookup and vector normalization for every visible opponent without changing simulation, model transforms, shadow geometry or stereo rendering.
+
 - Full NSX mesh: 10,010 vertices / 6,949 triangles.
 - Far NSX LOD: 3,499 vertices / 3,591 triangles (about 65% fewer vertices and 48% fewer triangles).
 - LOD preserves the ten animated parts and pivots, paint variants, wheel rotation, steering, brake-light brightness and pop-up pod animation.
@@ -118,6 +120,7 @@ The active draft sequence is:
 23. PR #45 — [Add low-resolution dynamic car shadows to the road](https://github.com/kvaldes84/3DS/pull/45)
 24. PR #47 — [Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
 25. PR #50 — [Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
+26. PR #52 — [Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
 24. PR #46 — [Bake static environment shadows into terrain and road](https://github.com/kvaldes84/3DS/pull/46)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
@@ -160,7 +163,8 @@ A successful CI build does not prove correct runtime appearance or the 60 FPS ta
 
 ## Next work
 
-1. Complete the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
+1. Continue the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
+2. Review remaining repeated per-frame CPU work and cache only data that is safely shared within a frame.
 2. Build and validate the isolated 128×128 Shadow Maestro depth-map prototype, including depth encoding, comparison bias and texture-unit allocation. Keep contact shadows as the fallback.
 3. Continue the remaining feature/visual work, then produce one consolidated .3dsx and SD package.
 4. Only after that, request one consolidated Azahar and New Nintendo 3DS XL test.
