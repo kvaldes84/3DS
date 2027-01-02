@@ -69,11 +69,22 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
                   selected == 1u ? selected_panel : panel);
         if (selected == 1u)
             draw_rect(30.0f, 175.0f, 4.0f, 31.0f, gold);
-        draw_text(buffer, "LONG BEACH 1983", 46.0f, 181.0f,
-                  0.42f, selected == 1u ? white : muted);
+        draw_rect(30.0f, 175.0f, 340.0f, 26.0f,
+                  selected == 1u ? selected_panel : panel);
+        if (selected == 1u)
+            draw_rect(30.0f, 175.0f, 4.0f, 26.0f, gold);
+        draw_text(buffer, "LONG BEACH 1983", 46.0f, 180.0f,
+                  0.38f, selected == 1u ? white : muted);
+
+        draw_rect(30.0f, 205.0f, 340.0f, 20.0f,
+                  selected == 2u ? selected_panel : panel);
+        if (selected == 2u)
+            draw_rect(30.0f, 205.0f, 4.0f, 20.0f, gold);
+        draw_text(buffer, "LAGUNA SECA 1987", 46.0f, 207.0f,
+                  0.32f, selected == 2u ? white : muted);
 
         draw_text(buffer, "UP/DOWN SELECT   A START   B BACK",
-                  30.0f, 211.0f, 0.25f, gold);
+                  30.0f, 229.0f, 0.22f, gold);
     }
 }
 
@@ -131,12 +142,16 @@ bool menu_run(char* selected_track, size_t selected_track_size)
         {
             if ((down & KEY_B) != 0u)
                 circuit_page = false;
-            if ((down & KEY_UP) != 0u || (down & KEY_DOWN) != 0u)
-                selected = 1u - selected;
+            if ((down & KEY_UP) != 0u)
+                selected = selected == 0u ? 2u : selected - 1u;
+            if ((down & KEY_DOWN) != 0u)
+                selected = (selected + 1u) % 3u;
             if ((down & KEY_A) != 0u)
             {
                 const char* id = selected == 0u
-                    ? "north_ridge_circuit" : "long_beach_1983";
+                    ? "north_ridge_circuit"
+                    : (selected == 1u
+                        ? "long_beach_1983" : "laguna_seca_1987");
                 if (strlen(id) + 1u <= selected_track_size)
                 {
                     strcpy(selected_track, id);

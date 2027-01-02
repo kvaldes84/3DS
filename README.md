@@ -4,7 +4,7 @@ A 3D arcade racing game for the New Nintendo 3DS family, built in C with devkitP
 
 ## Current development state
 
-The project has a working Homebrew Launcher application, a playable closed-loop driving test, a stereoscopic Citro3D renderer, and a retro coastal environment. Vehicle assets are authored in Blender and converted automatically into Citro3D-ready vertex data during CI.
+The project has a working Homebrew Launcher application, a playable closed-loop driving test, a stereoscopic Citro3D renderer, and three selectable circuits under development: North Ridge, Long Beach 1983, and the provisional 1987-era Laguna Seca layout. Vehicle assets are authored in Blender and converted automatically into Citro3D-ready vertex data during CI.
 
 ## Build
 

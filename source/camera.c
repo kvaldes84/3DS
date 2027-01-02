@@ -81,12 +81,14 @@ void camera_update(const float target_position[3],
             (forward_direction[i] - smoothed_forward[i]) * alpha;
     }
 
-    const float length = sqrtf(smoothed_forward[0] * smoothed_forward[0] +
-                               smoothed_forward[2] * smoothed_forward[2]);
+    const float length = sqrtf(
+        smoothed_forward[0] * smoothed_forward[0] +
+        smoothed_forward[1] * smoothed_forward[1] +
+        smoothed_forward[2] * smoothed_forward[2]);
     if (length > 0.0001f)
     {
         smoothed_forward[0] /= length;
-        smoothed_forward[1] = 0.0f;
+        smoothed_forward[1] /= length;
         smoothed_forward[2] /= length;
     }
 }
@@ -109,37 +111,61 @@ void camera_build_follow_view_projection(C3D_Mtx* output,
     const CameraDefinition* definition = &camera_definitions[active_profile];
 
     float forward_x = forward_direction[0];
+    float forward_y = forward_direction[1];
     float forward_z = forward_direction[2];
-    const float forward_length = sqrtf(forward_x * forward_x +
-                                       forward_z * forward_z);
+    const float forward_length = sqrtf(
+        forward_x * forward_x + forward_y * forward_y +
+        forward_z * forward_z);
 
     if (forward_length < 0.0001f || !isfinite(forward_length))
     {
         forward_x = 0.0f;
+        forward_y = 0.0f;
         forward_z = -1.0f;
     }
     else
     {
         forward_x /= forward_length;
+        forward_y /= forward_length;
         forward_z /= forward_length;
+    }
+
+    const float horizontal_length = sqrtf(
+        forward_x * forward_x + forward_z * forward_z);
+    const float right_x = horizontal_length > 0.0001f
+        ? -forward_z / horizontal_length : 1.0f;
+    const float right_z = horizontal_length > 0.0001f
+        ? forward_x / horizontal_length : 0.0f;
+    float up_x = -right_z * forward_y;
+    float up_y = right_z * forward_x - right_x * forward_z;
+    float up_z = right_x * forward_y;
+    const float up_length = sqrtf(up_x * up_x + up_y * up_y + up_z * up_z);
+    if (up_length > 0.0001f)
+    {
+        up_x /= up_length;
+        up_y /= up_length;
+        up_z /= up_length;
     }
 
     const float shake = camera_speed_ratio * 0.035f;
     const float shake_x = sinf(camera_shake_phase * 1.31f) * shake;
     const float shake_y = cosf(camera_shake_phase * 1.77f) * shake * 0.55f;
     const C3D_FVec position = FVec4_New(
-        target_position[0] - forward_x * definition->follow_distance + shake_x,
-        target_position[1] + definition->follow_height + shake_y,
-        target_position[2] - forward_z * definition->follow_distance,
+        target_position[0] - forward_x * definition->follow_distance +
+            up_x * definition->follow_height + shake_x,
+        target_position[1] - forward_y * definition->follow_distance +
+            up_y * definition->follow_height + shake_y,
+        target_position[2] - forward_z * definition->follow_distance +
+            up_z * definition->follow_height,
         1.0f
     );
     const C3D_FVec target = FVec4_New(
         target_position[0] + forward_x * definition->look_ahead,
-        target_position[1] + 0.25f,
+        target_position[1] + forward_y * definition->look_ahead + 0.25f,
         target_position[2] + forward_z * definition->look_ahead,
         1.0f
     );
-    const C3D_FVec up = FVec4_New(0.0f, 1.0f, 0.0f, 0.0f);
+    const C3D_FVec up = FVec4_New(up_x, up_y, up_z, 0.0f);
 
     C3D_Mtx view;
     C3D_Mtx projection;

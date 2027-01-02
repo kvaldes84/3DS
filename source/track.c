@@ -18,6 +18,7 @@ typedef struct
     float y;
     float z;
     float tangent_x;
+    float tangent_y;
     float tangent_z;
     float curvature;
 } TrackSample;
@@ -152,6 +153,57 @@ static const TrackDefinition long_beach_circuit =
     TRACK_SAMPLES_PER_SPAN
 };
 
+/*
+ * Laguna Seca, 1987-era original nine-turn course.
+ * The 1988 infield extension is omitted: the old course ran directly from
+ * the former Turn 2 to the old Turn 3. This 24-point arcade reconstruction
+ * is shaped around the long front straight, fast sweepers, uphill approach,
+ * left-right Corkscrew and descending final sector. Its 3,061 m sampled
+ * centreline approximates the documented 3,058 m / 1.9-mile layout.
+ *
+ * Elevation is an arcade profile, not surveyed topography. The Corkscrew
+ * drops 18 m across its left-right sequence; the following descent reaches
+ * 33 m below the entry crest by the old Turn 9 / final sector.
+ * Coordinates and elevation are metres.
+ */
+static const TrackControlPoint laguna_seca_control_points[] =
+{
+    {    0.000,  0.00, -539.983 } /* Start/finish straight */,
+    { -212.416,  0.00, -539.983 },
+    { -368.933,  0.00, -531.040 },
+    { -458.371,  1.00, -469.551 },
+    { -519.860,  2.00, -368.933 } /* Turn 1 */,
+    { -525.450,  3.00, -257.135 },
+    { -469.551,  5.00, -167.697 },
+    { -380.113,  7.00, -128.567 } /* Turn 2 hairpin exit */,
+    { -279.494, 10.00,  -78.258 },
+    { -229.185, 14.00,   22.360 },
+    { -206.826, 20.00,  162.107 },
+    { -145.337, 28.00,  301.854 },
+    {  -44.719, 38.00,  396.882 } /* Turn 4 / uphill crest */,
+    {   83.848, 40.00,  430.422 },
+    {  218.006, 36.00,  402.472 },
+    {  335.393, 30.00,  335.393 },
+    {  408.062, 22.00,  245.955 } /* Turn 5: Corkscrew entry */,
+    {  385.702, 14.00,  167.697 } /* Turn 6: Corkscrew exit */,
+    {  430.422,  4.00,   95.028 } /* Turn 7: downhill sweep */,
+    {  391.292, -2.00,    5.590 },
+    {  301.854, -11.00,  -89.438 } /* Turn 8: final sector */,
+    {  190.056, -5.00, -201.236 },
+    {  100.618, -2.00, -335.393 },
+    {   33.539,  0.00, -458.371 }
+};
+static const TrackDefinition laguna_seca_circuit =
+{
+    "laguna_seca_1987",
+    "Laguna Seca 1987",
+    laguna_seca_control_points,
+    sizeof(laguna_seca_control_points) / sizeof(laguna_seca_control_points[0]),
+    12.0f,
+    3.0f,
+    TRACK_SAMPLES_PER_SPAN
+};
+
 static const TrackDefinition* active_track = &north_ridge_circuit;
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
@@ -199,7 +251,8 @@ static float catmull_rom_second_derivative(float p0, float p1,
 float track_ground_height(float x, float z)
 {
     if (active_track != NULL &&
-        strcmp(active_track->id, "long_beach_1983") == 0)
+        (strcmp(active_track->id, "long_beach_1983") == 0 ||
+         strcmp(active_track->id, "laguna_seca_1987") == 0))
         return 0.0f;
 
     return 5.0f * sinf(x * 0.0017f) +
@@ -327,10 +380,13 @@ static bool build_samples(void)
         TrackSample* sample = &track_samples[i];
         sample->x = catmull_rom(p0->x, p1->x, p2->x, p3->x, t);
         sample->z = catmull_rom(p0->z, p1->z, p2->z, p3->z, t);
-        sample->y = track_ground_height(sample->x, sample->z) + 0.50f;
+        sample->y = track_ground_height(sample->x, sample->z) +
+                    catmull_rom(p0->y, p1->y, p2->y, p3->y, t) + 0.50f;
 
         const float dx = catmull_rom_derivative(
             p0->x, p1->x, p2->x, p3->x, t);
+        const float dy = catmull_rom_derivative(
+            p0->y, p1->y, p2->y, p3->y, t);
         const float dz = catmull_rom_derivative(
             p0->z, p1->z, p2->z, p3->z, t);
         const float ddx = catmull_rom_second_derivative(
@@ -343,6 +399,10 @@ static bool build_samples(void)
             return false;
 
         sample->tangent_x = dx / tangent_length;
+        sample->tangent_y =
+            strcmp(active_track->id, "laguna_seca_1987") == 0
+                ? dy / tangent_length
+                : 0.0f;
         sample->tangent_z = dz / tangent_length;
         sample->curvature = (dx * ddz - dz * ddx) /
             (tangent_length * tangent_length * tangent_length);
@@ -502,6 +562,8 @@ bool track_select(const char* track_id)
         active_track = &north_ridge_circuit;
     else if (strcmp(track_id, "long_beach_1983") == 0)
         active_track = &long_beach_circuit;
+    else if (strcmp(track_id, "laguna_seca_1987") == 0)
+        active_track = &laguna_seca_circuit;
     else
         return false;
 
@@ -519,10 +581,13 @@ bool track_init(void)
 
     build_distance_table();
 
-    /* A centreline shorter than this would violate the requested 2-mile lap
-       even before allowing for the shorter racing trajectory. */
-    if (track_length - TRACK_PI * TRACK_ROAD_WIDTH <
-        TRACK_MINIMUM_RACING_LINE_METRES)
+    /* North Ridge retains its 2-mile-plus design requirement. Laguna Seca
+       deliberately uses the historic 1.9-mile pre-1988 configuration. */
+    const float minimum_length =
+        strcmp(active_track->id, "laguna_seca_1987") == 0
+            ? 2900.0f
+            : TRACK_MINIMUM_RACING_LINE_METRES;
+    if (track_length - TRACK_PI * TRACK_ROAD_WIDTH < minimum_length)
         return false;
 
     if (!build_mesh())
@@ -616,26 +681,48 @@ bool track_sample(float distance, float lateral_offset, TrackPose* pose)
 
     float forward_x = a->tangent_x + (b->tangent_x - a->tangent_x) * t;
     float forward_z = a->tangent_z + (b->tangent_z - a->tangent_z) * t;
-    const float forward_length = sqrtf(forward_x * forward_x +
-                                       forward_z * forward_z);
-    if (forward_length < 0.0001f)
+    const float horizontal_length = sqrtf(forward_x * forward_x +
+                                          forward_z * forward_z);
+    if (horizontal_length < 0.0001f)
         return false;
 
-    forward_x /= forward_length;
-    forward_z /= forward_length;
+    forward_x /= horizontal_length;
+    forward_z /= horizontal_length;
 
     const float right_x = -forward_z;
     const float right_z = forward_x;
+    float forward_y = 0.0f;
+    if (strcmp(active_track->id, "laguna_seca_1987") == 0)
+    {
+        const float slope = a->tangent_y + (b->tangent_y - a->tangent_y) * t;
+        const float frame_length = sqrtf(1.0f + slope * slope);
+        forward_x /= frame_length;
+        forward_y = slope / frame_length;
+        forward_z /= frame_length;
+    }
 
     pose->position[0] = center_x + right_x * lateral_offset;
     pose->position[1] = center_y;
     pose->position[2] = center_z + right_z * lateral_offset;
     pose->forward[0] = forward_x;
-    pose->forward[1] = 0.0f;
+    pose->forward[1] = forward_y;
     pose->forward[2] = forward_z;
     pose->right[0] = right_x;
     pose->right[1] = 0.0f;
     pose->right[2] = right_z;
+    pose->up[0] = -right_z * forward_y;
+    pose->up[1] = right_z * forward_x - right_x * forward_z;
+    pose->up[2] = right_x * forward_y;
+    const float up_length = sqrtf(
+        pose->up[0] * pose->up[0] +
+        pose->up[1] * pose->up[1] +
+        pose->up[2] * pose->up[2]);
+    if (up_length > 0.0001f)
+    {
+        pose->up[0] /= up_length;
+        pose->up[1] /= up_length;
+        pose->up[2] /= up_length;
+    }
     pose->distance = wrapped_distance;
     pose->curvature = a->curvature +
         (b->curvature - a->curvature) * t;
