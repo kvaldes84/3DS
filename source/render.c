@@ -18,6 +18,8 @@
 #define CLEAR_COLOR 0x68B0D8FF
 #define MAX_SCENE_VERTICES 81920
 #define MAX_EFFECT_VERTICES 128
+#define ROAD_LIGHTMAP_WIDTH 256u
+#define ROAD_LIGHTMAP_HEIGHT 256u
 #define NPC_LOD_ENTER_DISTANCE 105.0f
 #define NPC_LOD_EXIT_DISTANCE 85.0f
 
@@ -1394,25 +1396,28 @@ bool render_init(void)
     C3D_TexSetFilter(&asphalt_normal_texture, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&asphalt_normal_texture, GPU_REPEAT, GPU_REPEAT);
 
-    if (!C3D_TexInit(&road_lightmap_texture, 128, 128, GPU_L8))
+    if (!C3D_TexInit(&road_lightmap_texture,
+                     ROAD_LIGHTMAP_WIDTH, ROAD_LIGHTMAP_HEIGHT, GPU_L8))
         return false;
     road_lightmap_texture_ready = true;
     u8* lightmap_pixels = (u8*)road_lightmap_texture.data;
     const float road_length = track_get_length();
-    for (unsigned y = 0; y < 128; y++)
+    for (unsigned y = 0; y < ROAD_LIGHTMAP_HEIGHT; y++)
     {
-        const float distance = road_length * (float)y / 127.0f;
+        const float along = (float)y /
+            (float)(ROAD_LIGHTMAP_HEIGHT - 1u);
+        const float distance = road_length * along;
         TrackPose pose;
         float curve_shade = 1.0f;
         if (track_sample(distance, 0.0f, &pose))
             curve_shade = 1.0f - fminf(fabsf(pose.curvature) * 2.5f,
                                        0.08f);
 
-        for (unsigned x = 0; x < 128; x++)
+        for (unsigned x = 0; x < ROAD_LIGHTMAP_WIDTH; x++)
         {
-            const float across = fabsf((float)x / 127.0f - 0.5f) * 2.0f;
+            const float across = fabsf(
+                (float)x / (float)(ROAD_LIGHTMAP_WIDTH - 1u) - 0.5f) * 2.0f;
             const float edge_shade = 1.0f - 0.16f * across * across;
-            const float along = (float)y / 127.0f;
             const float subtle_variation = 0.985f +
                 0.015f * sinf(along * 6.28318530718f * 8.0f);
             const float illumination = fminf(fmaxf(
@@ -1422,7 +1427,8 @@ bool render_init(void)
                 (x & 1u) | ((y & 1u) << 1) |
                 ((x & 2u) << 1) | ((y & 2u) << 2) |
                 ((x & 4u) << 2) | ((y & 4u) << 3);
-            const unsigned block = (y >> 3) * 16u + (x >> 3);
+            const unsigned block =
+                (y >> 3) * (ROAD_LIGHTMAP_WIDTH / 8u) + (x >> 3);
             lightmap_pixels[block * 64u + morton] =
                 (u8)(illumination * 255.0f);
         }
