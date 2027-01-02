@@ -5,6 +5,9 @@
 #include <string.h>
 
 #define AUDIO_SAMPLE_RATE 22050.0f
+#define AUDIO_MASTER_VOLUME 0.82f
+#define AUDIO_FADE_STEPS 5
+#define AUDIO_FADE_STEP_NS 12000000LL
 #define AUDIO_LOOP_SAMPLES 4410u
 #define AUDIO_ENGINE_CHANNEL 0
 #define AUDIO_OPPONENT_CHANNEL 1
@@ -90,7 +93,7 @@ static void generate_tire_loop(s16* output)
 {
     for (u32 i = 0; i < AUDIO_LOOP_SAMPLES; i++)
     {
-        const float phase = 6.28318530718f * 176.0f *
+        const float phase = 6.28318530718f * 180.0f *
             (float)i / (float)AUDIO_LOOP_SAMPLES;
         const float rasp = sinf(phase) * 0.55f +
                            sinf(phase * 1.5f) * 0.22f +
@@ -196,7 +199,7 @@ bool audio_init(void)
                            AUDIO_LOOP_SAMPLES * sizeof(s16));
 
     audio_ready = true;
-    ndspSetMasterVol(0.82f);
+    ndspSetMasterVol(AUDIO_MASTER_VOLUME);
     return true;
 }
 
@@ -207,6 +210,7 @@ void audio_start_race(void)
 
     race_active = true;
     audio_paused = false;
+    ndspSetMasterVol(AUDIO_MASTER_VOLUME);
     configure_channel(AUDIO_ENGINE_CHANNEL, AUDIO_BUFFER_ENGINE,
                       0.22f, AUDIO_SAMPLE_RATE);
     configure_channel(AUDIO_OPPONENT_CHANNEL, AUDIO_BUFFER_OPPONENT,
@@ -231,6 +235,8 @@ void audio_update(const VehicleState* player,
     ndspChnSetRate(AUDIO_ENGINE_CHANNEL, engine_rate);
     set_channel_volume(AUDIO_ENGINE_CHANNEL,
                        0.16f + speed_ratio * 0.13f);
+    ndspChnSetRate(AUDIO_AMBIENCE_CHANNEL,
+                   AUDIO_SAMPLE_RATE * (0.90f + speed_ratio * 0.55f));
     set_channel_volume(AUDIO_AMBIENCE_CHANNEL,
                        0.025f + speed_ratio * 0.075f);
 
@@ -264,6 +270,8 @@ void audio_update(const VehicleState* player,
     const float steering_demand = fabsf(player->steering);
     const float scrub = clampf((steering_demand - 0.58f) * 2.2f, 0.0f, 1.0f) *
                         clampf((player->speed - 18.0f) / 20.0f, 0.0f, 1.0f);
+    ndspChnSetRate(AUDIO_TIRE_CHANNEL,
+                   AUDIO_SAMPLE_RATE * (0.85f + speed_ratio * 0.50f));
     set_channel_volume(AUDIO_TIRE_CHANNEL, scrub * 0.19f);
 
     /* A low stadium bed is audible during a race and is ducked with the
@@ -290,6 +298,25 @@ void audio_stop_race(void)
     if (!audio_ready)
         return;
 
+    /* Unpause first so a paused race can still fade out cleanly. Keep the
+       fade short; shutdown should not stall the application noticeably. */
+    if (race_active)
+    {
+        const int channels[] = {
+            AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
+            AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL
+        };
+        for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
+            ndspChnSetPaused(channels[i], false);
+
+        for (int step = AUDIO_FADE_STEPS; step >= 0; step--)
+        {
+            const float fade = (float)step / (float)AUDIO_FADE_STEPS;
+            ndspSetMasterVol(AUDIO_MASTER_VOLUME * fade);
+            svcSleepThread(AUDIO_FADE_STEP_NS);
+        }
+    }
+
     race_active = false;
     audio_paused = false;
     ndspChnWaveBufClear(AUDIO_ENGINE_CHANNEL);
@@ -297,6 +324,9 @@ void audio_stop_race(void)
     ndspChnWaveBufClear(AUDIO_AMBIENCE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_TIRE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_CROWD_CHANNEL);
+
+    /* Restore menu/UI audio after the race channels have been cleared. */
+    ndspSetMasterVol(AUDIO_MASTER_VOLUME);
 }
 
 void audio_exit(void)
