@@ -49,13 +49,21 @@ if "v8_grand_tourer_model.h" not in models_c or \
 if "V8_GT_VERTEX_COUNT" not in models_c:
     raise SystemExit("V8 Grand Tourer is missing from the runtime mesh registry")
 
-if "NPC_COLOR_PURPLE" not in npc_header or "SAVE_PAINT_COUNT 6u" not in save_header:
-    raise SystemExit("Expanded paint selection is not represented in NPC and save data")
+if "NPC_COLOR_PURPLE" not in npc_header or \
+   "NPC_COLOR_CHAMPIONSHIP_GOLD" not in npc_header or \
+   "NPC_COLOR_DRIFT_CYAN" not in npc_header or \
+   "NPC_TRAFFIC_COLOR_COUNT 6u" not in npc_header or \
+   "SAVE_PAINT_COUNT 8u" not in save_header:
+    raise SystemExit("Eight player paints and the six-colour NPC palette are not represented in the data contracts")
 if '"MIDNIGHT PURPLE"' not in menu or "{ 96, 54, 151 }" not in menu:
     raise SystemExit("Midnight Purple paint is missing from the menu")
 if render.count("{ 96.0f / 255.0f, 54.0f / 255.0f, 151.0f / 255.0f }") != 3:
     raise SystemExit("Midnight Purple is not present in player, NPC and LOD palettes")
-if "save_unlock_paint(2u, 5u)" not in save_test:
-    raise SystemExit("Save-data test does not cover the sixth paint")
+if render.count("{ 236.0f / 255.0f, 158.0f / 255.0f, 42.0f / 255.0f }") != 1 or \
+   render.count("{ 32.0f / 255.0f, 178.0f / 255.0f, 190.0f / 255.0f }") != 1:
+    raise SystemExit("Reward paints are not isolated to the player palette")
+if "save_unlock_paint_all(SAVE_PAINT_CHAMPIONSHIP_GOLD)" not in save_test or \
+   "save_unlock_paint_all(SAVE_PAINT_DRIFT_CYAN)" not in save_test:
+    raise SystemExit("Save-data test does not cover both progression paint rewards")
 
-print("Vehicle platform audit passed: model selection, six paint finishes, rendering and collision bounds.")
+print("Vehicle platform audit passed: four models, eight player paints, six-colour NPC palette, rendering and collision bounds.")
