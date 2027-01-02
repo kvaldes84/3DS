@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: visual/nsx-baked-clearcoat-v6
-- Current PR: [#37 — Add a subtle baked clearcoat highlight to NSX paint](https://github.com/kvaldes84/3DS/pull/37)
+- Active implementation branch: visual/atmospheric-sky-gradient
+- Current PR: [#38 — Add an atmospheric sky gradient behind the race scene](https://github.com/kvaldes84/3DS/pull/38)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -41,6 +41,7 @@
 - Track-aligned 256×256 L8 lightmap adds edge and curvature shading. Its UVs follow lateral road position and cumulative distance, including the closed-loop endpoint. The 64 KiB texture is generated once during initialization; the higher resolution doubles road-distance sampling density.
 - Road rendering uses four texture-environment stages and three texture units.
 - Hardware fog is not included. The previous depth-fog experiment was closed and is not part of the current branch.
+- A lightweight screen-space sky gradient transitions from deep blue overhead to a pale horizon behind the trackside silhouette. It uses 12 prebuilt vertices, one draw per eye, no texture and no additional render pass.
 - Full Shadow Maestro shadow mapping is not implemented. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
 
 ### NSX paint finish
@@ -93,6 +94,7 @@ The active draft sequence is:
 15. PR #29 — [Improve rival pace and fade race audio on shutdown](https://github.com/kvaldes84/3DS/pull/29)
 16. PR #34 — [Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/34)
 17. PR #37 — [Add a subtle baked clearcoat highlight to NSX paint](https://github.com/kvaldes84/3DS/pull/37)
+18. PR #38 — [Add an atmospheric sky gradient behind the race scene](https://github.com/kvaldes84/3DS/pull/38)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
