@@ -10,9 +10,12 @@ Target hardware: New Nintendo 3DS XL. This design extends the existing fixed-ste
 | Sprint | 7 | 1 lap | Finish line after lap 1 | Best finish time, best position and wins per circuit |
 | Time Trial | 0 | 1 lap | Finish line after lap 1 | Best lap and best total time per circuit/vehicle |
 | Championship | 7 | 3 laps per round | Five rounds, one per circuit | Total points and championship wins |
+| Elimination | 7 initially | Up to 7 laps | Last-place racer removed after each player lap; race ends when one racer remains or player is eliminated | Best finishing position, best winning time and wins per circuit |
 | Endless | 7 | No lap limit | No finish; player exits manually | Maximum distance and elapsed time |
 
 The selected circuit is the first Championship round. The remaining circuits follow in the fixed roster order, wrapping once, so every championship uses all five circuits exactly once. Championship points are 10, 8, 6, 5, 4, 3, 2 and 1 for positions 1–8.
+
+Elimination uses stable racer IDs independent of the compact active-opponent array. The lowest-placed racer is removed after each completed player lap; the player's removal ends the race immediately. NPC tuning profiles and behaviour state move with the racer when the active array is compacted. Restart restores all seven rivals.
 
 Endless uses the selected closed circuit as a continuous loop, with distance accumulating across repeated laps. It has no countdown reset, lap finish, checkpoint requirement or automatic results state; the HUD reports distance and elapsed time. Opponents remain present so the mode retains the existing competitive driving systems.
 
@@ -31,6 +34,7 @@ Save data is versioned and checksummed. It stores:
 - per-circuit Single Race best finish time, best position and best lap;
 - per-circuit/per-vehicle Time Trial best lap and total time;
 - best Sprint finish time, position and wins per circuit;
+- best Elimination finishing position, winning time and wins per circuit;
 - best Championship points and championship wins;
 - Endless maximum distance and corresponding elapsed time;
 - unlocked vehicle and paint flags.
@@ -43,6 +47,7 @@ Writes occur on result/record changes, not per frame. Save writes use a temporar
 - Time Trial has no NPC opponents and completes after one valid lap.
 - Championship runs all five circuits once, carries points across heats and produces a final championship result.
 - Sprint runs one lap with the full seven-opponent field and stores records separately from Single Race.
+- Elimination removes one last-place racer per completed player lap, preserves stable racer identities and ends immediately if the player is eliminated.
 - Endless accumulates distance indefinitely and never triggers lap-based finish logic.
 - Records survive application restart and corrupted/older save files fail safely.
 - CI host tests cover mode configuration, race completion, points, record comparison, checksum and save serialization.

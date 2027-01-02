@@ -61,8 +61,8 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 - Workflow [#53313715284](https://github.com/kvaldes84/3DS/actions/runs/53313715284) passed all five route/environment host mesh tests, source audits and clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18471419690; `ArcadeRacer-SD-Package` 18471348525; `PICA200-ShadowMap-Probe` 18472461482.
 - Expanded Championship from four to five circuits and updated the five-round results display and maximum points from 40 to 50.
 - Added Sprint as a distinct one-lap race with seven opponents. Sprint has separate per-circuit best finish time, best position and win records, displayed in the mode-selection screen.
-- Save format v5 adds Sprint records and supports migration from v4, v3 and v2. V4 migration preserves all five circuit records and four-vehicle data; v3/v2 migrations preserve their existing four-circuit data, with v2 retaining the V8 Grand Tourer/Midnight Purple unlock migration. New Sprint records initialize empty after migration.
-- Host tests cover Sprint race configuration/restart, Sprint record persistence, invalid record inputs, and all three legacy save migrations.
+- Save format v5 added Sprint records. Save format v6 adds Elimination records and supports migration from v5, v4, v3 and v2. V5 migration preserves Sprint records; v4 migration preserves all five circuit records and four-vehicle data; v3/v2 migrations preserve their existing four-circuit data, with v2 retaining the V8 Grand Tourer/Midnight Purple unlock migration. New Elimination records initialize empty after migration.
+- Host tests cover Sprint race configuration/restart, Sprint record persistence, invalid record inputs, and all four legacy save migrations.
 - Added Elimination as a sixth mode: one racer is removed at each completed lap until a single racer remains. Player elimination ends the player's race; NPC eliminations update the live standings. Save v6 adds independent per-circuit Elimination finish-time, position and win records, with v5/v4/v3/v2 migration support.
 - Host race tests cover Elimination setup, lap-end elimination, player elimination and restart; save tests cover Elimination record persistence and legacy migration. Workflow [#53317101332](https://github.com/kvaldes84/3DS/actions/runs/53317101332) passed these checks and the clean build/package.
 - Workflow [#53315423754](https://github.com/kvaldes84/3DS/actions/runs/53315423754) passed all source audits, host tests and clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472352284; `ArcadeRacer-SD-Package` 18471583899; `PICA200-ShadowMap-Probe` 18472032853.
@@ -70,7 +70,7 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 ### Stage 11 verification boundary
 
-- Latest code implementation commit: `177a050af9c0f08c0092cc448135902915581560`; later documentation updates are being recorded separately.
+- Latest code implementation commit: `3208618f87021acf005b039e2e09249b3dd23436`; later documentation updates are being recorded separately.
 - Latest complete branch workflow [#53317101332](https://github.com/kvaldes84/3DS/actions/runs/53317101332) passed route audits, all five track/environment host integrations, Silverpine ground-continuity/resource checks, save-v6 migration tests, all source audits and the clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472129535; `ArcadeRacer-SD-Package` 18473537695; `PICA200-ShadowMap-Probe` 18473461834.
 - Route, environment mesh, Sprint, save migration and source audits pass CI. The clean devkitPro build/package passes.
 - No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified.

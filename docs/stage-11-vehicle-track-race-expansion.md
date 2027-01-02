@@ -54,7 +54,7 @@ Sprint is implemented as a distinct one-lap race with seven opponents and separa
 1. Complete weather regression and package checks.
 2. Add the fifth circuit and its environment, measuring vertex and memory use.
 3. Add Sprint as a distinct mode with distinct record semantics.
-4. Revisit Elimination and Drift Challenge after the race-manager interfaces are extended.
+4. Design and implement Drift Challenge around existing slip telemetry.
 5. Multiplayer is not being pursued; its isolated prototype is not connected to gameplay.
 
 ## Verification

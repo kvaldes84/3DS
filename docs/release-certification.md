@@ -5,17 +5,17 @@
 
 ## Automated build evidence
 
-Latest code-bearing workflow: [#53315423754](https://github.com/kvaldes84/3DS/actions/runs/53315423754).
+Latest code-bearing workflow: [#53317101332](https://github.com/kvaldes84/3DS/actions/runs/53317101332).
 
 - Source audits: passed.
-- Host tests: passed, including race framework, vehicle dynamics, collision, NPC AI, save persistence/migration, environment state, five-track environment integration and Sprint mode.
+- Host tests: passed, including race framework, vehicle dynamics, collision, stable-ID NPC elimination, save persistence/migration, environment state, five-track environment integration and Sprint/Elimination modes.
 - Clean devkitPro build: passed.
 - Homebrew Launcher SD package: created.
 
 Artifacts:
-- `ArcadeRacer-build` — artifact 18472352284.
-- `ArcadeRacer-SD-Package` — artifact 18471583899.
-- `PICA200-ShadowMap-Probe` — artifact 18472032853.
+- `ArcadeRacer-build` — artifact 18472129535.
+- `ArcadeRacer-SD-Package` — artifact 18473537695.
+- `PICA200-ShadowMap-Probe` — artifact 18473461834.
 
 The downloaded build archive was inspected:
 - `ArcadeRacer.3dsx`: 1,158,080 bytes.
@@ -32,7 +32,7 @@ No Azahar/Citra-compatible emulator executable is available in the current build
 
 - Boot, clean exit and SD-card save persistence.
 - Top-screen scene quality, missing geometry, stereo comfort and bottom-screen UI.
-- Vehicle steering, braking, collisions, opponent behaviour and all four game modes.
+- Vehicle steering, braking, collisions, opponent behaviour and all six game modes.
 - Weather selection, rain visibility/audio, dusk/night ambient tint and headlights.
 - V8 Grand Tourer orientation, bonnet details, wheel alignment and collision clearance.
 - Frame pacing, 60 FPS target/30 FPS fallback, CPU/GPU load and full-scene memory headroom.
@@ -51,4 +51,4 @@ The active development branch is `roadmap/full-game-development`. Draft PR #57 r
 
 **Technical build and packaging:** PASSED
 
-The project is not yet release-certified. CI and package inspection pass, but emulator/physical hardware testing, performance/memory measurement and licensing decisions remain open. Multiplayer is excluded from release scope by owner direction. Complete these as one consolidated release test cycle rather than treating compilation as runtime acceptance. Multiplayer is excluded from release scope by owner direction.
+The project is not yet release-certified. CI and package inspection pass, but emulator/physical hardware testing, performance/memory measurement and licensing decisions remain open. Multiplayer is excluded from release scope by owner direction. Complete these as one consolidated release test cycle rather than treating compilation as runtime acceptance.
