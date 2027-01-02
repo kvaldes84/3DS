@@ -2,8 +2,8 @@
 
 > Last updated: 2027-01-02
 > Active branch: `roadmap/full-game-development`
-> Latest circuit implementation commit: `d8713a20cb5fe0891032fabc4ceaa8ac82b72ce8`
-> Latest branch HEAD: `3208618f87021acf005b039e2e09249b3dd23436`
+> Latest circuit implementation commit: `62a31906246e80390069bb7e7c22004ae1c493c8`
+> Latest branch HEAD: `62a31906246e80390069bb7e7c22004ae1c493c8`
 > Stacked pull request: [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
 
 This log records progress against `05-master-roadmap.md`. The roadmap remains owner-directed and is not a feature ceiling. CI success is not a substitute for the consolidated emulator and New Nintendo 3DS XL runtime verification reserved for the end.
@@ -54,9 +54,9 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 - Added Silverpine to the circuit menu, track selector, five-round Championship roster and all-track environment integration test.
 - Added a track-specific high-altitude sky palette and mountain rock-face scenery, using the existing elevation-aware terrain, woodland and barrier systems.
 - Completed a full circuit mapping audit in `docs/silverpine-circuit-mapping-analysis.md`. The original oval-like path was refined at the west/east ridge into two linked S-bend sequences while retaining its southern valley start and 110 m elevation relief.
-- Revised route audit passed: 3,304.6 m horizontal length, 94.4 m minimum radius, 14.4% maximum grade, 4.02 m maximum sample gap, six meaningful curvature-direction changes and no sampled self-intersection.
+- Revised route audit passed: 3,305.0 m horizontal length, 107.8 m minimum radius, 13.4% maximum grade, 3.85 m maximum sample gap, fifteen meaningful curvature-direction changes and no sampled self-intersection.
 - Added Silverpine-only nearest-segment interpolation across 96 cached route-ground probes and a bounded mountain slope profile. Added four 14-triangle ridge bands and irregular faceted low-poly rock outcrops; existing pine/billboard, barriers, pits, grandstands, marshal posts and signage are reused.
-- Expanded host integration tests for mountain-ground continuity and fixed-array headroom. Silverpine output: 3,315.5 m runtime length, 32,544 track vertices, 29,586 environment vertices and 197 shadow casters. Host tests passed without vertex overflow.
+- Expanded host integration tests for mountain-ground continuity and fixed-array headroom. Silverpine output: 3,315.6 m runtime length, 34,104 track vertices, 31,002 environment vertices and 197 shadow casters. Host tests passed without vertex overflow.
 - Follow-up initialization optimization precomputes the 96 ground-probe segment vectors and inverse squared lengths once, then reuses them for Silverpine terrain queries. Rock ring directions are constant data rather than repeated per-rock trigonometric calculations.
 - Workflow [#53313715284](https://github.com/kvaldes84/3DS/actions/runs/53313715284) passed all five route/environment host mesh tests, source audits and clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18471419690; `ArcadeRacer-SD-Package` 18471348525; `PICA200-ShadowMap-Probe` 18472461482.
 - Expanded Championship from four to five circuits and updated the five-round results display and maximum points from 40 to 50.
@@ -71,7 +71,7 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 ### Stage 11 verification boundary
 
 - Latest code implementation commit: `3208618f87021acf005b039e2e09249b3dd23436`; later documentation updates are being recorded separately.
-- Latest complete branch workflow [#53317101332](https://github.com/kvaldes84/3DS/actions/runs/53317101332) passed route audits, all five track/environment host integrations, Silverpine ground-continuity/resource checks, save-v6 migration tests, all source audits and the clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472129535; `ArcadeRacer-SD-Package` 18473537695; `PICA200-ShadowMap-Probe` 18473461834.
+- Latest complete branch workflow [#53317977411](https://github.com/kvaldes84/3DS/actions/runs/53317977411) passed route audits, all five track/environment host integrations, revised Silverpine mapping and ground-continuity/resource checks, save-v6 migration tests, all source audits and the clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472873866; `ArcadeRacer-SD-Package` 18474515039; `PICA200-ShadowMap-Probe` 18473711704.
 - Route, environment mesh, Sprint, save migration and source audits pass CI. The clean devkitPro build/package passes.
 - No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified.
 - Stage 11 remains active. Stage 12 Release Certification remains open.

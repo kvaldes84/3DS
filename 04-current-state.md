@@ -130,9 +130,9 @@
 - Added Silverpine Mountain Pass from `data/tracks/silverpine-mountain-pass-route.json`: 24 control points, approximately 3,303 m centreline and approximately 110 m elevation relief.
 - Added deterministic route generation, grade/curvature/self-intersection checks and a track-specific acceptance audit. The route uses the existing elevation-aware ground sampler, a dedicated high-altitude sky palette, woodland and additional rock faces.
 - Added Silverpine to the circuit menu, all-track environment host tests and the five-round Championship roster. All five track/environment combinations passed host mesh construction and shadow-caster registration.
-- Refined Silverpine's west/east ridge route into two linked S-bend sequences: 3,304.6 m horizontal length, 94.4 m minimum radius, 14.4% maximum grade and six meaningful curvature-direction changes. The route remains 24 control points and retains 110 m elevation relief.
+- Refined Silverpine's west/east ridge route into two linked S-bend sequences: 3,305.0 m horizontal length, 107.8 m minimum radius, 13.4% maximum grade and fifteen meaningful curvature-direction changes. The route remains 24 control points and retains 110 m elevation relief.
 - Added Silverpine-only nearest-segment ground-height interpolation, a bounded mountain slope profile, four layered low-poly ridge bands and irregular faceted rock outcrops. Existing pine/billboard, barrier, pit, grandstand, marshal and signage systems are reused.
-- Expanded host integration checks for ground-height continuity and resource headroom. Silverpine now measures 3,315.5 m runtime length, 32,544 track vertices, 29,586 environment vertices and 197 shadow casters. No environment or track vertex overflow occurs.
+- Expanded host integration checks for ground-height continuity and resource headroom. Silverpine now measures 3,315.6 m runtime length, 34,104 track vertices, 31,002 environment vertices and 197 shadow casters. No environment or track vertex overflow occurs.
 - Full mapping and scenery reuse analysis is recorded in `docs/silverpine-circuit-mapping-analysis.md`.
 - Expanded Championship from four to five rounds and updated the results screen and points ceiling to 50.
 - Added Sprint as a distinct one-lap, seven-opponent mode. Sprint records are separate per circuit (best finish time, best position and wins) and appear in the mode menu.
@@ -143,7 +143,7 @@
 
 - Latest completed five-circuit build: workflow [#53314392436](https://github.com/kvaldes84/3DS/actions/runs/53314392436), all source audits and host environment integration passed; clean devkitPro build/package passed. Artifacts: ArcadeRacer-build 18471947541; ArcadeRacer-SD-Package 18472237338; PICA200-ShadowMap-Probe 18471619997.
 - Sprint and save-v5 workflow [#53315423754](https://github.com/kvaldes84/3DS/actions/runs/53315423754) passed all source audits, host tests and the clean devkitPro build/package. Artifacts: ArcadeRacer-build 18472352284; ArcadeRacer-SD-Package 18471583899; PICA200-ShadowMap-Probe 18472032853.
-- Latest complete branch workflow [#53317101332](https://github.com/kvaldes84/3DS/actions/runs/53317101332) passed all source audits, five-circuit route/environment host tests (including Silverpine continuity and headroom checks), save-v6 migration tests and the clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472129535; `ArcadeRacer-SD-Package` 18473537695; `PICA200-ShadowMap-Probe` 18473461834.
+- Latest complete branch workflow [#53317977411](https://github.com/kvaldes84/3DS/actions/runs/53317977411) passed all source audits, five-circuit route/environment host tests (including revised Silverpine mapping, continuity and headroom checks), save-v6 migration tests and the clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472873866; `ArcadeRacer-SD-Package` 18474515039; `PICA200-ShadowMap-Probe` 18473711704.
 - No emulator visual test or physical New Nintendo 3DS XL performance test has been completed. The final consolidated runtime verification remains required.
 - Stage 11 remains active; Stage 12 Release Certification remains open.
 
