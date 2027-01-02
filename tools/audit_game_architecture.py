@@ -6,7 +6,7 @@ header = Path("source/game.h").read_text(encoding="utf-8")
 makefile = Path("Makefile").read_text(encoding="utf-8")
 
 required_app = (
-    "while (aptMainLoop())",
+    "while (aptMainLoop() && game_is_running())",
     "hidScanInput()",
     "game_update(",
     "game_draw(",
