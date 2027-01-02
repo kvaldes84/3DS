@@ -91,7 +91,7 @@ jobs:
           PY
 
       - name: Validate generated NSX distance-LOD mesh
-        run: python3 tools/lod_mesh_audit.py
+        run: python3 tools/asset_pipeline/audit_nsx_lod.py
 
       - name: Validate permanent circuit geometry and lap length
         run: python3 tools/track_audit.py
