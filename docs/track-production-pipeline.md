@@ -36,3 +36,11 @@ The shared pipeline checks finite and unique coordinates, matching 2D/3D route d
 4. Add a `TrackDefinition`, track selection ID and environment branch.
 5. Run the shared pipeline and the route-specific geometry audit.
 6. Build and verify road edges, collision, scenery clearances, camera framing and the full scene budget.
+
+
+## CI checkpoint
+
+Workflow #53262834443 passed the route generator, freshness check, all three route-specific audits and clean devkitPro build. Measured route reports:
+- North Ridge: 3,969.3m centreline, 7.18m maximum sample gap, 69.9m minimum radius.
+- Long Beach 1983: 3,275.0m centreline, 2.24m maximum sample gap, 31.3m minimum radius.
+- Laguna Seca 1987: 3,058.0m centreline, 5.56m maximum sample gap, 26.4m minimum radius, 0.123 maximum grade.

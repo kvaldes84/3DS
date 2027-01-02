@@ -193,7 +193,7 @@ The first CI attempt exposed a Makefile recipe-placement error: the nested build
 
 ## Stage 7 — Tracks and Environments
 
-**Status:** Route-data pipeline implementation underway; validation/build pending.
+**Status:** Route-data pipeline implemented; all route audits and clean devkitPro build passed. Content expansion/runtime verification remain.
 
 ### Changes prepared
 
@@ -205,7 +205,10 @@ The first CI attempt exposed a Makefile recipe-placement error: the nested build
 
 ### Remaining Stage 7 work
 
-- Run all route audits and clean build.
-- Expand the circuit roster with an original desert course and matching environment.
-- Validate scenery extents, road-edge clearances, route-camera framing and environment mesh budgets.
-- Preserve the existing three circuits through regression tests.
+- PASSED: shared route JSON validation/generation and generated-header freshness check.
+- PASSED: North Ridge, Long Beach and Laguna Seca route-specific geometry audits.
+- PASSED: existing track/curvature and other host regression audits.
+- PASSED: clean devkitPro .3dsx and Homebrew Launcher package build.
+- Workflow: [#53262834443](https://github.com/kvaldes84/3DS/actions/runs/53262834443), tested commit `9d3b8968a9f02998937d4d6111628d5a6d2906f3`.
+- Artifacts: `ArcadeRacer-build` 18451172718; `ArcadeRacer-SD-Package` 18451801168; `PICA200-ShadowMap-Probe` 18451686543.
+- REMAINING: expand the roster with an original desert course and matching environment; validate scenery extents, road-edge clearances, camera framing and environment mesh budgets; preserve all three existing circuits through regression tests.

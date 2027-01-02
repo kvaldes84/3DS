@@ -392,7 +392,7 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Runtime model appearance, collision feel and vehicle balance remain for consolidated emulator verification.
 
 
-## Stage 7 — Tracks and environments (in progress)
+## Stage 7 — Track route pipeline implemented; content expansion in progress
 
 - Established JSON route source files for North Ridge Circuit, Long Beach 1983 and Laguna Seca 1987, preserving their current control points.
 - Added a deterministic route pipeline that validates coordinate consistency, winding, closed Catmull-Rom spline length, runtime sample spacing, self-intersections and elevation grade, then generates the C control-point header.
@@ -400,3 +400,16 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Updated the North Ridge and Laguna Seca geometry audits to read the route source files; Long Beach audit now also checks 3D/runtime coordinate consistency.
 - Integrated route generation into `make` and CI.
 - Existing circuits and environments are not yet visually/runtime revalidated after the route-data migration. A new original desert circuit and environment remain planned within this stage.
+
+
+### Stage 7 route-pipeline CI evidence
+
+- Workflow: [#53262834443](https://github.com/kvaldes84/3DS/actions/runs/53262834443)
+- Tested commit: `9d3b8968a9f02998937d4d6111628d5a6d2906f3`.
+- All three JSON route sources passed the shared validator and route-specific audits.
+- North Ridge: 3,969.3m, 7.18m maximum sample gap, 69.9m minimum radius.
+- Long Beach 1983: 3,275.0m, 2.24m maximum sample gap, 31.3m minimum radius.
+- Laguna Seca 1987: 3,058.0m, 5.56m maximum sample gap, 26.4m minimum radius, 0.123 maximum control-point grade.
+- Clean devkitPro build and package: passed.
+- Artifacts: `ArcadeRacer-build` 18451172718; `ArcadeRacer-SD-Package` 18451801168; `PICA200-ShadowMap-Probe` 18451686543 (expire 2027-01-16).
+- Existing circuit runtime regression and the planned new desert circuit/environment remain.
