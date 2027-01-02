@@ -47,4 +47,26 @@ if "npc_render_pose_valid[i]" not in contact or \
 if "update_npc_contact_shadows();" not in transform:
     raise SystemExit("NPC contact-shadow update is no longer paired with pose generation")
 
-print("NPC render-pose cache audit passed: one pose lookup per visible opponent, shared by car and contact-shadow rendering.")
+player_transform = function_body(
+    "static void update_player_car_transform(",
+    "static void update_speed_effects(",
+)
+eye = function_body(
+    "static void render_draw_eye(",
+    "void render_draw(float slider)",
+)
+draw = function_body("void render_draw(float slider)", "void render_exit(void)")
+
+if "vehicle_get_track_pose(" in player_transform:
+    raise SystemExit("Player car transform still performs a duplicate track-pose lookup")
+if "vehicle_get_track_pose(" in eye:
+    raise SystemExit("Stereo eye rendering still performs a duplicate track-pose lookup")
+if draw.count("vehicle_get_track_pose(") != 1:
+    raise SystemExit("The player track pose must be sampled exactly once per rendered frame")
+if "update_player_car_transform(player_pose_valid ? &player_pose : NULL);" not in draw:
+    raise SystemExit("Player transform does not consume the shared frame pose")
+if "render_draw_eye(target_left, -iod," not in draw or \
+   "render_draw_eye(target_right, iod," not in draw:
+    raise SystemExit("Stereo eyes do not receive the shared player pose")
+
+print("NPC/player render-pose cache audit passed: one NPC pose lookup per visible opponent, one player pose lookup per frame, shared across transforms, shadows and stereo eyes.")
