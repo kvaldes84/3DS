@@ -245,7 +245,7 @@ static void build_inland_terrain(void)
 static void build_grass_verges(void)
 {
     const float road_half = track_get_road_width() * 0.5f;
-    const float verge_inner = road_half + 1.5f;
+    const float verge_inner = road_half + 3.5f;
     const float verge_outer = road_half + 17.0f;
     const unsigned segments = (unsigned)(track_get_length() / 10.0f);
 
@@ -310,7 +310,7 @@ static void build_gravel_runoff(void)
             continue;
 
         const float outside = pose_a.curvature > 0.0f ? -1.0f : 1.0f;
-        const float inner = road_half + 1.7f;
+        const float inner = road_half + 3.5f;
         const float outer = road_half + 25.0f;
         float a[3], b[3], c[3], d[3];
 
