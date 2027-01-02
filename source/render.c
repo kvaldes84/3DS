@@ -10,6 +10,7 @@
 #include "npc.h"
 #include "environment.h"
 #include "vshader_shbin.h"
+#include "road_shbin.h"
 #include "input.h"
 #include "../assets/source/vehicles/nsx/nsx_model.h"
 
@@ -29,6 +30,14 @@ typedef struct
     float texcoord[2];
 } RenderVertex;
 
+typedef struct
+{
+    float position[3];
+    float color[4];
+    float texcoord[2];
+    float normal[3];
+} RoadVertex;
+
 static RenderVertex scene_vertices[MAX_SCENE_VERTICES];
 static size_t scene_vertex_count = 0;
 static size_t player_car_vertex_start = 0;
@@ -43,12 +52,25 @@ static bool headlights_on = false;
 static NpcColor player_car_color = NPC_COLOR_RED;
 static size_t player_shadow_vertex_start = 0;
 static size_t player_shadow_vertex_count = 0;
-static RenderVertex* track_vertex_buffer = NULL;
+static RoadVertex* track_vertex_buffer = NULL;
 static size_t track_vertex_count = 0;
 static RenderVertex* environment_vertex_buffer = NULL;
 static size_t environment_vertex_count = 0;
 static C3D_Tex asphalt_texture;
 static bool asphalt_texture_ready = false;
+static C3D_Tex asphalt_normal_texture;
+static bool asphalt_normal_texture_ready = false;
+
+static DVLB_s* road_vertex_shader = NULL;
+static shaderProgram_s road_shader_program;
+static bool road_shader_ready = false;
+static int road_projection_location = -1;
+static int road_model_view_location = -1;
+static C3D_AttrInfo road_attributes;
+static C3D_LightEnv road_light_env;
+static C3D_Light road_light;
+static C3D_LightLut road_phong_lut;
+static bool road_light_ready = false;
 
 static DVLB_s* vertex_shader = NULL;
 static shaderProgram_s shader_program;
