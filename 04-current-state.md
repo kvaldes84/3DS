@@ -333,3 +333,11 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - All existing audits and clean devkitPro build/package: passed.
 - Artifacts: `ArcadeRacer-build` 18449981314; `ArcadeRacer-SD-Package` 18449088485; `PICA200-ShadowMap-Probe` 18449552282 (expire 2027-01-16).
 - Visible barrier geometry and runtime impact feel remain pending Stage 7 and final consolidated verification.
+
+
+## Stage 4 race framework underway
+
+- Added a three-lap single-race flow with starting grid, countdown, checkpoints, lap/race timing, standings, finish and restart.
+- Added results presentation on the bottom screen.
+- The countdown holds player and opponent simulation until GO; race audio begins at GO.
+- Host race tests and CI integration are being added. Runtime flow remains pending consolidated verification.

@@ -1,0 +1,148 @@
+#include "race.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "npc.h"
+#include "track.h"
+#include "vehicle.h"
+
+static VehicleState player_state;
+static NpcState opponents[NPC_OPPONENT_COUNT];
+
+void vehicle_init(void)
+{
+    memset(&player_state, 0, sizeof(player_state));
+    player_state.lap = 1u;
+}
+
+void vehicle_set_grid_position(float distance, float lateral_offset)
+{
+    vehicle_init();
+    player_state.distance = distance;
+    player_state.lateral_offset = lateral_offset;
+}
+
+const VehicleState* vehicle_get_state(void)
+{
+    return &player_state;
+}
+
+void npc_init(void)
+{
+    memset(opponents, 0, sizeof(opponents));
+}
+
+void npc_set_grid_position(size_t index, float distance, float lateral_offset)
+{
+    if (index >= NPC_OPPONENT_COUNT)
+        return;
+    opponents[index].distance = distance;
+    opponents[index].lateral_offset = lateral_offset;
+}
+
+const NpcState* npc_get_states(void)
+{
+    return opponents;
+}
+
+size_t npc_get_count(void)
+{
+    return NPC_OPPONENT_COUNT;
+}
+
+float track_get_length(void)
+{
+    return 1000.0f;
+}
+
+static void advance_countdown(void)
+{
+    for (unsigned i = 0; i < 12u; i++)
+        race_update(0.25f);
+}
+
+static void test_starting_grid_and_countdown(void)
+{
+    assert(race_init());
+    assert(race_get_state() == RACE_STATE_COUNTDOWN);
+    assert(player_state.distance == 0.0f);
+    assert(opponents[0].distance == -6.0f);
+    assert(opponents[1].distance == -6.0f);
+    assert(opponents[6].distance == -24.0f);
+
+    const RaceSnapshot* snapshot = race_get_snapshot();
+    assert(snapshot->countdown_display == 3);
+    race_update(1.0f);
+    assert(race_get_snapshot()->countdown_display == 2);
+    race_update(1.0f);
+    assert(race_get_snapshot()->countdown_display == 1);
+    race_update(1.0f);
+    assert(race_get_state() == RACE_STATE_RUNNING);
+    assert(race_get_snapshot()->countdown_display == 0);
+    race_update(0.5f);
+    race_update(0.25f);
+    assert(race_get_snapshot()->countdown_display == -1);
+}
+
+static void test_checkpoints_lap_timing_and_finish(void)
+{
+    assert(race_init());
+    advance_countdown();
+
+    player_state.distance = 250.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_snapshot()->checkpoint == 1u);
+
+    player_state.distance = 500.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_snapshot()->checkpoint == 2u);
+
+    player_state.distance = 750.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_snapshot()->checkpoint == 3u);
+
+    player_state.distance = 1000.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_snapshot()->current_lap == 2u);
+    assert(race_get_snapshot()->last_lap_time > 0.0f);
+
+    player_state.distance = 3000.0f;
+    race_update(1.0f / 60.0f);
+    assert(race_get_state() == RACE_STATE_FINISHED);
+    assert(race_get_snapshot()->current_lap == 3u);
+    assert(race_get_snapshot()->finish_time > 0.0f);
+    assert(race_get_snapshot()->best_lap_time > 0.0f);
+}
+
+static void test_standings_and_restart(void)
+{
+    assert(race_init());
+    opponents[0].distance = 100.0f;
+    opponents[1].distance = 50.0f;
+    race_update(0.1f);
+
+    size_t count = 0u;
+    const RaceStanding* standings = race_get_standings(&count);
+    assert(count == NPC_RACER_COUNT);
+    assert(!standings[0].is_player);
+    assert(standings[0].racer_id == 1u);
+    assert(standings[0].position == 1u);
+    assert(standings[2].is_player);
+    assert(race_get_snapshot()->position == 3u);
+
+    assert(race_restart());
+    assert(race_get_state() == RACE_STATE_COUNTDOWN);
+    assert(player_state.distance == 0.0f);
+    assert(opponents[0].distance == -6.0f);
+}
+
+int main(void)
+{
+    test_starting_grid_and_countdown();
+    test_checkpoints_lap_timing_and_finish();
+    test_standings_and_restart();
+    puts("Race framework tests passed.");
+    return 0;
+}

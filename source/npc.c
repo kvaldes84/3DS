@@ -270,6 +270,23 @@ void npc_init(void)
     npc_ready = true;
 }
 
+void npc_set_grid_position(size_t index, float distance,
+                           float lateral_offset)
+{
+    if (!npc_ready || index >= NPC_OPPONENT_COUNT)
+        return;
+
+    NpcState* npc = &opponents[index];
+    npc->distance = distance;
+    npc->lateral_offset = lateral_offset;
+    npc->speed = 0.0f;
+    npc->steering = 0.0f;
+    npc->impact_lateral_speed = 0.0f;
+    npc->braking = false;
+    npc_behavior[index].mistake_clock = 5.0f + (float)index * 3.7f;
+    npc_behavior[index].mistake_remaining = 0.0f;
+}
+
 void npc_update(float delta_time)
 {
     if (!npc_ready || !isfinite(delta_time) ||

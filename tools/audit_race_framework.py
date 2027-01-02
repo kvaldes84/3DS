@@ -1,0 +1,41 @@
+from pathlib import Path
+
+race = Path("source/race.c").read_text(encoding="utf-8")
+race_h = Path("source/race.h").read_text(encoding="utf-8")
+game = Path("source/game.c").read_text(encoding="utf-8")
+hud = Path("source/hud.c").read_text(encoding="utf-8")
+npc = Path("source/npc.c").read_text(encoding="utf-8")
+vehicle = Path("source/vehicle.c").read_text(encoding="utf-8")
+
+for token in (
+    "RACE_COUNTDOWN_SECONDS",
+    "checkpoint_fractions",
+    "process_checkpoints",
+    "RACE_TOTAL_LAPS",
+    "update_standings",
+    "RACE_STATE_FINISHED",
+    "race_restart",
+):
+    if token not in race:
+        raise SystemExit(f"Race manager is missing {token}")
+
+for token in (
+    "GAME_STATE_COUNTDOWN",
+    "GAME_STATE_RESULTS",
+    "race_init()",
+    "race_update(",
+    "race_restart()",
+    "audio_start_race()",
+    "audio_stop_race()",
+):
+    if token not in game:
+        raise SystemExit(f"Game flow is missing {token}")
+
+if "RACE RESULTS" not in hud or "countdown_display" not in hud:
+    raise SystemExit("Countdown or results presentation is missing")
+if "npc_set_grid_position" not in npc or "vehicle_set_grid_position" not in vehicle:
+    raise SystemExit("Explicit starting-grid APIs are missing")
+if "malloc(" in race or "linearAlloc(" in race:
+    raise SystemExit("Race update must not allocate memory per frame")
+
+print("Race framework audit passed: grid, countdown, checkpoints, timing, standings, finish and restart are integrated.")

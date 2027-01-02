@@ -67,6 +67,13 @@ void vehicle_init(void)
     player_vehicle.handbrake_active = false;
 }
 
+void vehicle_set_grid_position(float distance, float lateral_offset)
+{
+    vehicle_init();
+    player_vehicle.distance = distance;
+    player_vehicle.lateral_offset = lateral_offset;
+}
+
 void vehicle_update(const InputState* input, float delta_time)
 {
     if (input == NULL || !isfinite(delta_time) ||

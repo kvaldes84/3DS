@@ -26,6 +26,7 @@ typedef struct
 } VehicleState;
 
 void vehicle_init(void);
+void vehicle_set_grid_position(float distance, float lateral_offset);
 void vehicle_update(const InputState* input, float delta_time);
 const VehicleState* vehicle_get_state(void);
 bool vehicle_get_track_pose(TrackPose* pose);

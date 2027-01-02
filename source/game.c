@@ -11,6 +11,7 @@
 #include "input.h"
 #include "menu.h"
 #include "npc.h"
+#include "race.h"
 #include "render.h"
 #include "track.h"
 #include "vehicle.h"
@@ -69,15 +70,15 @@ bool game_init(void)
     }
 
     render_set_player_color(selected_color);
-    vehicle_init();
-    npc_init();
+    if (!race_init())
+    {
+        game_state = GAME_STATE_EXITING;
+        return false;
+    }
     npc_initialized = true;
     collision_init();
 
-    if (audio_ready)
-        audio_start_race();
-
-    game_state = GAME_STATE_RACING;
+    game_state = GAME_STATE_COUNTDOWN;
     return true;
 }
 
@@ -85,13 +86,48 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
 {
     if (game_state == GAME_STATE_EXITING ||
         game_state == GAME_STATE_MENU ||
-        game_state == GAME_STATE_LOADING ||
-        game_state == GAME_STATE_RESULTS)
+        game_state == GAME_STATE_LOADING)
         return 0u;
 
     if ((keys_down & KEY_START) != 0u)
     {
         game_state = GAME_STATE_EXITING;
+        return 0u;
+    }
+
+    input_update();
+
+    if (!isfinite(frame_delta) || frame_delta <= 0.0f)
+        return 0u;
+    if (frame_delta > GAME_MAX_FRAME_DELTA)
+        frame_delta = GAME_MAX_FRAME_DELTA;
+
+    if (game_state == GAME_STATE_COUNTDOWN)
+    {
+        race_update(frame_delta);
+        if (race_get_state() == RACE_STATE_RUNNING)
+        {
+            game_state = GAME_STATE_RACING;
+            if (audio_ready)
+                audio_start_race();
+        }
+        return 0u;
+    }
+
+    if (game_state == GAME_STATE_RESULTS)
+    {
+        if ((keys_down & KEY_A) != 0u && race_restart())
+        {
+            collision_init();
+            simulation_accumulator = 0.0f;
+            hud_set_paused(false);
+            if (audio_ready)
+            {
+                audio_stop_race();
+                audio_set_paused(false);
+            }
+            game_state = GAME_STATE_COUNTDOWN;
+        }
         return 0u;
     }
 
@@ -105,14 +141,8 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
         simulation_accumulator = 0.0f;
     }
 
-    input_update();
-
-    if (game_state != GAME_STATE_RACING ||
-        !isfinite(frame_delta) || frame_delta <= 0.0f)
+    if (game_state != GAME_STATE_RACING)
         return 0u;
-
-    if (frame_delta > GAME_MAX_FRAME_DELTA)
-        frame_delta = GAME_MAX_FRAME_DELTA;
 
     simulation_accumulator += frame_delta;
     unsigned simulation_steps = 0u;
@@ -129,8 +159,18 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
                 &collision_intensity, &collision_pan) && audio_ready)
             audio_play_collision(collision_intensity, collision_pan);
 
+        race_update(GAME_FIXED_STEP);
         simulation_accumulator -= GAME_FIXED_STEP;
         simulation_steps++;
+
+        if (race_get_state() == RACE_STATE_FINISHED)
+        {
+            game_state = GAME_STATE_RESULTS;
+            simulation_accumulator = 0.0f;
+            if (audio_ready)
+                audio_stop_race();
+            break;
+        }
     }
 
     TrackPose camera_pose;
@@ -138,7 +178,7 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
         camera_update(camera_pose.position, camera_pose.forward,
                       vehicle_get_state()->speed, frame_delta);
 
-    if (audio_ready)
+    if (audio_ready && game_state == GAME_STATE_RACING)
         audio_update(vehicle_get_state(), npc_get_states(), npc_get_count());
 
     return simulation_steps;
@@ -146,8 +186,10 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
 
 void game_draw(float slider)
 {
-    if (game_state != GAME_STATE_RACING &&
-        game_state != GAME_STATE_PAUSED)
+    if (game_state != GAME_STATE_COUNTDOWN &&
+        game_state != GAME_STATE_RACING &&
+        game_state != GAME_STATE_PAUSED &&
+        game_state != GAME_STATE_RESULTS)
         return;
 
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
@@ -158,6 +200,8 @@ void game_draw(float slider)
 
 void game_exit(void)
 {
+    race_exit();
+
     if (npc_initialized)
     {
         collision_exit();
@@ -189,8 +233,10 @@ void game_exit(void)
 
 bool game_is_running(void)
 {
-    return game_state == GAME_STATE_RACING ||
-           game_state == GAME_STATE_PAUSED;
+    return game_state == GAME_STATE_COUNTDOWN ||
+           game_state == GAME_STATE_RACING ||
+           game_state == GAME_STATE_PAUSED ||
+           game_state == GAME_STATE_RESULTS;
 }
 
 GameState game_get_state(void)
