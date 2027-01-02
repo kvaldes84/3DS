@@ -7,7 +7,10 @@
 
 #define SAVE_TRACK_COUNT 5u
 #define SAVE_VEHICLE_COUNT 4u
-#define SAVE_PAINT_COUNT 6u
+#define SAVE_PAINT_COUNT 8u
+#define SAVE_PAINT_STARTER_COUNT 6u
+#define SAVE_PAINT_CHAMPIONSHIP_GOLD 6u
+#define SAVE_PAINT_DRIFT_CYAN 7u
 
 #ifdef SAVE_TEST
 #define SAVE_DATA_PATH "/tmp/arcaderacer-save-test.dat"
@@ -112,6 +115,7 @@ bool save_is_vehicle_unlocked(unsigned vehicle);
 bool save_unlock_vehicle(unsigned vehicle);
 bool save_is_paint_unlocked(unsigned vehicle, unsigned paint);
 bool save_unlock_paint(unsigned vehicle, unsigned paint);
+bool save_unlock_paint_all(unsigned paint);
 bool save_set_selection(unsigned vehicle, unsigned paint);
 
 #endif
