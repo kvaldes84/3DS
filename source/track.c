@@ -133,6 +133,7 @@ static const TrackDefinition silverpine_pass_circuit =
 static const TrackDefinition* active_track = &north_ridge_circuit;
 static bool active_track_is_long_beach = false;
 static bool active_track_is_desert = false;
+static bool active_track_is_mountain = false;
 static bool active_track_has_elevation = false;
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
@@ -221,19 +222,74 @@ float track_ground_height(float x, float z)
 
         float nearest_distance_squared = 1.0e30f;
         float nearest_height = 0.0f;
-        for (size_t i = 0; i < ground_probe_count; i++)
+        if (active_track_is_mountain)
         {
-            const float dx = x - ground_probe_x[i];
-            const float dz = z - ground_probe_z[i];
-            const float distance_squared = dx * dx + dz * dz;
-            if (distance_squared < nearest_distance_squared)
+            /* Project onto the nearest cached route segment and interpolate
+               its elevation. Nearest-point sampling alone creates visible
+               height steps between the 96 coarse probes on steep terrain. */
+            for (size_t i = 0; i < ground_probe_count; i++)
             {
-                nearest_distance_squared = distance_squared;
-                nearest_height = ground_probe_y[i];
+                const size_t next = (i + 1u) % ground_probe_count;
+                const float segment_x =
+                    ground_probe_x[next] - ground_probe_x[i];
+                const float segment_z =
+                    ground_probe_z[next] - ground_probe_z[i];
+                const float segment_length_squared =
+                    segment_x * segment_x + segment_z * segment_z;
+                if (segment_length_squared < 0.0001f)
+                    continue;
+
+                const float relative_x = x - ground_probe_x[i];
+                const float relative_z = z - ground_probe_z[i];
+                const float projection = fminf(fmaxf(
+                    (relative_x * segment_x + relative_z * segment_z) /
+                        segment_length_squared,
+                    0.0f), 1.0f);
+                const float closest_x =
+                    ground_probe_x[i] + segment_x * projection;
+                const float closest_z =
+                    ground_probe_z[i] + segment_z * projection;
+                const float dx = x - closest_x;
+                const float dz = z - closest_z;
+                const float distance_squared = dx * dx + dz * dz;
+                if (distance_squared < nearest_distance_squared)
+                {
+                    nearest_distance_squared = distance_squared;
+                    nearest_height = ground_probe_y[i] +
+                        (ground_probe_y[next] - ground_probe_y[i]) *
+                            projection;
+                }
+            }
+        }
+        else
+        {
+            for (size_t i = 0; i < ground_probe_count; i++)
+            {
+                const float dx = x - ground_probe_x[i];
+                const float dz = z - ground_probe_z[i];
+                const float distance_squared = dx * dx + dz * dz;
+                if (distance_squared < nearest_distance_squared)
+                {
+                    nearest_distance_squared = distance_squared;
+                    nearest_height = ground_probe_y[i];
+                }
             }
         }
 
         const float distance = sqrtf(nearest_distance_squared);
+        if (active_track_is_mountain)
+        {
+            const float mountain_rise = fminf(
+                fmaxf(distance - 8.0f, 0.0f) * 0.115f, 58.0f);
+            const float mountain_blend = fminf(
+                fmaxf((distance - 8.0f) / 145.0f, 0.0f), 1.0f);
+            const float terrain_ridges = mountain_blend *
+                (4.8f * sinf(x * 0.0040f) * cosf(z * 0.0047f) +
+                 2.8f * sinf((x + z) * 0.0055f) +
+                 1.8f * cosf((x - 1.3f * z) * 0.0038f));
+            return nearest_height + mountain_rise + terrain_ridges;
+        }
+
         if (active_track_is_desert)
         {
             const float hill_rise = fminf(
@@ -593,9 +649,10 @@ bool track_select(const char* track_id)
 
     active_track_is_long_beach = active_track == &long_beach_circuit;
     active_track_is_desert = active_track == &mesa_run_circuit;
+    active_track_is_mountain = active_track == &silverpine_pass_circuit;
     active_track_has_elevation = active_track == &laguna_seca_circuit ||
                                  active_track_is_desert ||
-                                 active_track == &silverpine_pass_circuit;
+                                 active_track_is_mountain;
     return true;
 }
 

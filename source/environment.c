@@ -2059,6 +2059,63 @@ static void build_laguna_scrub_and_rocks(void)
     }
 }
 
+static void add_silverpine_rock_outcrop(
+    const TrackPose* pose, float half_lateral, float half_forward,
+    float height, float shade)
+{
+    static const float radius_variation[6] =
+        { 1.00f, 0.86f, 1.10f, 0.91f, 1.08f, 0.89f };
+    static const float height_variation[6] =
+        { 0.91f, 1.05f, 0.86f, 1.10f, 0.94f, 1.02f };
+    float base[6][3];
+    float upper[6][3];
+    float peak[3];
+
+    for (unsigned slice = 0u; slice < 6u; slice++)
+    {
+        const float angle = (float)slice * 1.0471975512f;
+        const float cosine = cosf(angle);
+        const float sine = sinf(angle);
+        const float radius = radius_variation[slice];
+        point_on_ground_pose(
+            pose, cosine * half_lateral * radius, 0.05f,
+            sine * half_forward * radius, base[slice]);
+        point_on_ground_pose(
+            pose, cosine * half_lateral * 0.58f * radius,
+            height * 0.54f * height_variation[slice],
+            sine * half_forward * 0.58f * radius, upper[slice]);
+    }
+    point_on_ground_pose(pose, 0.0f, height, 0.0f, peak);
+
+    const float dark_red = 0.29f + shade;
+    const float dark_green = 0.32f + shade;
+    const float dark_blue = 0.36f + shade;
+    const float light_red = 0.39f + shade;
+    const float light_green = 0.42f + shade;
+    const float light_blue = 0.45f + shade;
+
+    for (unsigned slice = 0u; slice < 6u; slice++)
+    {
+        const unsigned next = (slice + 1u) % 6u;
+        add_triangle(base[slice], base[next], upper[next],
+                     dark_red, dark_green, dark_blue);
+        add_triangle(base[slice], upper[next], upper[slice],
+                     light_red * 0.88f, light_green * 0.88f,
+                     light_blue * 0.88f);
+        add_triangle(upper[slice], upper[next], peak,
+                     light_red, light_green, light_blue);
+    }
+
+    if (height >= 3.0f)
+    {
+        register_shadow_caster(
+            pose->position[0],
+            track_ground_height(pose->position[0], pose->position[2]) + 0.05f,
+            pose->position[2], height, fmaxf(half_lateral, half_forward),
+            0.15f);
+    }
+}
+
 static void build_silverpine_rock_faces(void)
 {
     const unsigned count = (unsigned)(track_get_length() / 42.0f);
@@ -2076,19 +2133,76 @@ static void build_silverpine_rock_faces(void)
         {
             const float side = (float)side_index;
             TrackPose rock_pose;
-            const float offset = road_half + 18.0f +
-                (float)((i * 7u + (unsigned)(side_index + 1)) % 5u) * 4.0f;
+            const float offset = road_half + 28.0f +
+                (float)((i * 7u + (unsigned)(side_index + 1)) % 5u) * 3.0f;
             if (!track_sample(distance, side * offset, &rock_pose))
                 continue;
 
-            const float half_lateral = 1.8f + (float)(i % 3u) * 0.65f;
-            const float half_forward = 2.2f + (float)((i + 1u) % 3u) * 0.7f;
-            const float height = 2.4f + (float)((i * 3u) % 5u) * 1.15f;
-            const float shade = (float)(i % 4u) * 0.025f;
-            add_box(&rock_pose, 0.0f, 0.0f,
-                    half_lateral, half_forward, height,
-                    0.34f + shade, 0.38f + shade,
-                    0.43f + shade);
+            const float half_lateral = 1.9f + (float)(i % 3u) * 0.70f;
+            const float half_forward = 2.5f + (float)((i + 1u) % 3u) * 0.75f;
+            const float height = 3.0f + (float)((i * 3u) % 5u) * 1.10f;
+            const float shade = (float)(i % 4u) * 0.022f;
+            add_silverpine_rock_outcrop(
+                &rock_pose, half_lateral, half_forward, height, shade);
+        }
+    }
+}
+
+static void build_silverpine_mountain_backdrop(void)
+{
+    static const float ridge_colors[4][3] =
+    {
+        { 0.23f, 0.30f, 0.34f },
+        { 0.30f, 0.35f, 0.37f },
+        { 0.22f, 0.29f, 0.27f },
+        { 0.34f, 0.38f, 0.40f }
+    };
+    const unsigned segments = 14u;
+
+    for (unsigned ridge = 0u; ridge < 4u; ridge++)
+    {
+        for (unsigned segment = 0u; segment < segments; segment++)
+        {
+            const float t0 = (float)segment / (float)segments;
+            const float t1 = (float)(segment + 1u) / (float)segments;
+            const float tm = (t0 + t1) * 0.5f;
+            float a[3], b[3], peak[3];
+
+            if (ridge < 2u)
+            {
+                const float x0 = -760.0f + 1520.0f * t0;
+                const float x1 = -760.0f + 1520.0f * t1;
+                const float xm = -760.0f + 1520.0f * tm;
+                const float base_z = ridge == 0u ? 610.0f : -610.0f;
+                const float peak_z = base_z +
+                    (ridge == 0u ? 1.0f : -1.0f) *
+                    (70.0f + (float)((segment + ridge) % 3u) * 18.0f);
+                terrain_point(x0, base_z, 0.0f, a);
+                terrain_point(x1, base_z, 0.0f, b);
+                terrain_point(xm, peak_z,
+                              42.0f + (float)((segment * 3u) % 5u) * 8.0f,
+                              peak);
+            }
+            else
+            {
+                const float z0 = -560.0f + 1120.0f * t0;
+                const float z1 = -560.0f + 1120.0f * t1;
+                const float zm = -560.0f + 1120.0f * tm;
+                const float base_x = ridge == 2u ? -690.0f : 690.0f;
+                const float peak_x = base_x +
+                    (ridge == 2u ? -1.0f : 1.0f) *
+                    (70.0f + (float)((segment + ridge) % 3u) * 18.0f);
+                terrain_point(base_x, z0, 0.0f, a);
+                terrain_point(base_x, z1, 0.0f, b);
+                terrain_point(peak_x, zm,
+                              38.0f + (float)((segment * 5u) % 5u) * 8.0f,
+                              peak);
+            }
+
+            add_triangle(a, peak, b,
+                         ridge_colors[ridge][0],
+                         ridge_colors[ridge][1],
+                         ridge_colors[ridge][2]);
         }
     }
 }
@@ -2382,6 +2496,7 @@ bool environment_init(void)
         build_gravel_runoff();
         environment_ground_vertex_count = environment_vertex_count;
         build_safety_barriers();
+        build_silverpine_mountain_backdrop();
         build_woodland();
         build_silverpine_rock_faces();
         build_pit_lane_and_paddock();
