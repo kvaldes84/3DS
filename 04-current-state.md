@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: visual/higher-resolution-road-lightmap
-- Current PR: [#30 — Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/30)
+- Active implementation branch: visual/higher-resolution-road-lightmap-v2
+- Current PR: [#32 — Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/32)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -84,7 +84,7 @@ The active draft sequence is:
 13. PR #24 — [Add track-aligned road lightmap to the bump-mapped surface](https://github.com/kvaldes84/3DS/pull/24)
 14. PR #26 — [Add distance-based NSX LOD for opponent cars](https://github.com/kvaldes84/3DS/pull/26)
 15. PR #29 — [Improve rival pace and fade race audio on shutdown](https://github.com/kvaldes84/3DS/pull/29)
-16. PR #31 — [Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/31)
+16. PR #32 — [Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/32)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
@@ -99,7 +99,8 @@ The current feature stack has successful clean builds and geometry audits:
 - PR #24: [run #53229486339](https://github.com/kvaldes84/3DS/actions/runs/53229486339).
 - PR #26: [run #53230455098](https://github.com/kvaldes84/3DS/actions/runs/53230455098).
 - PR #29: [run #53231135093](https://github.com/kvaldes84/3DS/actions/runs/53231135093).
-- PR #30: [run #53231167842](https://github.com/kvaldes84/3DS/actions/runs/53231167842).
+- PR #30: [run #53231167842](https://github.com/kvaldes84/3DS/actions/runs/53231167842), successful before the state-document update.
+- PR #32 carries the same lightmap change with the corrected project-state document; its latest checks are tracked on the PR.
 
 Earlier PRs #9–#13 also passed their recorded CI builds.
 
@@ -107,7 +108,7 @@ Latest PR #29 artifacts (run #53231135093):
 - ArcadeRacer-build, artifact ID 18437903839.
 - ArcadeRacer-SD-Package, artifact ID 18437729377.
 
-PR #30 artifacts (run #53231167842, prior to the state-document update):
+PR #30 artifacts (run #53231167842, prior to the state-document update and superseded by PR #32):
 - ArcadeRacer-build, artifact ID 18437269469.
 - ArcadeRacer-SD-Package, artifact ID 18437744275.
 - Both PR #30 artifacts expire 2027-01-16.
