@@ -100,6 +100,13 @@ static bool game_load_track(const char* track_id)
         return false;
     (void)snprintf(active_track_id, sizeof(active_track_id), "%s",
                    track_id);
+    if (audio_ready)
+    {
+        const unsigned track_index = game_find_track_index(track_id);
+        const unsigned theme_index =
+            (track_index + (unsigned)active_mode * 2u) % 3u;
+        audio_prepare_race_theme(theme_index);
+    }
     if (!environment_state_init(active_environment_preset))
         return false;
 
