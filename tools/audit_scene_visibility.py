@@ -20,10 +20,16 @@ for token in (
         raise SystemExit(f"Required world/car draw path is missing: {token}")
 
 eye = source[source.index("static void render_draw_eye"):source.index("bool render_init")]
-no_fog = eye.find("C3D_FogGasMode(GPU_NO_FOG")
+reset = source[source.index("static void render_restore_scene_state"):source.index("static void render_draw_eye")]
 road = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count)")
 world = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count)")
-if no_fog < 0 or road < 0 or world < 0 or no_fog > road or no_fog > world:
-    raise SystemExit("No-fog state is not established before road and world rendering")
+reset_before_road = eye.find("render_restore_scene_state();")
+reset_after_road = eye.find("render_restore_scene_state();", road)
+if "C3D_FogGasMode(GPU_NO_FOG" not in reset or \
+   "C3D_FogLutBind(NULL);" not in reset or \
+   "C3D_FragOpMode(GPU_FRAGOPMODE_GL);" not in reset or \
+   reset_before_road < 0 or road < 0 or world < 0 or \
+   reset_before_road > road or reset_after_road < road or reset_after_road > world:
+    raise SystemExit("Explicit no-fog and clean PICA state are not established before world rendering")
 
 print("Scene visibility audit passed: fog is disabled before all scene draws and environment/player/NPC draw paths remain present.")
