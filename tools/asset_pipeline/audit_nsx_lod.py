@@ -27,7 +27,7 @@ def read_define(source: str, name: str) -> int:
 
 
 def array_body(source: str, declaration: str) -> str:
-    match = re.search(declaration + r"\s*=\s*\{(.*?)^\};",
+    match = re.search(declaration + r"\s*=\s*\{(.*?)\};",
                       source, re.S | re.M)
     if not match:
         fail("could not parse " + declaration)
