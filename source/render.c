@@ -101,8 +101,8 @@ static size_t player_car_index_count = 0u;
 static size_t player_car_lod_index_count = 0u;
 static size_t player_car_lod_vertex_count = 0u;
 static uint16_t* nsx_index_buffer = NULL;
-static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
-static RenderVertex npc_lod_local_vertices[NPC_COLOR_COUNT][NSX_LOD_VERTEX_COUNT];
+static RenderVertex npc_local_vertices[NPC_TRAFFIC_COLOR_COUNT][NSX_VERTEX_COUNT];
+static RenderVertex npc_lod_local_vertices[NPC_TRAFFIC_COLOR_COUNT][NSX_LOD_VERTEX_COUNT];
 static uint8_t npc_lod_vertex_part[NSX_LOD_VERTEX_COUNT];
 static bool npc_lod_active[NPC_OPPONENT_COUNT];
 static bool npc_render_buffers_initialized = false;
@@ -688,14 +688,16 @@ static bool build_vertex_part_map(
 
 static void build_player_model_local_vertices(void)
 {
-    static const float palette[NPC_COLOR_COUNT][3] =
+    static const float palette[NPC_TRAFFIC_COLOR_COUNT][3] =
     {
         { 190.0f / 255.0f, 8.0f / 255.0f, 16.0f / 255.0f },
         { 232.0f / 255.0f, 174.0f / 255.0f, 20.0f / 255.0f },
         { 18.0f / 255.0f, 70.0f / 255.0f, 176.0f / 255.0f },
         { 18.0f / 255.0f, 20.0f / 255.0f, 24.0f / 255.0f },
         { 224.0f / 255.0f, 228.0f / 255.0f, 232.0f / 255.0f },
-        { 96.0f / 255.0f, 54.0f / 255.0f, 151.0f / 255.0f }
+        { 96.0f / 255.0f, 54.0f / 255.0f, 151.0f / 255.0f },
+        { 236.0f / 255.0f, 158.0f / 255.0f, 42.0f / 255.0f },
+        { 32.0f / 255.0f, 178.0f / 255.0f, 190.0f / 255.0f }
     };
 
     if (player_car_mesh == NULL)
@@ -908,7 +910,7 @@ static bool build_player_car(void)
 
 static void build_npc_color_variants(void)
 {
-    static const float palette[NPC_COLOR_COUNT][3] =
+    static const float palette[NPC_TRAFFIC_COLOR_COUNT][3] =
     {
         { 190.0f / 255.0f, 8.0f / 255.0f, 16.0f / 255.0f },
         { 232.0f / 255.0f, 174.0f / 255.0f, 20.0f / 255.0f },
@@ -924,7 +926,7 @@ static void build_npc_color_variants(void)
             nsx_parts, NSX_PART_COUNT, NSX_VERTEX_COUNT))
         return;
 
-    for (unsigned color = 0u; color < NPC_COLOR_COUNT; color++)
+    for (unsigned color = 0u; color < NPC_TRAFFIC_COLOR_COUNT; color++)
     {
         for (size_t i = 0u; i < NSX_VERTEX_COUNT; i++)
         {
@@ -977,7 +979,7 @@ static void build_npc_color_variants(void)
 
 static void build_npc_lod_color_variants(void)
 {
-    static const float palette[NPC_COLOR_COUNT][3] =
+    static const float palette[NPC_TRAFFIC_COLOR_COUNT][3] =
     {
         { 190.0f / 255.0f, 8.0f / 255.0f, 16.0f / 255.0f },
         { 232.0f / 255.0f, 174.0f / 255.0f, 20.0f / 255.0f },
@@ -995,7 +997,7 @@ static void build_npc_lod_color_variants(void)
             npc_lod_vertex_part[i] = (uint8_t)part;
     }
 
-    for (unsigned color = 0; color < NPC_COLOR_COUNT; color++)
+    for (unsigned color = 0; color < NPC_TRAFFIC_COLOR_COUNT; color++)
     {
         for (size_t i = 0; i < NSX_LOD_VERTEX_COUNT; i++)
         {
@@ -1218,7 +1220,7 @@ static void initialize_npc_render_attributes(const NpcState* states)
     for (size_t npc_index = 0; npc_index < NPC_OPPONENT_COUNT; npc_index++)
     {
         unsigned color = (unsigned)states[npc_index].color;
-        if (color >= NPC_COLOR_COUNT)
+        if (color >= NPC_TRAFFIC_COLOR_COUNT)
             color = NPC_COLOR_RED;
 
         RenderVertex* full_output = npc_vertex_buffer +
@@ -2691,7 +2693,7 @@ bool render_init(void)
 
 void render_set_player_color(NpcColor color)
 {
-    if ((unsigned)color < NPC_COLOR_COUNT && player_car_color != color)
+    if ((unsigned)color < NPC_TRAFFIC_COLOR_COUNT && player_car_color != color)
     {
         player_car_color = color;
         player_vertex_attributes_dirty = true;
