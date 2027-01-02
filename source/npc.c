@@ -6,8 +6,6 @@
 #include "track.h"
 #include "vehicle.h"
 
-#define NPC_LOOKAHEAD_BASE 15.0f
-#define NPC_LOOKAHEAD_SPEED_SCALE 0.58f
 #define NPC_LATERAL_LIMIT 3.85f
 #define NPC_LANE_CHANGE_RATE 2.0f
 #define NPC_PASSING_GAP 13.0f
@@ -98,24 +96,37 @@ static float calculate_target_speed(size_t index, float distance,
                                     float lateral, float speed)
 {
     const NpcTuning* tuning = &npc_tuning[index];
-    const float lookahead = NPC_LOOKAHEAD_BASE +
-        speed * NPC_LOOKAHEAD_SPEED_SCALE;
-    TrackPose lookahead_pose;
+    /* Sample the upcoming road at several distances. The safe speed at
+       the current point includes the braking distance, so the cars slow
+       before a corner rather than reacting only when already in it. */
+    static const float lookahead_distances[] =
+        { 4.0f, 12.0f, 24.0f, 40.0f, 58.0f };
     float target_speed = tuning->max_speed;
 
-    if (track_sample(distance + lookahead, lateral, &lookahead_pose))
+    for (size_t sample = 0;
+         sample < sizeof(lookahead_distances) / sizeof(lookahead_distances[0]);
+         sample++)
     {
+        const float ahead = lookahead_distances[sample];
+        TrackPose lookahead_pose;
+        if (!track_sample(distance + ahead, lateral, &lookahead_pose))
+            continue;
+
         const float curvature = fabsf(lookahead_pose.curvature);
-        if (curvature > 0.0005f)
-        {
-            const float curve_speed = sqrtf(
-                tuning->lateral_acceleration / curvature);
-            if (curve_speed < target_speed)
-                target_speed = curve_speed;
-        }
+        if (curvature <= 0.0005f)
+            continue;
+
+        const float curve_speed = sqrtf(
+            tuning->lateral_acceleration / curvature);
+        const float braking_speed = sqrtf(
+            curve_speed * curve_speed + 2.0f * tuning->braking *
+            fmaxf(0.0f, ahead - 3.0f));
+        if (braking_speed < target_speed)
+            target_speed = braking_speed;
     }
 
-    return clampf(target_speed, 12.0f, tuning->max_speed);
+    (void)speed;
+    return clampf(target_speed, 10.0f, tuning->max_speed);
 }
 
 static float choose_target_lane(size_t index, float distance,
@@ -180,6 +191,45 @@ static float choose_target_lane(size_t index, float distance,
     return clampf(target, -NPC_LATERAL_LIMIT, NPC_LATERAL_LIMIT);
 }
 
+static void apply_following_limit(size_t index, float target_lane,
+                                 float* speed_limit)
+{
+    const NpcState* self = &opponents[index];
+    float nearest_gap = 1000.0f;
+    float lead_speed = npc_tuning[index].max_speed;
+
+    const VehicleState* player = vehicle_get_state();
+    const float player_gap = player->distance - self->distance;
+    if (player_gap > 0.0f && player_gap < nearest_gap &&
+        fabsf(player->lateral_offset - target_lane) < 2.45f)
+    {
+        nearest_gap = player_gap;
+        lead_speed = player->speed;
+    }
+
+    for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
+    {
+        if (i == index)
+            continue;
+        const float gap = opponents[i].distance - self->distance;
+        if (gap > 0.0f && gap < nearest_gap &&
+            fabsf(opponents[i].lateral_offset - target_lane) < 2.45f)
+        {
+            nearest_gap = gap;
+            lead_speed = opponents[i].speed;
+        }
+    }
+
+    if (nearest_gap < 1000.0f)
+    {
+        const float desired_gap = 4.5f + self->speed * 0.36f;
+        const float correction = (nearest_gap - desired_gap) * 1.15f;
+        const float safe_speed = fmaxf(0.0f, lead_speed + correction);
+        if (safe_speed < *speed_limit)
+            *speed_limit = safe_speed;
+    }
+}
+
 void npc_init(void)
 {
     memset(opponents, 0, sizeof(opponents));
@@ -227,6 +277,7 @@ void npc_update(float delta_time)
         target_lanes[i] = choose_target_lane(
             i, opponents[i].distance, opponents[i].lateral_offset,
             curvature, &target_speeds[i]);
+        apply_following_limit(i, target_lanes[i], &target_speeds[i]);
     }
 
     for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
