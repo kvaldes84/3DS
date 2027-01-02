@@ -1826,8 +1826,20 @@ bool render_init(void)
 
     const EnvironmentVertex* environment_mesh = environment_get_vertices();
     environment_vertex_count = environment_get_vertex_count();
-    if (environment_mesh == NULL || environment_vertex_count == 0)
+    const TrackVertex* track_mesh = track_get_vertices();
+    track_vertex_count = track_get_vertex_count();
+    if (environment_mesh == NULL || environment_vertex_count == 0u ||
+        track_mesh == NULL || track_vertex_count == 0u ||
+        (track_vertex_count % 3u) != 0u)
         return false;
+
+    /* Build one global static map from the registered environment casters.
+       Bake it into terrain first; the temporary map is kept until road
+       vertices have also sampled it. */
+    if (build_static_scene_shadow_map(
+            track_mesh, track_vertex_count,
+            environment_mesh, environment_vertex_count))
+        environment_bake_ground_shadows(sample_static_shadow_strength);
 
     environment_vertex_buffer = (RenderVertex*)linearAlloc(
         environment_vertex_count * sizeof(RenderVertex));
@@ -1837,23 +1849,17 @@ bool render_init(void)
     for (size_t i = 0; i < environment_vertex_count; i++)
     {
         memcpy(environment_vertex_buffer[i].position,
-               environment_mesh[i].position, sizeof(environment_mesh[i].position));
+               environment_mesh[i].position,
+               sizeof(environment_mesh[i].position));
         memcpy(environment_vertex_buffer[i].color,
-               environment_mesh[i].color, sizeof(environment_mesh[i].color));
+               environment_mesh[i].color,
+               sizeof(environment_mesh[i].color));
         environment_vertex_buffer[i].texcoord[0] = 0.0f;
         environment_vertex_buffer[i].texcoord[1] = 0.0f;
     }
     GSPGPU_FlushDataCache(
         environment_vertex_buffer,
         (u32)(environment_vertex_count * sizeof(RenderVertex)));
-
-    const TrackVertex* track_mesh = track_get_vertices();
-    track_vertex_count = track_get_vertex_count();
-    if (track_mesh == NULL || track_vertex_count == 0)
-        return false;
-
-    if ((track_vertex_count % 3u) != 0u)
-        return false;
 
     track_vertex_buffer = (RoadVertex*)linearAlloc(
         track_vertex_count * sizeof(RoadVertex));
@@ -1922,9 +1928,9 @@ bool render_init(void)
                    sizeof(output->texcoord));
 
             const float across = fabsf(
-                source->lightmap_texcoord[0] - 0.5f) * 2.0f;
+                source->track_uv[0] - 0.5f) * 2.0f;
             const float along = fminf(fmaxf(
-                source->lightmap_texcoord[1], 0.0f), 1.0f);
+                source->track_uv[1], 0.0f), 1.0f);
             const float row = along * (float)(ROAD_LIGHTMAP_HEIGHT - 1u);
             const unsigned row0 = (unsigned)row;
             const unsigned row1 = row0 + 1u < ROAD_LIGHTMAP_HEIGHT
@@ -1937,9 +1943,12 @@ bool render_init(void)
                 0.015f * sinf(along * 6.28318530718f * 8.0f);
             const float illumination = fminf(fmaxf(
                 edge * curve * subtle, 0.72f), 1.0f);
-            output->color[0] *= illumination;
-            output->color[1] *= illumination;
-            output->color[2] *= illumination;
+            const float static_shadow = sample_static_shadow_strength(
+                source->position);
+            const float shadow_illumination = 1.0f - static_shadow;
+            output->color[0] *= illumination * shadow_illumination;
+            output->color[1] *= illumination * shadow_illumination;
+            output->color[2] *= illumination * shadow_illumination;
 
             output->normal[0] = nx;
             output->normal[1] = ny;
@@ -1950,6 +1959,13 @@ bool render_init(void)
     GSPGPU_FlushDataCache(
         track_vertex_buffer,
         (u32)(track_vertex_count * sizeof(RoadVertex)));
+
+    if (static_shadow_texture_ready)
+    {
+        C3D_TexDelete(&static_shadow_texture);
+        static_shadow_texture_ready = false;
+        static_shadow_projection.ready = false;
+    }
 
     if (!C3D_TexInit(&asphalt_texture, 128, 128, GPU_RGB565))
         return false;
