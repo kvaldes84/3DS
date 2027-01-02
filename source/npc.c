@@ -20,17 +20,24 @@ typedef struct
     float braking;
     float lateral_acceleration;
     float preferred_lane;
+    float pace_variation;
+    float pace_phase;
 } NpcTuning;
 
+/* Pace classes are calibrated against the player's 45 m/s speed cap.
+   One lead rival is a near-equal benchmark; the midfield and rear pack
+   are progressively slower, so clean driving can gain positions without
+   relying on catch-up boosts or changing player physics. Small, deterministic
+   pace variation gives each rival a less mechanical rhythm. */
 static const NpcTuning npc_tuning[NPC_OPPONENT_COUNT] =
 {
-    { 44.5f, 18.0f, 27.0f, 13.0f, -2.55f },
-    { 45.2f, 17.4f, 26.0f, 12.5f,  2.55f },
-    { 45.8f, 18.5f, 28.0f, 13.5f, -0.95f },
-    { 44.0f, 17.0f, 25.0f, 12.0f,  0.95f },
-    { 46.5f, 19.0f, 29.0f, 14.0f,  0.00f },
-    { 45.0f, 17.8f, 26.5f, 12.5f, -2.45f },
-    { 46.0f, 18.2f, 27.5f, 13.2f,  2.45f }
+    { 44.0f, 16.5f, 26.0f, 12.5f, -2.55f, 0.18f, 0.0f },
+    { 44.4f, 16.8f, 26.0f, 12.5f,  2.55f, 0.14f, 1.3f },
+    { 43.4f, 15.8f, 24.0f, 12.0f, -0.95f, 0.35f, 2.1f },
+    { 43.0f, 15.6f, 24.0f, 11.8f,  0.95f, 0.42f, 3.4f },
+    { 44.8f, 17.2f, 27.0f, 13.0f,  0.00f, 0.12f, 4.2f },
+    { 43.6f, 16.1f, 24.5f, 12.2f, -2.45f, 0.30f, 5.1f },
+    { 44.2f, 16.7f, 25.5f, 12.5f,  2.45f, 0.20f, 5.9f }
 };
 
 static const NpcColor npc_colors[NPC_OPPONENT_COUNT] =
@@ -238,7 +245,11 @@ void npc_update(float delta_time)
         /* Cornering alone does not demand braking in the current player
            handling model. Keep rivals at their individual cruise speeds;
            speed reduction is introduced only by a closing collision risk. */
-        target_speeds[i] = npc_tuning[i].max_speed;
+        const NpcTuning* tuning = &npc_tuning[i];
+        const float pace_wave = 0.5f + 0.5f * sinf(
+            opponents[i].distance * 0.003f + tuning->pace_phase);
+        target_speeds[i] = tuning->max_speed -
+            tuning->pace_variation * pace_wave;
         target_lanes[i] = choose_target_lane(
             i, opponents[i].distance, opponents[i].lateral_offset,
             curvature, &target_speeds[i]);
