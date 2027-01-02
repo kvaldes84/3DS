@@ -1,0 +1,62 @@
+# 06 — Roadmap Execution Log
+
+> Last updated: 2027-01-02
+> Active branch: `roadmap/full-game-development`
+> Base implementation commit: `102079c7ec83e23d5a38f27c294458bc7243b3db`
+> Stacked pull request: [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
+
+This log records implementation progress against `05-master-roadmap.md`. The roadmap remains owner-directed and is not a feature ceiling.
+
+## Milestone status
+
+| Stage | Name | Status | Notes |
+|---:|---|---|---|
+| 0 | Integrated Baseline | AUDITED | Repository, main, 31 prior stacked draft PRs, CI, artifacts, source tree, build rules and current implementation inspected. Integration/merge review remains open. |
+| 1 | Architecture | IN PROGRESS | Existing subsystem modules retained. New game-state manager separates gameplay transitions and simulation from the libctru application loop. High-resolution frame/update/render timing diagnostics added. CI validation pending. |
+| 2 | Vehicle Dynamics | NOT STARTED | Existing acceleration/steering is a prototype; independent heading, grip, braking model, controlled slide and elevation response remain to implement. |
+| 3 | Collisions | PARTIAL | Player/NPC contact detection exists for audio; physical impact response, barriers and recovery need a dedicated system. |
+| 4 | Race Framework | PARTIAL | Closed-loop lap distance and a starting formation exist; countdown, checkpoints, race timing, finish, standings/results and restart flow remain. |
+| 5 | Opponent AI | PARTIAL | Seven opponents, pace profiles, lane selection, passing, defensive line choices and collision-aware following exist; robust racing-line planning, braking and recovery remain. |
+| 6 | Vehicle Platform | PARTIAL | One selectable NSX with paint variants exists. Generalized vehicle definitions, three selectable vehicles and customization remain. |
+| 7 | Tracks and Environments | PARTIAL | Three circuits and environment geometry exist; production validation, tooling and content expansion remain. |
+| 8 | Rendering | PARTIAL | Stereo rendering, road materials, sky, shadows and LOD exist; runtime visual correctness, profiling and polish remain. |
+| 9 | Audio and Presentation | PARTIAL | Procedural engine/road/collision audio and two-screen HUD/menu exist; event mix, minimap, music, results and presentation remain. |
+| 10 | Modes and Progression | NOT STARTED | Persistent records, championships, time trials, endless mode, unlocks and save data remain. |
+| 11 | Advanced Expansion | RESEARCH | Weather, day/night, additional content and multiplayer have not yet been assessed against the integrated game. |
+| 12 | Release Certification | NOT STARTED | Final CI, emulator, physical hardware, performance, memory, licensing and release checks remain. |
+
+## Stage 0 — Baseline audit
+
+- Repository: `kvaldes84/3DS`; default branch: `main`.
+- At audit time, `main` ended at `f1c8b1df335998a8fe8a05278a21f20510955fa2` and its README/current-state documentation understated the actual implementation.
+- Actual working implementation was at `performance/curvature-only-track-sampling`, commit `102079c7ec83e23d5a38f27c294458bc7243b3db`.
+- Existing feature work is a long stack of 31 draft PRs, #6 through #56 (with closed/omitted branches documented in the repository's current-state record). Do not build from stale `main` or accidentally discard the stack.
+- Latest recorded build for the active implementation: workflow [#53254524760](https://github.com/kvaldes84/3DS/actions/runs/53254524760), successful. Artifact listings show recent `ArcadeRacer-build`, `ArcadeRacer-SD-Package` and `PICA200-ShadowMap-Probe` artifacts.
+- CI audits and build are not runtime verification. Rendering, terrain, shadows, audio, LOD, stereo, performance and physical hardware remain for the one consolidated owner test.
+- A local Git clone was unavailable in the current execution environment; repository reads/writes are being performed through the connected GitHub integration and CI.
+
+## Stage 1 — Architecture implementation
+
+### Change set: game-state ownership and diagnostics
+
+- Added `source/game.h` and `source/game.c`.
+- Moved menu-to-race initialization, pause/resume state transitions, fixed-step vehicle/NPC updates, camera/audio updates, drawing orchestration and subsystem cleanup into the game module.
+- `source/app.c` now owns libctru startup/shutdown, `aptMainLoop()`, input scanning, frame-delta measurement and calls into the game manager.
+- Added explicit game states: menu, loading, racing, paused, results and exiting. Results is defined for the race-framework stage; its full flow is not yet implemented.
+- Added `source/diagnostics.h` and `source/diagnostics.c`, using libctru `TickCounter` timing to record full-frame, update and render-submission durations, rolling frame average, 60/30 FPS budget overruns and fixed-step counts.
+- Render timing is CPU submission/frame synchronization time, not an independent GPU execution timer. Do not label it GPU time.
+- Added `tools/audit_game_architecture.py` and `tools/audit_performance_monitor.py`, and wired them into CI.
+- PR #57 was opened as a draft on top of the current implementation stack. Its clean CI result is pending at the time of this log update.
+- No emulator or physical-hardware verification was performed; it remains deferred until the full roadmap implementation and internal checks are complete.
+
+### Stage 1 acceptance still required
+
+- New CI architecture and diagnostics audits pass.
+- Clean devkitPro build and all required artifacts pass.
+- Resource cleanup remains safe on partial initialization failure.
+- Main-loop/game-state ownership boundaries are confirmed by source audit.
+- Future gameplay systems use the game-state manager rather than adding state transitions back into `app.c`.
+
+## Next implementation target
+
+Finish Stage 1 CI and code review, then proceed to Stage 2: replace the prototype player motion model with an independently headed, grip-aware arcade vehicle dynamics system. Preserve the existing track geometry, camera, rendering, NPC code and input interface while introducing a stable vehicle dynamics API.
