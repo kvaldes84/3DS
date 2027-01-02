@@ -791,11 +791,12 @@ static void update_speed_effects(const TrackPose* pose,
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
 {
     C3D_Mtx view_projection;
+    C3D_Mtx view;
+    C3D_Mtx projection;
 
     /* Citro2D changes active GPU state. Restore the 3D pipeline for each eye. */
     C3D_BindProgram(&shader_program);
     C3D_SetAttrInfo(&render_attributes);
-    C3D_SetBufInfo(&render_buffers);
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
@@ -803,31 +804,60 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     if (!vehicle_get_track_pose(&player_pose))
         return;
 
-    camera_build_follow_view_projection(
-        &view_projection,
+    camera_build_follow_matrices(
+        &projection,
+        &view,
         eye_offset,
         C3D_AspectRatioTop,
         player_pose.position,
         player_pose.forward
     );
+    Mtx_Multiply(&view_projection, &projection, &view);
 
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
     C3D_FrameDrawOn(target);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location, &view_projection);
+
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
+    C3D_TexEnv* road_lighting = C3D_GetTexEnv(1);
+    C3D_TexEnv* road_specular = C3D_GetTexEnv(2);
 
-
-    /* Textured road and shoulders are drawn first. Depth testing keeps the
-       surrounding scene correctly layered over the road where geometry meets. */
+    /* PICA200's dedicated bump unit perturbs the asphalt normal using the
+       second texture unit. The road is still one draw call per eye. */
+    C3D_BindProgram(&road_shader_program);
+    C3D_SetAttrInfo(&road_attributes);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, road_projection_location,
+                     &projection);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, road_model_view_location, &view);
     C3D_TexBind(0, &asphalt_texture);
+    C3D_TexBind(1, &asphalt_normal_texture);
+    C3D_LightEnvBind(&road_light_env);
+
     C3D_TexEnvSrc(environment, C3D_Both,
                   GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
+    C3D_TexEnvSrc(road_lighting, C3D_Both,
+                  GPU_PREVIOUS, GPU_FRAGMENT_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(road_lighting, C3D_Both, GPU_MODULATE);
+    C3D_TexEnvSrc(road_specular, C3D_Both,
+                  GPU_PREVIOUS, GPU_FRAGMENT_SECONDARY_COLOR, 0);
+    C3D_TexEnvFunc(road_specular, C3D_Both, GPU_ADD);
+
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, track_vertex_buffer,
-                sizeof(RenderVertex), 3, 0x210);
+                sizeof(RoadVertex), 4, 0x3210);
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count);
+
+    /* Restore the lightweight vertex-colour path for the world and cars. */
+    C3D_LightEnvBind(NULL);
+    C3D_TexEnvInit(road_lighting);
+    C3D_TexEnvInit(road_specular);
+    C3D_BindProgram(&shader_program);
+    C3D_SetAttrInfo(&render_attributes);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location,
+                     &view_projection);
+    C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+    C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
 
     /* Permanent circuit terrain, facilities and trackside assets. */
     C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
