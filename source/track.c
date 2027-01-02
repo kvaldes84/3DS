@@ -216,6 +216,16 @@ static size_t track_vertex_count;
 static bool track_ready;
 static float track_interior_side;
 
+/* Laguna's terrain height field needs only a coarse nearest-road profile.
+   Cache its 96 road probes once after track construction instead of calling
+   track_sample() 96 times for every generated terrain/scenery vertex. */
+#define TRACK_GROUND_PROBE_COUNT 96u
+static float ground_probe_x[TRACK_GROUND_PROBE_COUNT];
+static float ground_probe_y[TRACK_GROUND_PROBE_COUNT];
+static float ground_probe_z[TRACK_GROUND_PROBE_COUNT];
+static size_t ground_probe_count;
+static bool ground_probe_cache_ready;
+
 static float catmull_rom(float p0, float p1, float p2, float p3, float t)
 {
     const float t2 = t * t;
@@ -265,24 +275,36 @@ float track_ground_height(float x, float z)
         if (!track_ready)
             return 0.0f;
 
+        if (!ground_probe_cache_ready)
+        {
+            ground_probe_count = 0u;
+            for (unsigned i = 0; i < TRACK_GROUND_PROBE_COUNT; i++)
+            {
+                TrackPose pose;
+                const float distance = track_length *
+                    (float)i / (float)TRACK_GROUND_PROBE_COUNT;
+                if (!track_sample(distance, 0.0f, &pose))
+                    continue;
+
+                ground_probe_x[ground_probe_count] = pose.position[0];
+                ground_probe_y[ground_probe_count] = pose.position[1] - 0.50f;
+                ground_probe_z[ground_probe_count] = pose.position[2];
+                ground_probe_count++;
+            }
+            ground_probe_cache_ready = ground_probe_count > 0u;
+        }
+
         float nearest_distance_squared = 1.0e30f;
         float nearest_height = 0.0f;
-        const unsigned probes = 96u;
-        for (unsigned i = 0; i < probes; i++)
+        for (size_t i = 0; i < ground_probe_count; i++)
         {
-            TrackPose pose;
-            const float distance = track_length *
-                (float)i / (float)probes;
-            if (!track_sample(distance, 0.0f, &pose))
-                continue;
-
-            const float dx = x - pose.position[0];
-            const float dz = z - pose.position[2];
+            const float dx = x - ground_probe_x[i];
+            const float dz = z - ground_probe_z[i];
             const float distance_squared = dx * dx + dz * dz;
             if (distance_squared < nearest_distance_squared)
             {
                 nearest_distance_squared = distance_squared;
-                nearest_height = pose.position[1] - 0.50f;
+                nearest_height = ground_probe_y[i];
             }
         }
 
@@ -633,6 +655,8 @@ bool track_init(void)
     track_ready = false;
     track_vertex_count = 0;
     track_length = 0.0f;
+    ground_probe_count = 0u;
+    ground_probe_cache_ready = false;
 
     if (!determine_interior_side() || !build_samples())
         return false;
@@ -660,6 +684,8 @@ void track_exit(void)
     track_ready = false;
     track_vertex_count = 0;
     track_length = 0.0f;
+    ground_probe_count = 0u;
+    ground_probe_cache_ready = false;
 }
 
 const TrackVertex* track_get_vertices(void)
