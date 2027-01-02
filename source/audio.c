@@ -6,6 +6,8 @@
 
 #define AUDIO_SAMPLE_RATE 22050.0f
 #define AUDIO_MASTER_VOLUME 0.82f
+#define AUDIO_FADE_STEPS 5
+#define AUDIO_FADE_STEP_NS 12000000LL
 #define AUDIO_LOOP_SAMPLES 4410u
 #define AUDIO_ENGINE_CHANNEL 0
 #define AUDIO_OPPONENT_CHANNEL 1
@@ -303,11 +305,11 @@ void audio_stop_race(void)
         for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
             ndspChnSetPaused(channels[i], false);
 
-        for (int step = 5; step >= 0; step--)
+        for (int step = AUDIO_FADE_STEPS; step >= 0; step--)
         {
-            const float fade = (float)step / 5.0f;
+            const float fade = (float)step / (float)AUDIO_FADE_STEPS;
             ndspSetMasterVol(AUDIO_MASTER_VOLUME * fade);
-            svcSleepThread(12000000LL);
+            svcSleepThread(AUDIO_FADE_STEP_NS);
         }
     }
 
