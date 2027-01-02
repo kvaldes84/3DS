@@ -1026,9 +1026,9 @@ static void update_npc_car_transforms(void)
             output_vertices,
             (u32)(vertex_count * sizeof(RenderVertex)));
 
-        /* Keep a low-detail caster mesh current even when the full NPC
-           model is selected for the main stereo render. */
-        if (!use_lod)
+        /* Keep a low-detail caster mesh current only while this opponent
+           is close enough to contribute to the dynamic car-shadow map. */
+        if (!use_lod && distance_from_player <= SHADOW_CAR_RANGE)
         {
             RenderVertex* shadow_lod = npc_lod_vertex_buffer +
                 npc_index * NSX_LOD_VERTEX_COUNT;
