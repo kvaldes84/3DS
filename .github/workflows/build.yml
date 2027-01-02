@@ -108,6 +108,9 @@ jobs:
       - name: Audit baked and dynamic PICA shadow pipeline
         run: python3 tools/audit_baked_shadow_pipeline.py
 
+      - name: Validate race audio lifecycle
+        run: python3 tools/audit_audio_lifecycle.py
+
   build:
     name: Build .3dsx and Homebrew Launcher package
     needs: audit-nsx
