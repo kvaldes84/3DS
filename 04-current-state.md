@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: visual/higher-resolution-road-lightmap-v3
-- Current PR: [#34 — Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/34)
+- Active implementation branch: visual/nsx-baked-clearcoat-v6
+- Current PR: [#37 — Add a subtle baked clearcoat highlight to NSX paint](https://github.com/kvaldes84/3DS/pull/37)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -42,6 +42,14 @@
 - Road rendering uses four texture-environment stages and three texture units.
 - Hardware fog is not included. The previous depth-fog experiment was closed and is not part of the current branch.
 - Full Shadow Maestro shadow mapping is not implemented. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
+
+### NSX paint finish
+
+- Adds a restrained chase-camera-biased clearcoat highlight to body-panel vertex colours during initialization.
+- Applies the same highlight to player paint variants, all NPC paint variants and the far LOD, so the finish does not change at the LOD transition.
+- The highlight is limited to NSX body panels; glass, tyres, wheels and other parts retain their existing colour treatment.
+- The full-resolution NPC variant uses the existing per-vertex NSX part map and applies the highlight to both recoloured red panels and original non-red body trim.
+- This is a baked vertex-colour approximation, not dynamic reflections. It adds no per-frame transform work, texture memory, shader stage, draw call or GPU pass.
 
 ### Opponent LOD and performance
 
@@ -84,6 +92,7 @@ The active draft sequence is:
 14. PR #26 — [Add distance-based NSX LOD for opponent cars](https://github.com/kvaldes84/3DS/pull/26)
 15. PR #29 — [Improve rival pace and fade race audio on shutdown](https://github.com/kvaldes84/3DS/pull/29)
 16. PR #34 — [Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/34)
+17. PR #37 — [Add a subtle baked clearcoat highlight to NSX paint](https://github.com/kvaldes84/3DS/pull/37)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
