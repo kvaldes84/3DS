@@ -74,6 +74,8 @@ if "pose." in player_transform:
     raise SystemExit("Shared player TrackPose pointer contains a value-style member access")
 if "vehicle_get_track_pose(" in eye:
     raise SystemExit("Stereo eye rendering still performs a duplicate track-pose lookup")
+if "C3D_TexShadowParams(false, 0.0f);" not in eye:
+    raise SystemExit("PICA shadow comparison is not reset after road rendering")
 if draw.count("vehicle_get_track_pose(") != 1:
     raise SystemExit("The player track pose must be sampled exactly once per rendered frame")
 if "update_player_car_transform(player_pose_valid ? &player_pose : NULL);" not in draw:
@@ -81,5 +83,9 @@ if "update_player_car_transform(player_pose_valid ? &player_pose : NULL);" not i
 if "render_draw_eye(target_left, -iod," not in draw or \
    "render_draw_eye(target_right, iod," not in draw:
     raise SystemExit("Stereo eyes do not receive the shared player pose")
+
+shutdown_start = source.find("void render_exit(void)")
+if shutdown_start < 0 or "C3D_TexShadowParams(false, 0.0f);" not in source[shutdown_start:]:
+    raise SystemExit("PICA shadow comparison is not reset during renderer shutdown")
 
 print("NPC/player render-pose cache audit passed: one NPC pose lookup per visible opponent, one player pose lookup per frame, shared across transforms, shadows and stereo eyes.")
