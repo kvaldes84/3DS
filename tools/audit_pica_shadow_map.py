@@ -92,6 +92,9 @@ required_render = (
     "output->shadow_data[2]",
     "road_vertex_illumination",
     "environment_get_shadow_casters",
+    "build_scene_shadow_map",
+    "sample_shadow_strength",
+    "shadow_project",
 )
 for token in required_render:
     if token not in render:
@@ -102,14 +105,18 @@ if "road_lightmap_texture" in render or "lightmap_texcoord" in render:
 if "float shadow_data[3]" not in render:
     raise SystemExit("RoadVertex does not carry shadow UV and depth")
 
-if "shadow_texcoord[2]" not in track_h or "track_get_shoulder_width" not in track_h:
-    raise SystemExit("Track-space shadow UV or shoulder-width API is missing")
+if "track_uv[2]" not in track_h:
+    raise SystemExit("Track-space UV for baked road shading is missing")
 if "EnvironmentShadowCaster" not in environment_h:
     raise SystemExit("Environment shadow-caster interface is missing")
 if "environment_get_shadow_casters" not in environment_h:
     raise SystemExit("Environment shadow-caster getter is missing")
+if "environment_get_ground_vertex_count" not in environment_h:
+    raise SystemExit("Ground vertex range for CPU shadow baking is missing")
 if "register_shadow_caster" not in environment_c:
     raise SystemExit("Environment does not register static shadow casters")
+if "environment_ground_vertex_count" not in environment_c:
+    raise SystemExit("Environment ground vertex range is not tracked")
 
 if ".out texw texcoord0w" not in shader or "mov texw, inshadow.zzzz" not in shader:
     raise SystemExit("Road shader does not pass shadow depth through texcoord0w")
@@ -119,5 +126,5 @@ if "mov outtc0.xy, inshadow.xy" not in shader:
 print(
     f"PICA200 shadow audit passed: {width}x{height} RGBA8 shadow map, "
     f"{pixel_count:,} unique Morton pixels, packed depth/opacity, "
-    "track-space casters and texcoord0w depth reference."
+    "global light-space casters, terrain vertex baking and texcoord0w depth reference."
 )
