@@ -2236,9 +2236,14 @@ void render_draw(float slider)
 
 void render_exit(void)
 {
-    C3D_FragOpMode(GPU_FRAGOPMODE_GL);
-    C3D_LightEnvBind(NULL);
-    C3D_TexShadowParams(false, 0.0f);
+    /* render_init can fail before C3D_Init succeeds. Never issue GPU state
+       commands unless the Citro3D service was actually initialized. */
+    if (citro3d_ready)
+    {
+        C3D_FragOpMode(GPU_FRAGOPMODE_GL);
+        C3D_LightEnvBind(NULL);
+        C3D_TexShadowParams(false, 0.0f);
+    }
     environment_exit();
     track_exit();
 
@@ -2388,11 +2393,10 @@ void render_exit(void)
         target_right = NULL;
     }
 
-    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
-    C3D_FogLutBind(NULL);
-
     if (citro3d_ready)
     {
+        C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
+        C3D_FogLutBind(NULL);
         C3D_Fini();
         citro3d_ready = false;
     }

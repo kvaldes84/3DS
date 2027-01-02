@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: performance/cache-npc-render-poses
-- Current PR: [#52 — Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
+- Active implementation branch: render/guard-partial-init-cleanup
+- Current PR: [#53 — Guard renderer cleanup after partial initialization failure](https://github.com/kvaldes84/3DS/pull/53)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -122,6 +122,7 @@ The active draft sequence is:
 25. PR #47 — [Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
 26. PR #50 — [Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
 27. PR #52 — [Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
+28. PR #53 — [Guard renderer cleanup after partial initialization failure](https://github.com/kvaldes84/3DS/pull/53)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
@@ -136,7 +137,8 @@ The current feature stack has successful clean builds and geometry audits:
 - PR #24: [run #53229486339](https://github.com/kvaldes84/3DS/actions/runs/53229486339).
 - PR #26: [run #53230455098](https://github.com/kvaldes84/3DS/actions/runs/53230455098).
 - PR #29: [run #53230858161](https://github.com/kvaldes84/3DS/actions/runs/53230858161).
-- PR #52: [run #53238380351](https://github.com/kvaldes84/3DS/actions/runs/53238380351), including the shared-pose audit, clean devkitPro build and shadow-probe package.
+- PR #52: [run #53239018827](https://github.com/kvaldes84/3DS/actions/runs/53239018827), including shared-pose, shared-animation and shadow-state audits, clean devkitPro build and shadow-probe package.
+- PR #53: [run #53239253869](https://github.com/kvaldes84/3DS/actions/runs/53239253869), including partial-renderer-init cleanup audit, clean devkitPro build and all three artifacts.
 
 Earlier PRs #9–#13 also passed their recorded CI builds.
 
@@ -164,8 +166,9 @@ A successful CI build does not prove correct runtime appearance or the 60 FPS ta
 
 ## Next work
 
-1. Finish the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
-2. Continue the remaining visual integration and remove only demonstrated per-frame waste; avoid speculative rendering complexity before a measured baseline.
-3. Produce one consolidated `.3dsx` and SD package after the implementation stack is complete.
-4. Request one consolidated Azahar and New Nintendo 3DS XL visual/audio test after feature work is finished.
-5. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured.
+The planned terrain, opponent, audio, road-material, sky/fog, static/dynamic-shadow and first-pass rendering optimizations are implemented in the current stacked PR chain. Automated audits and clean builds pass.
+
+1. Run one consolidated Azahar test covering boot, circuit selection, player paint, eight-car race, terrain/road alignment, static and dynamic shadows, opponent LOD, collision/road audio, pause/resume and clean exit.
+2. Correct any visual or audible defects found in that consolidated test without broad unrelated changes.
+3. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured on a New Nintendo 3DS XL.
+4. After runtime issues are resolved, review the stacked PR chain for integration and merge readiness.
