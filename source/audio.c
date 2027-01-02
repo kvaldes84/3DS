@@ -22,6 +22,7 @@ typedef enum
 static s16* audio_samples[AUDIO_BUFFER_COUNT];
 static ndspWaveBuf audio_wave_buffers[AUDIO_BUFFER_COUNT];
 static bool audio_ready;
+static bool ndsp_started;
 static bool race_active;
 static bool audio_paused;
 
@@ -132,6 +133,7 @@ bool audio_init(void)
 
     if (R_FAILED(ndspInit()))
         return false;
+    ndsp_started = true;
 
     if (!allocate_audio_buffer(AUDIO_BUFFER_ENGINE) ||
         !allocate_audio_buffer(AUDIO_BUFFER_AMBIENCE) ||
@@ -246,7 +248,7 @@ void audio_stop_race(void)
 
 void audio_exit(void)
 {
-    if (!audio_ready && audio_samples[0] == NULL &&
+    if (!ndsp_started && audio_samples[0] == NULL &&
         audio_samples[1] == NULL && audio_samples[2] == NULL)
         return;
 
@@ -266,5 +268,9 @@ void audio_exit(void)
     audio_ready = false;
     race_active = false;
     audio_paused = false;
-    ndspExit();
+    if (ndsp_started)
+    {
+        ndspExit();
+        ndsp_started = false;
+    }
 }
