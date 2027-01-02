@@ -66,7 +66,7 @@
 ### Audio and pause
 
 - Procedural PCM16 loops for player engine, opponent engines, road/wind ambience, tire scrub and crowd murmur.
-- Engine pitch/volume follow speed; opponent engine volume is distance-attenuated and panned.
+- Engine pitch/volume follow speed; the nearest opponent engine is distance-attenuated and panned according to its lateral position relative to the player. A null opponent array is handled safely.
 - Road/wind ambience and tire-scrub pitch respond to speed; tire-scrub volume responds to steering demand and speed.
 - Audio uses NDSP channels and explicitly owned wave buffers/PCM allocations.
 - Select pauses/resumes vehicle/NPC simulation and race audio channels.
