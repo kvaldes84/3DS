@@ -4,7 +4,11 @@ A 3D arcade racing game for the New Nintendo 3DS family, built in C with devkitP
 
 ## Current development state
 
-The project has a working Homebrew Launcher application, a playable closed-loop driving test, a stereoscopic Citro3D renderer, and three selectable circuits under development: North Ridge, Long Beach 1983, and the provisional 1987-era Laguna Seca layout. Vehicle assets are authored in Blender and converted automatically into Citro3D-ready vertex data during CI.
+The active development stack contains three selectable circuits (North Ridge, Long Beach 1983 and Laguna Seca 1987), a player-driven animated NSX, seven AI opponents, fixed-step simulation, a stereo-aware chase camera, a two-screen HUD/menu, procedural racing audio, road normal mapping, static and dynamic shadow systems, and distance-based opponent LOD. Vehicle assets are authored in Blender and converted automatically into Citro3D-ready vertex data during CI.
+
+The implementation is being developed through stacked pull requests. The default `main` branch is not yet the integrated feature baseline; use the active roadmap branch and its successful CI artifacts when evaluating current work. Runtime appearance, stereo behaviour and New Nintendo 3DS XL performance remain subject to the final consolidated verification.
+
+The master plan is in `05-master-roadmap.md`; progress and verification status are in `06-roadmap-execution-log.md`.
 
 ## Build
 
