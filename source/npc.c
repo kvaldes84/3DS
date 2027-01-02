@@ -92,42 +92,6 @@ static bool lane_is_clear(float distance, float lateral,
     return true;
 }
 
-static float calculate_target_speed(size_t index, float distance,
-                                    float lateral, float speed)
-{
-    const NpcTuning* tuning = &npc_tuning[index];
-    /* Sample the upcoming road at several distances. The safe speed at
-       the current point includes the braking distance, so the cars slow
-       before a corner rather than reacting only when already in it. */
-    static const float lookahead_distances[] =
-        { 4.0f, 12.0f, 24.0f, 40.0f, 58.0f };
-    float target_speed = tuning->max_speed;
-
-    for (size_t sample = 0;
-         sample < sizeof(lookahead_distances) / sizeof(lookahead_distances[0]);
-         sample++)
-    {
-        const float ahead = lookahead_distances[sample];
-        TrackPose lookahead_pose;
-        if (!track_sample(distance + ahead, lateral, &lookahead_pose))
-            continue;
-
-        const float curvature = fabsf(lookahead_pose.curvature);
-        if (curvature <= 0.0005f)
-            continue;
-
-        const float curve_speed = sqrtf(
-            tuning->lateral_acceleration / curvature);
-        const float braking_speed = sqrtf(
-            curve_speed * curve_speed + 2.0f * tuning->braking *
-            fmaxf(0.0f, ahead - 3.0f));
-        if (braking_speed < target_speed)
-            target_speed = braking_speed;
-    }
-
-    (void)speed;
-    return clampf(target_speed, 10.0f, tuning->max_speed);
-}
 
 static float choose_target_lane(size_t index, float distance,
                                 float lateral, float curvature,
@@ -271,9 +235,10 @@ void npc_update(float delta_time)
         if (track_sample(opponents[i].distance, 0.0f, &pose))
             curvature = pose.curvature;
 
-        target_speeds[i] = calculate_target_speed(
-            i, opponents[i].distance, opponents[i].lateral_offset,
-            opponents[i].speed);
+        /* Cornering alone does not demand braking in the current player
+           handling model. Keep rivals at their individual cruise speeds;
+           speed reduction is introduced only by a closing collision risk. */
+        target_speeds[i] = npc_tuning[i].max_speed;
         target_lanes[i] = choose_target_lane(
             i, opponents[i].distance, opponents[i].lateral_offset,
             curvature, &target_speeds[i]);
