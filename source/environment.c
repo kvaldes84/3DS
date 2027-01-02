@@ -13,6 +13,8 @@ static bool environment_ready;
 static bool environment_vertex_overflow;
 
 static float laguna_terrain_height(float x, float z);
+static bool terrain_cell_near_track(float x0, float z0,
+                                   float x1, float z1);
 
 static void add_vertex(const float position[3],
                        float red, float green, float blue)
