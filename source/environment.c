@@ -1051,7 +1051,8 @@ static void add_city_asset_mesh(const LongBeachAssetVertex* vertices,
                                 const TrackPose* pose,
                                 float lateral, float scale)
 {
-    if (vertices == NULL || pose == NULL || (vertex_count % 3u) != 0u)
+    if (vertices == NULL || pose == NULL || vertex_count < 3u ||
+        (vertex_count % 3u) != 0u)
         return;
 
     for (size_t i = 0; i + 2u < vertex_count; i += 3u)
