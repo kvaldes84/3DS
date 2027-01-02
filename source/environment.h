@@ -10,6 +10,8 @@ typedef struct
     float color[4];
 } EnvironmentVertex;
 
+typedef float (*EnvironmentShadowSampler)(const float position[3]);
+
 typedef struct
 {
     float position[3];
@@ -23,6 +25,7 @@ void environment_exit(void);
 const EnvironmentVertex* environment_get_vertices(void);
 size_t environment_get_vertex_count(void);
 size_t environment_get_ground_vertex_count(void);
+void environment_bake_ground_shadows(EnvironmentShadowSampler sampler);
 const EnvironmentShadowCaster* environment_get_shadow_casters(
     size_t* out_count);
 
