@@ -6,6 +6,7 @@
 
 #include "menu.h"
 #include "game_mode.h"
+#include "save.h"
 
 typedef enum
 {
@@ -68,6 +69,16 @@ static const u8 color_values[NPC_COLOR_COUNT][3] =
     { 224, 228, 232 }
 };
 
+static void format_record_time(uint32_t milliseconds,
+                                 char* output, size_t output_size)
+{
+    const unsigned minutes = (unsigned)(milliseconds / 60000u);
+    const unsigned seconds = (unsigned)((milliseconds / 1000u) % 60u);
+    const unsigned millis = (unsigned)(milliseconds % 1000u);
+    (void)snprintf(output, output_size, "%02u:%02u.%03u",
+                   minutes, seconds, millis);
+}
+
 static void draw_rect(float x, float y, float width, float height, u32 color)
 {
     C2D_DrawRectangle(x, y, 0.1f, width, height,
@@ -119,6 +130,52 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
     }
     else if (page == MENU_PAGE_MODE)
     {
+        const SaveData* saved = save_get_data();
+        char record_text[80] = "NO RECORD YET";
+        if (saved != NULL)
+        {
+            if (selected_mode == GAME_MODE_SINGLE_RACE &&
+                saved->single[selected_circuit].best_finish_ms > 0u)
+            {
+                char time_text[20];
+                format_record_time(
+                    saved->single[selected_circuit].best_finish_ms,
+                    time_text, sizeof(time_text));
+                (void)snprintf(record_text, sizeof(record_text),
+                    "BEST %s  POSITION %u", time_text,
+                    (unsigned)saved->single[selected_circuit].best_position);
+            }
+            else if (selected_mode == GAME_MODE_TIME_TRIAL &&
+                     selected_vehicle < SAVE_VEHICLE_COUNT &&
+                     saved->time_trial[selected_circuit][selected_vehicle]
+                         .best_lap_ms > 0u)
+            {
+                char time_text[20];
+                format_record_time(
+                    saved->time_trial[selected_circuit][selected_vehicle]
+                        .best_lap_ms,
+                    time_text, sizeof(time_text));
+                (void)snprintf(record_text, sizeof(record_text),
+                    "BEST LAP %s", time_text);
+            }
+            else if (selected_mode == GAME_MODE_CHAMPIONSHIP &&
+                     saved->championship.best_points > 0u)
+            {
+                (void)snprintf(record_text, sizeof(record_text),
+                    "BEST %u POINTS  WINS %u",
+                    (unsigned)saved->championship.best_points,
+                    (unsigned)saved->championship.championships_won);
+            }
+            else if (selected_mode == GAME_MODE_ENDLESS &&
+                     saved->endless[selected_circuit].best_distance_m > 0u)
+            {
+                (void)snprintf(record_text, sizeof(record_text),
+                    "BEST DISTANCE %.2f KM",
+                    (float)saved->endless[selected_circuit].best_distance_m /
+                    1000.0f);
+            }
+        }
+        draw_text(buffer, record_text, 31.0f, 88.0f, 0.24f, muted);
         draw_text(buffer, "SELECT MODE", 31.0f, 105.0f,
                   0.48f, white);
         for (unsigned i = 0u; i < GAME_MODE_COUNT; i++)
