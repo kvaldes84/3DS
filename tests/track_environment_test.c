@@ -11,7 +11,8 @@ int main(void)
         "north_ridge_circuit",
         "long_beach_1983",
         "laguna_seca_1987",
-        "mesa_run_desert"
+        "mesa_run_desert",
+        "silverpine_pass"
     };
 
     for (size_t i = 0u; i < sizeof(track_ids) / sizeof(track_ids[0]); i++)

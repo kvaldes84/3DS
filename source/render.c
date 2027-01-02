@@ -2589,7 +2589,7 @@ bool render_init(void)
         {  1.0f, -1.0f, -0.5f }, { -1.0f,  0.10f, -0.5f },
         {  1.0f, -1.0f, -0.5f }, {  1.0f,  0.10f, -0.5f }
     };
-    static const float sky_palettes[3][3][3] = {
+    static const float sky_palettes[4][3][3] = {
         /* North Ridge: clear, saturated blue with a cool pale horizon. */
         {
             { 0.16f, 0.31f, 0.55f },
@@ -2608,6 +2608,13 @@ bool render_init(void)
             { 0.48f, 0.56f, 0.62f },
             { 0.82f, 0.68f, 0.50f }
         }
+,
+        /* Silverpine: cooler high-altitude blue with a crisp pale ridge horizon. */
+        {
+            { 0.12f, 0.25f, 0.45f },
+            { 0.31f, 0.47f, 0.62f },
+            { 0.68f, 0.76f, 0.80f }
+        }
     };
     unsigned sky_palette = 0u;
     const char* track_id = track_get_id();
@@ -2615,6 +2622,8 @@ bool render_init(void)
         sky_palette = 1u;
     else if (track_id != NULL && strcmp(track_id, "laguna_seca_1987") == 0)
         sky_palette = 2u;
+    else if (track_id != NULL && strcmp(track_id, "silverpine_pass") == 0)
+        sky_palette = 3u;
 
     for (unsigned i = 0; i < 12u; i++)
     {

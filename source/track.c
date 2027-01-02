@@ -118,6 +118,18 @@ static const TrackDefinition mesa_run_circuit =
     TRACK_SAMPLES_PER_SPAN
 };
 
+static const TrackDefinition silverpine_pass_circuit =
+{
+    "silverpine_pass",
+    "Silverpine Mountain Pass",
+    silverpine_pass_control_points,
+    sizeof(silverpine_pass_control_points) /
+        sizeof(silverpine_pass_control_points[0]),
+    12.0f,
+    2.5f,
+    TRACK_SAMPLES_PER_SPAN
+};
+
 static const TrackDefinition* active_track = &north_ridge_circuit;
 static bool active_track_is_long_beach = false;
 static bool active_track_is_desert = false;
@@ -574,13 +586,16 @@ bool track_select(const char* track_id)
         active_track = &laguna_seca_circuit;
     else if (strcmp(track_id, "mesa_run_desert") == 0)
         active_track = &mesa_run_circuit;
+    else if (strcmp(track_id, "silverpine_pass") == 0)
+        active_track = &silverpine_pass_circuit;
     else
         return false;
 
     active_track_is_long_beach = active_track == &long_beach_circuit;
     active_track_is_desert = active_track == &mesa_run_circuit;
     active_track_has_elevation = active_track == &laguna_seca_circuit ||
-                                 active_track_is_desert;
+                                 active_track_is_desert ||
+                                 active_track == &silverpine_pass_circuit;
     return true;
 }
 

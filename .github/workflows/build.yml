@@ -104,6 +104,9 @@ jobs:
       - name: Audit Mesa Run route acceptance
         run: python3 tools/mesa_run_route_audit.py
 
+      - name: Audit Silverpine mountain-pass route acceptance
+        run: python3 tools/silverpine_route_audit.py
+
       - name: Audit Mesa Run environment integration
         run: python3 tools/audit_desert_environment.py
 

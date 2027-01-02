@@ -2059,6 +2059,40 @@ static void build_laguna_scrub_and_rocks(void)
     }
 }
 
+static void build_silverpine_rock_faces(void)
+{
+    const unsigned count = (unsigned)(track_get_length() / 42.0f);
+    const float road_half = track_get_road_width() * 0.5f;
+
+    for (unsigned i = 0u; i < count; i++)
+    {
+        const float distance = track_get_length() *
+            (float)i / (float)count;
+        TrackPose pose;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            TrackPose rock_pose;
+            const float offset = road_half + 18.0f +
+                (float)((i * 7u + (unsigned)(side_index + 1)) % 5u) * 4.0f;
+            if (!track_sample(distance, side * offset, &rock_pose))
+                continue;
+
+            const float half_lateral = 1.8f + (float)(i % 3u) * 0.65f;
+            const float half_forward = 2.2f + (float)((i + 1u) % 3u) * 0.7f;
+            const float height = 2.4f + (float)((i * 3u) % 5u) * 1.15f;
+            const float shade = (float)(i % 4u) * 0.025f;
+            add_box(&rock_pose, 0.0f, 0.0f,
+                    half_lateral, half_forward, height,
+                    0.34f + shade, 0.38f + shade,
+                    0.43f + shade);
+        }
+    }
+}
+
 static void build_laguna_guardrail_section(float start, float end, float side)
 {
     const float lateral = side *
@@ -2337,6 +2371,19 @@ bool environment_init(void)
         build_safety_barriers();
         build_desert_rock_formations();
         build_desert_scrub();
+        build_pit_lane_and_paddock();
+        build_start_finish();
+        build_marshal_posts_and_signage();
+    }
+    else if (strcmp(track_get_id(), "silverpine_pass") == 0)
+    {
+        build_inland_terrain();
+        build_grass_verges();
+        build_gravel_runoff();
+        environment_ground_vertex_count = environment_vertex_count;
+        build_safety_barriers();
+        build_woodland();
+        build_silverpine_rock_faces();
         build_pit_lane_and_paddock();
         build_start_finish();
         build_marshal_posts_and_signage();

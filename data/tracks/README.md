@@ -25,3 +25,4 @@ Do not rescale a route automatically to force its target length. Adjust the trac
 - `long-beach-1983-route.json` — Long Beach 1983 arcade approximation.
 - `laguna-seca-1987-route.json` — pre-1988 Laguna Seca reconstruction.
 - `mesa-run-desert-route.json` — original elevated desert circuit.
+- `silverpine-mountain-pass-route.json` — original elevated mountain-pass circuit.

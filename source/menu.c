@@ -23,7 +23,8 @@ static const char* const circuit_names[] =
     "NORTH RIDGE CIRCUIT",
     "LONG BEACH 1983",
     "LAGUNA SECA 1987",
-    "MESA RUN DESERT"
+    "MESA RUN DESERT",
+    "SILVERPINE PASS"
 };
 
 static const char* const circuit_ids[] =
@@ -31,7 +32,8 @@ static const char* const circuit_ids[] =
     "north_ridge_circuit",
     "long_beach_1983",
     "laguna_seca_1987",
-    "mesa_run_desert"
+    "mesa_run_desert",
+    "silverpine_pass"
 };
 
 #define CIRCUIT_COUNT (sizeof(circuit_ids) / sizeof(circuit_ids[0]))
@@ -57,7 +59,7 @@ static const char* const mode_descriptions[GAME_MODE_COUNT] =
 {
     "3 LAPS  /  7 RIVALS",
     "1 LAP  /  SOLO",
-    "4 CIRCUITS  /  POINTS",
+    "5 CIRCUITS  /  POINTS",
     "DISTANCE RECORD"
 };
 
