@@ -4,6 +4,8 @@ header = Path("source/multiplayer_protocol.h").read_text(encoding="utf-8")
 source = Path("source/multiplayer_protocol.c").read_text(encoding="utf-8")
 test = Path("tests/multiplayer_protocol_test.c").read_text(encoding="utf-8")
 design = Path("docs/stage-11-multiplayer-feasibility.md").read_text(encoding="utf-8")
+transport_h = Path("source/multiplayer_transport.h").read_text(encoding="utf-8")
+transport = Path("source/multiplayer_transport.c").read_text(encoding="utf-8")
 
 for token in (
     "MULTIPLAYER_PROTOCOL_VERSION",
@@ -45,7 +47,35 @@ for token in (
 if "UDS_DATAFRAME_MAXSIZE" not in design or "host-authoritative" not in design:
     raise SystemExit("Multiplayer transport design is missing its UDS constraints")
 
+for token in (
+    "udsInit(0x3000u",
+    "udsGenerateDefaultNetworkStruct",
+    "udsCreateNetwork",
+    "udsScanBeacons",
+    "udsConnectNetwork",
+    "udsSendTo",
+    "udsPullPacket",
+    "udsGetConnectionStatus",
+    "udsDestroyNetwork",
+    "udsDisconnectNetwork",
+    "udsUnbind",
+    "udsExit",
+):
+    if token not in transport:
+        raise SystemExit(f"UDS transport integration is missing: {token}")
+
+for token in (
+    "multiplayer_transport_host",
+    "multiplayer_transport_scan",
+    "multiplayer_transport_join",
+    "multiplayer_transport_send",
+    "multiplayer_transport_receive",
+    "multiplayer_transport_stop",
+):
+    if token not in transport_h:
+        raise SystemExit(f"UDS transport API is missing: {token}")
+
 if "malloc(" in source or "calloc(" in source or "realloc(" in source:
     raise SystemExit("Multiplayer packet protocol must remain allocation-free")
 
-print("Multiplayer packet protocol audit passed.")
+print("Multiplayer packet protocol and UDS transport audit passed.")
