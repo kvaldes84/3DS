@@ -4,6 +4,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-bool menu_run(char* selected_track, size_t selected_track_size);
+#include "npc.h"
+
+bool menu_run(char* selected_track, size_t selected_track_size,
+              NpcColor* selected_color);
 
 #endif
