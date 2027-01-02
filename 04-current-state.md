@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: tests/shadow-maestro-probe
-- Current PR: [#42 — Add an isolated PICA200 shadow-map probe](https://github.com/kvaldes84/3DS/pull/42)
+- Active implementation branch: visual/pica-shadow-maestro-v2
+- Current PR: [#46 — Integrate global static shadows with PICA200 Shadow Maestro](https://github.com/kvaldes84/3DS/pull/46)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -38,21 +38,24 @@
 - Procedural RGB565 asphalt albedo.
 - Seamless 128×128 RGB8 tangent-space normal map using the PICA200 bump/normal-mapping unit.
 - Track normals are calculated once at initialization; the road remains one draw call per eye.
-- Track-aligned 256×256 L8 lightmap adds edge and curvature shading. Its UVs follow lateral road position and cumulative distance, including the closed-loop endpoint. The 64 KiB texture is generated once during initialization; the higher resolution doubles road-distance sampling density.
-- Road rendering uses four texture-environment stages and three texture units.
+- The former track-aligned L8 lightmap texture has been removed. Its subtle edge and curvature shading is now baked into road vertex colours during initialization.
+- A 1024×1024 RGBA8 `GPU_TEX_SHADOW_2D` map is generated once for the selected circuit using a global light-space projection and simplified static caster footprints.
+- PICA200 texture unit 0 performs the road's per-fragment shadow comparison. Unit 1 remains the bump normal map; unit 2 supplies asphalt albedo.
+- Static environment shadows from suitable trees, city assets, grandstands and large structures are also baked into terrain/ground vertex colours during initialization. The environment shader adds no per-frame shadow texture sample.
+- Road rendering retains four texture-environment stages and three texture units. The shadow comparison replaces the former lightmap sample; it adds no draw call or per-frame shadow pass.
+- The shadow texture occupies 4 MiB of linear memory. Caster footprints are soft approximations from object bounds, not full mesh silhouettes. Dynamic vehicles retain their existing contact shadows.
 - PICA200 hardware distance fog uses a precomputed exponential fog LUT matched to the chase-camera near/far planes. Fog colour follows the selected circuit's horizon palette; the same LUT is reused for both stereo eyes and disabled before HUD rendering.
 - A lightweight screen-space sky gradient transitions from deep blue overhead to a pale horizon behind the trackside silhouette. North Ridge, Long Beach and Laguna Seca use distinct, environment-matched palettes. It uses 12 prebuilt vertices, one draw per eye, no texture and no additional render pass.
 - Hardware fog blends distant scenery and road into each palette's horizon colour without an additional render pass or texture unit.
-- Full Shadow Maestro shadow mapping is not yet integrated. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
 
-### Shadow Maestro feasibility
+### Shadow Maestro integration
 
-- Verified in official citro3d: `C3D_TexInitShadow` creates a VRAM-backed `GPU_TEX_SHADOW_2D` texture; `C3D_RenderTargetCreateFromTex` can attach that texture to a render target with a separate depth buffer; and `C3D_TexShadowParams` configures shadow comparison on texture unit 0.
-- The PICA200 shadow path also exposes `C3D_FragOpMode(GPU_FRAGOPMODE_SHADOW)` and `C3D_FragOpShadow(scale, bias)` for writing the packed depth/shadow representation, plus `C3D_LightEnvShadowMode` and `C3D_LightEnvShadowSel` to apply the comparison to lighting. This is a real hardware path, not a CPU-generated fake.
-- The current road uses texture units 0 (albedo), 1 (normal map/bump input) and 2 (lightmap). Since only texture unit 0 supports shadow comparison, road reception requires a texture-unit redesign. A practical route is to bake the existing lightmap contribution into road vertex colour, keep the bump map on unit 1, move albedo to unit 2, and reserve unit 0 for the shadow map.
-- One shadow map can be generated once per frame and reused for both stereo eyes. It still adds a scene pass, caster draws, texture memory and receiver sampling; it is not a free lighting feature.
-- An isolated diagnostic homebrew now lives in `tests/shadowmap/`. It creates a shadow texture render target, writes a caster triangle using the PICA shadow fragment operation, then samples the texture at two receiver depths. CI builds this probe as a separate artifact; its rendered result still requires emulator/hardware observation.
-- Next: use the probe to confirm depth encoding, compare direction and bias, then extend it to projective coordinates and stereo reuse before integrating shadows into the race renderer. Keep existing contact shadows as the fallback until the prototype is correct and full-scene frame cost is measured.
+- The isolated diagnostic homebrew remains in `tests/shadowmap/`; CI builds it as a separate artifact.
+- The integrated road path uses Citro3D's documented `C3D_TexInitWithParams` with `GPU_TEX_SHADOW_2D`, `C3D_TexShadowParams`, and the PICA vertex shader's `texcoord0w` depth reference.
+- The static global light-space map is generated once at initialization from environment caster bounds. Road receivers use the hardware comparison; ground receivers use a CPU bake from the same map.
+- The shadow map is reused by both stereo eyes. There is no shadow render pass or per-frame map generation.
+- Limitations: caster silhouettes are approximated as soft footprints; this is not full geometry shadowing, and moving vehicles do not cast dynamic Maestro shadows.
+- CI build and static audit are pending for PR #46. Visual appearance, terrain shadow quality and full-scene frame pacing remain unverified.
 
 ### NSX paint finish
 
@@ -109,6 +112,7 @@ The active draft sequence is:
 20. PR #40 — [Add distinct sky palettes for each circuit](https://github.com/kvaldes84/3DS/pull/40)
 21. PR #41 — [Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
 22. PR #42 — [Add an isolated PICA200 shadow-map probe](https://github.com/kvaldes84/3DS/pull/42)
+23. PR #46 — [Integrate global static shadows with PICA200 Shadow Maestro](https://github.com/kvaldes84/3DS/pull/46)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
@@ -126,10 +130,12 @@ The current feature stack has successful clean builds and geometry audits:
 
 Earlier PRs #9–#13 also passed their recorded CI builds.
 
-Latest PR #29 artifacts:
+Latest recorded successful artifacts before the current shadow integration are from PR #29:
 - ArcadeRacer-build, artifact ID 18438351625.
 - ArcadeRacer-SD-Package, artifact ID 18437737985.
 - Both expire 2027-01-16.
+
+PR #46 CI run #53234486446 is in progress. It includes the global shadow-map audit and the existing isolated shadow probe build.
 
 CI confirms compilation, shader assembly, linking, geometry checks and package creation. It does not confirm visual correctness, audio quality or frame rate.
 
@@ -150,8 +156,8 @@ A successful CI build does not prove correct runtime appearance or the 60 FPS ta
 
 ## Next work
 
-1. Complete the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
-2. Build and validate the isolated 128×128 Shadow Maestro depth-map prototype, including depth encoding, comparison bias and texture-unit allocation. Keep contact shadows as the fallback.
-3. Continue the remaining feature/visual work, then produce one consolidated .3dsx and SD package.
-4. Only after that, request one consolidated Azahar and New Nintendo 3DS XL test.
-5. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured.
+1. Complete the remaining audio event/lifecycle work, especially a distinct collision event and its one-shot sound, without disturbing the current engine/ambience channels.
+2. Finish the NPC challenge and race-balance review while preserving player physics.
+3. Continue the remaining visual work and code review, including partial-initialization cleanup, buffer bounds, stereo depth and scene consistency.
+4. Profile the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured.
+5. Produce one consolidated .3dsx and SD package, then request the single consolidated Azahar and New Nintendo 3DS XL visual/runtime test.
