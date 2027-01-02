@@ -345,6 +345,8 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
 
         draw_text(buffer, color_names[selected_color], 31.0f, 194.0f,
                   0.42f, white);
+        draw_text(buffer, "GOLD: WIN CHAMPIONSHIP  CYAN: DRIFT COMBO X5",
+                  18.0f, 211.0f, 0.18f, muted);
         draw_text(buffer, "LEFT/RIGHT PAINT   A CONTINUE   B BACK",
                   30.0f, 229.0f, 0.22f, gold);
     }
