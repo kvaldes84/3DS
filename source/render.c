@@ -1378,6 +1378,21 @@ bool render_init(void)
     if (track_vertex_buffer == NULL)
         return false;
 
+    /* Bake the previous track lightmap into vertex colour. This keeps
+       its edge/curvature shading while freeing texture unit 0 for shadows. */
+    float curve_shade[ROAD_LIGHTMAP_HEIGHT];
+    const float road_length = track_get_length();
+    for (unsigned y = 0; y < ROAD_LIGHTMAP_HEIGHT; y++)
+    {
+        const float along = (float)y /
+            (float)(ROAD_LIGHTMAP_HEIGHT - 1u);
+        TrackPose sample;
+        curve_shade[y] = 1.0f;
+        if (track_sample(road_length * along, 0.0f, &sample))
+            curve_shade[y] = 1.0f -
+                fminf(fabsf(sample.curvature) * 2.5f, 0.08f);
+    }
+
     /* The track mesh is a triangle list. Build one stable, upward-facing
        world normal per triangle for the road light-environment shader. */
     for (size_t i = 0; i < track_vertex_count; i += 3u)
@@ -1423,8 +1438,27 @@ bool render_init(void)
             memcpy(output->color, source->color, sizeof(output->color));
             memcpy(output->texcoord, source->texcoord,
                    sizeof(output->texcoord));
-            memcpy(output->lightmap_texcoord, source->lightmap_texcoord,
-                   sizeof(output->lightmap_texcoord));
+
+            const float across = fabsf(
+                source->lightmap_texcoord[0] - 0.5f) * 2.0f;
+            const float along = fminf(fmaxf(
+                source->lightmap_texcoord[1], 0.0f), 1.0f);
+            const float row = along * (float)(ROAD_LIGHTMAP_HEIGHT - 1u);
+            const unsigned row0 = (unsigned)row;
+            const unsigned row1 = row0 + 1u < ROAD_LIGHTMAP_HEIGHT
+                ? row0 + 1u : row0;
+            const float row_fraction = row - (float)row0;
+            const float curve = curve_shade[row0] +
+                (curve_shade[row1] - curve_shade[row0]) * row_fraction;
+            const float edge = 1.0f - 0.16f * across * across;
+            const float subtle = 0.985f +
+                0.015f * sinf(along * 6.28318530718f * 8.0f);
+            const float illumination = fminf(fmaxf(
+                edge * curve * subtle, 0.72f), 1.0f);
+            output->color[0] *= illumination;
+            output->color[1] *= illumination;
+            output->color[2] *= illumination;
+
             output->normal[0] = nx;
             output->normal[1] = ny;
             output->normal[2] = nz;
@@ -1525,48 +1559,6 @@ bool render_init(void)
     C3D_TexFlush(&asphalt_normal_texture);
     C3D_TexSetFilter(&asphalt_normal_texture, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&asphalt_normal_texture, GPU_REPEAT, GPU_REPEAT);
-
-    if (!C3D_TexInit(&road_lightmap_texture,
-                     ROAD_LIGHTMAP_WIDTH, ROAD_LIGHTMAP_HEIGHT, GPU_L8))
-        return false;
-    road_lightmap_texture_ready = true;
-    u8* lightmap_pixels = (u8*)road_lightmap_texture.data;
-    const float road_length = track_get_length();
-    for (unsigned y = 0; y < ROAD_LIGHTMAP_HEIGHT; y++)
-    {
-        const float along = (float)y /
-            (float)(ROAD_LIGHTMAP_HEIGHT - 1u);
-        const float distance = road_length * along;
-        TrackPose pose;
-        float curve_shade = 1.0f;
-        if (track_sample(distance, 0.0f, &pose))
-            curve_shade = 1.0f - fminf(fabsf(pose.curvature) * 2.5f,
-                                       0.08f);
-
-        for (unsigned x = 0; x < ROAD_LIGHTMAP_WIDTH; x++)
-        {
-            const float across = fabsf(
-                (float)x / (float)(ROAD_LIGHTMAP_WIDTH - 1u) - 0.5f) * 2.0f;
-            const float edge_shade = 1.0f - 0.16f * across * across;
-            const float subtle_variation = 0.985f +
-                0.015f * sinf(along * 6.28318530718f * 8.0f);
-            const float illumination = fminf(fmaxf(
-                edge_shade * curve_shade * subtle_variation,
-                0.72f), 1.0f);
-            const unsigned morton =
-                (x & 1u) | ((y & 1u) << 1) |
-                ((x & 2u) << 1) | ((y & 2u) << 2) |
-                ((x & 4u) << 2) | ((y & 4u) << 3);
-            const unsigned block =
-                (y >> 3) * (ROAD_LIGHTMAP_WIDTH / 8u) + (x >> 3);
-            lightmap_pixels[block * 64u + morton] =
-                (u8)(illumination * 255.0f);
-        }
-    }
-    C3D_TexFlush(&road_lightmap_texture);
-    C3D_TexSetFilter(&road_lightmap_texture, GPU_LINEAR, GPU_LINEAR);
-    C3D_TexSetWrap(&road_lightmap_texture, GPU_CLAMP_TO_EDGE,
-                   GPU_REPEAT);
 
     if (!build_player_car() || scene_vertex_count == 0)
         return false;
@@ -1757,12 +1749,6 @@ void render_exit(void)
         C3D_TexDelete(&asphalt_normal_texture);
         asphalt_normal_texture_ready = false;
     }
-    if (road_lightmap_texture_ready)
-    {
-        C3D_TexDelete(&road_lightmap_texture);
-        road_lightmap_texture_ready = false;
-    }
-
     if (npc_vertex_buffer != NULL)
     {
         linearFree(npc_vertex_buffer);
