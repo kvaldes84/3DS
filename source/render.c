@@ -1837,9 +1837,21 @@ bool render_init(void)
 
     const EnvironmentVertex* environment_mesh = environment_get_vertices();
     environment_vertex_count = environment_get_vertex_count();
-    if (environment_mesh == NULL || environment_vertex_count == 0)
+    if (environment_mesh == NULL || environment_vertex_count == 0u)
         return false;
 
+    const TrackVertex* track_mesh = track_get_vertices();
+    track_vertex_count = track_get_vertex_count();
+    if (track_mesh == NULL || track_vertex_count == 0u ||
+        (track_vertex_count % 3u) != 0u)
+        return false;
+
+    if (!build_scene_shadow_map(track_mesh, track_vertex_count,
+                                environment_mesh, environment_vertex_count))
+        return false;
+
+    const size_t ground_vertex_count =
+        environment_get_ground_vertex_count();
     environment_vertex_buffer = (RenderVertex*)linearAlloc(
         environment_vertex_count * sizeof(RenderVertex));
     if (environment_vertex_buffer == NULL)
@@ -1848,23 +1860,26 @@ bool render_init(void)
     for (size_t i = 0; i < environment_vertex_count; i++)
     {
         memcpy(environment_vertex_buffer[i].position,
-               environment_mesh[i].position, sizeof(environment_mesh[i].position));
+               environment_mesh[i].position,
+               sizeof(environment_mesh[i].position));
         memcpy(environment_vertex_buffer[i].color,
-               environment_mesh[i].color, sizeof(environment_mesh[i].color));
+               environment_mesh[i].color,
+               sizeof(environment_mesh[i].color));
+        if (i < ground_vertex_count)
+        {
+            const float static_shadow =
+                sample_shadow_strength(environment_mesh[i].position);
+            const float static_light = 1.0f - static_shadow;
+            environment_vertex_buffer[i].color[0] *= static_light;
+            environment_vertex_buffer[i].color[1] *= static_light;
+            environment_vertex_buffer[i].color[2] *= static_light;
+        }
         environment_vertex_buffer[i].texcoord[0] = 0.0f;
         environment_vertex_buffer[i].texcoord[1] = 0.0f;
     }
     GSPGPU_FlushDataCache(
         environment_vertex_buffer,
         (u32)(environment_vertex_count * sizeof(RenderVertex)));
-
-    const TrackVertex* track_mesh = track_get_vertices();
-    track_vertex_count = track_get_vertex_count();
-    if (track_mesh == NULL || track_vertex_count == 0)
-        return false;
-
-    if ((track_vertex_count % 3u) != 0u)
-        return false;
 
     track_vertex_buffer = (RoadVertex*)linearAlloc(
         track_vertex_count * sizeof(RoadVertex));
@@ -1946,8 +1961,11 @@ bool render_init(void)
             const float edge = 1.0f - 0.16f * across * across;
             const float subtle = 0.985f +
                 0.015f * sinf(along * 6.28318530718f * 8.0f);
+            const float static_shadow =
+                sample_shadow_strength(source->position);
             const float illumination = fminf(fmaxf(
-                edge * curve * subtle, 0.72f), 1.0f);
+                edge * curve * subtle, 0.72f), 1.0f) *
+                (1.0f - static_shadow);
             output->color[0] *= illumination;
             output->color[1] *= illumination;
             output->color[2] *= illumination;
@@ -1961,6 +1979,16 @@ bool render_init(void)
     GSPGPU_FlushDataCache(
         track_vertex_buffer,
         (u32)(track_vertex_count * sizeof(RoadVertex)));
+
+    /* The global map has now been baked into static road and terrain
+       vertices. Release its 4 MiB texture before entering the race loop;
+       the separate local dynamic-car map remains active. */
+    if (road_shadow_texture_ready)
+    {
+        C3D_TexDelete(&road_shadow_texture);
+        road_shadow_texture_ready = false;
+        road_shadow_projection.ready = false;
+    }
 
     if (!C3D_TexInit(&asphalt_texture, 128, 128, GPU_RGB565))
         return false;
