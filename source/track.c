@@ -21,6 +21,8 @@ typedef struct
     float tangent_y;
     float tangent_z;
     float curvature;
+    float distance;
+    float lateral;
 } TrackSample;
 
 /*
@@ -207,7 +209,7 @@ static const TrackDefinition laguna_seca_circuit =
 static const TrackDefinition* active_track = &north_ridge_circuit;
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
-static TrackSample track_samples[TRACK_MAX_SAMPLES];
+static TrackSample track_samples[TRACK_MAX_SAMPLES + 1u];
 static float sample_distances[TRACK_MAX_SAMPLES];
 static float track_length;
 static size_t track_vertex_count;
@@ -300,22 +302,31 @@ float track_ground_height(float x, float z)
            2.2f * sinf((x + z) * 0.0011f);
 }
 
-static void add_vertex(float x, float y, float z,
+static void add_vertex(const TrackSample* sample,
                        float red, float green, float blue)
 {
     if (track_vertex_count >= TRACK_MAX_VERTICES)
         return;
 
     TrackVertex* vertex = &track_vertices[track_vertex_count++];
-    vertex->position[0] = x;
-    vertex->position[1] = y;
-    vertex->position[2] = z;
+    vertex->position[0] = sample->x;
+    vertex->position[1] = sample->y;
+    vertex->position[2] = sample->z;
     vertex->color[0] = red;
     vertex->color[1] = green;
     vertex->color[2] = blue;
     vertex->color[3] = 1.0f;
-    vertex->texcoord[0] = x * 0.08f;
-    vertex->texcoord[1] = z * 0.08f;
+    vertex->texcoord[0] = sample->x * 0.08f;
+    vertex->texcoord[1] = sample->z * 0.08f;
+
+    const float half_extent =
+        active_track->road_width * 0.5f + active_track->shoulder_width;
+    const float safe_extent = fmaxf(half_extent, 0.1f);
+    vertex->lightmap_texcoord[0] =
+        fminf(fmaxf((sample->lateral / safe_extent + 1.0f) * 0.5f,
+                    0.0f), 1.0f);
+    vertex->lightmap_texcoord[1] = track_length > 0.0f
+        ? sample->distance / track_length : 0.0f;
 }
 
 static void add_triangle(const TrackSample* a,
@@ -343,12 +354,9 @@ static void add_triangle(const TrackSample* a,
                         normal_length);
 
     const float intensity = 0.72f + 0.28f * diffuse;
-    add_vertex(a->x, a->y, a->z, red * intensity, green * intensity,
-               blue * intensity);
-    add_vertex(b->x, b->y, b->z, red * intensity, green * intensity,
-               blue * intensity);
-    add_vertex(c->x, c->y, c->z, red * intensity, green * intensity,
-               blue * intensity);
+    add_vertex(a, red * intensity, green * intensity, blue * intensity);
+    add_vertex(b, red * intensity, green * intensity, blue * intensity);
+    add_vertex(c, red * intensity, green * intensity, blue * intensity);
 }
 
 static void add_quad(const TrackSample* a, const TrackSample* b,
@@ -367,6 +375,7 @@ static TrackSample offset_sample(const TrackSample* center,
     result.x += left_x * lateral;
     result.y += height;
     result.z += left_z * lateral;
+    result.lateral = lateral;
     return result;
 }
 
@@ -420,6 +429,8 @@ static bool build_samples(void)
         TrackSample* sample = &track_samples[i];
         sample->x = catmull_rom(p0->x, p1->x, p2->x, p3->x, t);
         sample->z = catmull_rom(p0->z, p1->z, p2->z, p3->z, t);
+        sample->distance = 0.0f;
+        sample->lateral = 0.0f;
         sample->y = track_ground_height(sample->x, sample->z) +
                     catmull_rom(p0->y, p1->y, p2->y, p3->y, t) + 0.50f;
 
@@ -478,6 +489,14 @@ static void build_distance_table(void)
 
     track_length = sample_distances[sample_count - 1u] +
         sqrtf(dx * dx + dy * dy + dz * dz);
+
+    for (size_t i = 0; i < sample_count; i++)
+        track_samples[i].distance = sample_distances[i];
+
+    /* A closing sentinel lets the final segment's lightmap V coordinate
+       approach 1.0 instead of jumping back to zero halfway through a quad. */
+    track_samples[sample_count] = track_samples[0];
+    track_samples[sample_count].distance = track_length;
 }
 
 static bool build_mesh(void)
@@ -492,9 +511,8 @@ static bool build_mesh(void)
 
     for (size_t i = 0; i < sample_count; i++)
     {
-        const size_t next = (i + 1u) % sample_count;
         const TrackSample* center = &track_samples[i];
-        const TrackSample* next_center = &track_samples[next];
+        const TrackSample* next_center = &track_samples[i + 1u];
 
         const float left_x = -center->tangent_z;
         const float left_z = center->tangent_x;
