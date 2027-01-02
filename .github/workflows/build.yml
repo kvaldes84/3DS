@@ -90,6 +90,12 @@ jobs:
                 f"{index_count // 3} triangles per eye, {len(parts)} animated parts.")
           PY
 
+      - name: Verify reproducible NSX distance-LOD asset
+        run: python3 tools/asset_pipeline/generate_nsx_lod.py --check
+
+      - name: Validate generated NSX distance-LOD mesh
+        run: python3 tools/asset_pipeline/audit_nsx_lod.py
+
       - name: Validate permanent circuit geometry and lap length
         run: python3 tools/track_audit.py
 
