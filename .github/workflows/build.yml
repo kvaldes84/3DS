@@ -127,6 +127,9 @@ jobs:
       - name: Audit NPC vertex-animation metadata cache
         run: python3 tools/audit_npc_vertex_animation_cache.py
 
+      - name: Audit menu circuit navigation
+        run: python3 tools/audit_menu_navigation.py
+
       - name: Validate permanent circuit geometry and lap length
         run: python3 tools/track_audit.py
 

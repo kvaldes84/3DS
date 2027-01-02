@@ -240,7 +240,8 @@ bool menu_run(char* selected_track, size_t selected_track_size,
                 page = MENU_PAGE_HOME;
             if ((down & KEY_UP) != 0u)
                 selected_circuit = selected_circuit == 0u
-                    ? 2u : selected_circuit - 1u;
+                    ? (unsigned)CIRCUIT_COUNT - 1u
+                    : selected_circuit - 1u;
             if ((down & KEY_DOWN) != 0u)
                 selected_circuit = (selected_circuit + 1u) % CIRCUIT_COUNT;
             if ((down & KEY_A) != 0u)
