@@ -2021,6 +2021,8 @@ bool environment_init(void)
     environment_ready = false;
     environment_vertex_count = 0;
     environment_vertex_overflow = false;
+    terrain_route_count = 0u;
+    terrain_route_cache_ready = false;
 
     const bool long_beach =
         strcmp(track_get_id(), "long_beach_1983") == 0;
