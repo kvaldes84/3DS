@@ -270,19 +270,26 @@ static void test_drift_challenge_scoring(void)
     assert(race_get_snapshot()->drift_combo == 0u);
     assert(race_get_snapshot()->drift_score < score_before_collision);
 
-    const uint32_t score_after_collision =
+    /* Recover controlled drift before testing a separate spinout penalty. */
+    player_state.slip_angle = 0.25f;
+    player_state.drift_amount = 0.65f;
+    race_update(0.1f);
+    const uint32_t score_before_spinout =
         race_get_snapshot()->drift_score;
     player_state.slip_angle = 0.55f;
     player_state.drift_amount = 1.0f;
     race_update(0.1f);
-    assert(race_get_snapshot()->drift_score < score_after_collision);
-    const uint32_t score_after_spinout =
-        race_get_snapshot()->drift_score;
+    assert(race_get_snapshot()->drift_score < score_before_spinout);
+
+    /* Re-establish control so the off-road event is a distinct penalty. */
     player_state.slip_angle = 0.25f;
     player_state.drift_amount = 0.65f;
+    race_update(0.1f);
+    const uint32_t score_before_offroad =
+        race_get_snapshot()->drift_score;
     player_state.lateral_offset = 6.0f;
     race_update(0.1f);
-    assert(race_get_snapshot()->drift_score < score_after_spinout);
+    assert(race_get_snapshot()->drift_score < score_before_offroad);
 
     player_state.lateral_offset = 0.0f;
     player_state.slip_angle = 0.25f;
