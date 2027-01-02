@@ -18,12 +18,12 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 | 3 | Collisions | IMPLEMENTED + CI PASS | SAT player/NPC and NPC/NPC response, mass-weighted impulses, one-shot events, shoulder recovery and outer barrier response. Host tests pass. |
 | 4 | Race Framework | IMPLEMENTED + CI PASS | Eight-car grid, countdown, three-lap timing, ordered checkpoints, standings, finish/results and restart. Host tests pass. |
 | 5 | Opponent AI | IMPLEMENTED + CI PASS | Seven tuned rivals, distinct pace/cornering/personality profiles, curvature-aware racing lines and braking, passing, defending, TTC following and collision recovery. |
-| 6 | Vehicle Platform | IMPLEMENTED + CI PASS | Four selectable vehicles (NSX, Aero GT, Rally Compact, V8 Grand Tourer), per-model handling/collision dimensions, original generated full/LOD models, six paint finishes and save-v5 migration. |
+| 6 | Vehicle Platform | IMPLEMENTED + CI PASS | Four selectable vehicles, per-model handling/collision dimensions, original generated full/LOD models, eight paint finishes and save-v8 migration. |
 | 7 | Tracks and Environments | IMPLEMENTED + CI PASS | Five circuits, JSON route source-of-truth, deterministic generation/validation, Mesa Run desert and Silverpine mountain environments, all-track host mesh integration. Runtime visuals/handling remain. |
 | 8 | Rendering | ACTIVE — CI PASS, RUNTIME PENDING | Stereo rendering, road normal mapping/lightmap, sky atmosphere, static/dynamic shadows, NPC frustum culling/LOD, pose reuse and weather/time-of-day ambient tint. Draw/triangle/visible-NPC/stereo/shadow counters, current/minimum free-memory telemetry and cached NPC animation metadata pass CI. |
-| 9 | Audio and Presentation | ACTIVE — CI PASS, RUNTIME PENDING | Procedural effects, original menu/race synth cue, rain ambience, live circuit minimap and corrected circuit-selection wraparound. Multi-track soundtrack variation and presentation polish remain. |
-| 10 | Modes and Progression | IMPLEMENTED + CI PASS | Seven modes including Sprint, Elimination and Drift Challenge, five-round Championship, separate per-mode records, selected vehicle/paint persistence, save-v7 migration and record display in the mode menu. Unlock flags exist; progression-driven unlock rules remain. |
-| 11 | Advanced Expansion | IMPLEMENTED + CI PASS — RUNTIME PENDING | Five weather/time presets, rain ambience and grip, day/night rendering, four vehicles, six paints, five circuits, Sprint, Elimination and Drift Challenge. Multiplayer is excluded by owner direction. |
+| 9 | Audio and Presentation | IMPLEMENTED + CI PASS — RUNTIME PENDING | Procedural effects, three original circuit/mode-selected race music themes, rain ambience, live circuit minimap and corrected circuit-selection wraparound. Authored venue-specific themes and runtime presentation review remain. |
+| 10 | Modes and Progression | IMPLEMENTED + CI PASS | Seven modes, five-round Championship, stable-ID Elimination, per-mode records, save-v8 migration, and Championship Gold / Drift Cyan achievement-based paint unlocks. Runtime reward verification remains. |
+| 11 | Advanced Expansion | IMPLEMENTED + CI PASS — RUNTIME PENDING | Five weather/time presets, rain ambience and grip, day/night rendering, four vehicles, eight paints, five circuits, Sprint, Elimination and Drift Challenge. Multiplayer is excluded by owner direction. |
 | 12 | Release Certification | ACTIVE — EMULATOR TEST READY | Build/package and notices are verified; the consolidated emulator checklist is prepared. Runtime, physical New 3DS XL performance and the owner source-license choice remain. |
 
 ## Stage 11 — Advanced expansion
@@ -109,6 +109,9 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 - Added CI source audits for music lifecycle, minimap integration and menu circuit wraparound.
 - PASSED: audio-only workflow [#53300676882](https://github.com/kvaldes84/3DS/actions/runs/53300676882).
 - PASSED: combined music + minimap + navigation workflow [#53300944580](https://github.com/kvaldes84/3DS/actions/runs/53300944580).
+- Expanded the single procedural cue into three original eight-second race themes with distinct note progressions and rhythmic emphasis. The title menu retains cue 0; race music is selected from circuit and mode when the track loads.
+- Reuses the existing PCM buffer rather than allocating additional long-lived music memory. Theme generation and cache flush happen during track loading, not in the frame update; Championship heat changes prepare the next cue before the next countdown.
+- Added a CI source audit for the three theme variants, circuit/mode selection and pre-playback cache flush.
 - No emulator or physical-hardware audio, minimap or visual-quality verification is claimed.
 
 ## Stage 10 — Modes and progression
@@ -127,13 +130,13 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 ### Persistent data
 
-- The original versioned save format v2 has since advanced to v7 with CRC-32 validation, safe defaults and migration from v2/v3/v4/v5/v6.
+- The original versioned save format v2 has advanced to v8 with CRC-32 validation, safe defaults and migration from v2 through v7.
 - Save writes use a sibling temporary file and rename over the previous save. Writes occur on record/selection changes and at Endless exit, never per frame.
-- Save format v7 stores Single Race best finish/lap/position/wins per circuit; Sprint best finish/position/wins per circuit; Time Trial best lap/total per circuit and vehicle; Championship best points/wins; Elimination finish/position/wins per circuit; Drift Challenge best score/combo/run count per circuit; Endless maximum distance/time per circuit; vehicle/paint unlock masks; and selected vehicle/paint.
-- Existing vehicles and paints remain unlocked by default so the new save system does not change current selection availability.
+- Save format v8 stores Single Race best finish/lap/position/wins per circuit; Sprint best finish/position/wins per circuit; Time Trial best lap/total per circuit and vehicle; Championship best points/wins; Elimination finish/position/wins per circuit; Drift Challenge best score/combo/run count per circuit; Endless maximum distance/time per circuit; vehicle/paint unlock masks; and selected vehicle/paint.
+- All four existing vehicles and six original paints remain unlocked by default. Championship Gold unlocks for all vehicles after a complete Championship win; Drift Cyan unlocks after achieving the x5 Drift Challenge combo. Locked paints are shown in the menu and skipped during selection.
 - The mode menu displays saved records for the selected circuit and mode.
-- Added a host test compiling production `source/save.c` to verify default initialization, record updates, unlock/selection flags, CRC validation, persistence across reload and recovery from corrupt files.
-- Added CI audits for mode selection, race mode rules, championship progression and save integration.
+- Added a host test compiling production `source/save.c` to verify default initialization, record updates, unlock/selection flags, CRC validation, persistence across reload, v2–v7 migration and recovery from corrupt files.
+- Added CI audits for mode selection, race mode rules, championship progression, reward paint unlocks, menu lock handling and save integration.
 
 ### CI evidence
 
@@ -141,7 +144,7 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 - Save-data integration and host persistence test passed workflow [#53303547710](https://github.com/kvaldes84/3DS/actions/runs/53303547710).
 - Latest selection-persistence and saved-record menu change passed complete source audits and clean devkitPro build/package in workflow [#53303802792](https://github.com/kvaldes84/3DS/actions/runs/53303802792).
 - Latest artifacts: `ArcadeRacer-build` 18468142192; `ArcadeRacer-SD-Package` 18468501315; `PICA200-ShadowMap-Probe` 18468266288.
-- Host save tests passed; actual SD-card persistence and gameplay mode flow remain unverified on emulator/hardware.
+- Host save tests cover the two achievement reward unlock APIs and v7-to-v8 migration. Actual SD-card persistence and gameplay reward flow remain unverified on emulator/hardware.
 
 ## Current implementation target
 
