@@ -2,6 +2,7 @@
 #include <citro3d.h>
 
 #include "app.h"
+#include "audio.h"
 #include "input.h"
 #include "render.h"
 #include "hud.h"
@@ -31,11 +32,14 @@ void app_run(void)
         return;
     }
 
+    const bool audio_started = audio_init();
     gfxSet3D(true);
 
     if (!render_init())
     {
         render_exit();
+        if (audio_started)
+            audio_exit();
         gfxExit();
         osSetSpeedupEnable(false);
         return;
@@ -45,6 +49,8 @@ void app_run(void)
     {
         hud_exit();
         render_exit();
+        if (audio_started)
+            audio_exit();
         gfxExit();
         osSetSpeedupEnable(false);
         return;
@@ -53,6 +59,8 @@ void app_run(void)
     render_set_player_color(selected_color);
     vehicle_init();
     npc_init();
+    if (audio_started)
+        audio_start_race();
 
     u64 previous_time = osGetTime();
     float simulation_accumulator = 0.0f;
@@ -88,6 +96,9 @@ void app_run(void)
             camera_update(camera_pose.position, camera_pose.forward,
                           vehicle_get_state()->speed, frame_delta);
 
+        if (audio_started)
+            audio_update(vehicle_get_state(), npc_get_states(), npc_get_count());
+
         const float slider = osGet3DSliderState();
 
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
@@ -97,6 +108,8 @@ void app_run(void)
     }
 
     npc_exit();
+    if (audio_started)
+        audio_exit();
     hud_exit();
     render_exit();
     gfxExit();
