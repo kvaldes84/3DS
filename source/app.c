@@ -64,6 +64,7 @@ void app_run(void)
 
     u64 previous_time = osGetTime();
     float simulation_accumulator = 0.0f;
+    bool race_paused = false;
 
     while (aptMainLoop())
     {
@@ -72,6 +73,15 @@ void app_run(void)
         const u32 keys_down = hidKeysDown();
         if ((keys_down & KEY_START) != 0)
             break;
+
+        if ((keys_down & KEY_SELECT) != 0)
+        {
+            race_paused = !race_paused;
+            if (audio_started)
+                audio_set_paused(race_paused);
+            hud_set_paused(race_paused);
+            simulation_accumulator = 0.0f;
+        }
 
         input_update();
 
@@ -82,22 +92,26 @@ void app_run(void)
         if (frame_delta > MAX_FRAME_DELTA)
             frame_delta = MAX_FRAME_DELTA;
 
-        simulation_accumulator += frame_delta;
-
-        while (simulation_accumulator >= VEHICLE_FIXED_STEP)
+        if (!race_paused)
         {
-            vehicle_update(input_get_state(), VEHICLE_FIXED_STEP);
-            npc_update(VEHICLE_FIXED_STEP);
-            simulation_accumulator -= VEHICLE_FIXED_STEP;
+            simulation_accumulator += frame_delta;
+
+            while (simulation_accumulator >= VEHICLE_FIXED_STEP)
+            {
+                vehicle_update(input_get_state(), VEHICLE_FIXED_STEP);
+                npc_update(VEHICLE_FIXED_STEP);
+                simulation_accumulator -= VEHICLE_FIXED_STEP;
+            }
+
+            TrackPose camera_pose;
+            if (vehicle_get_track_pose(&camera_pose))
+                camera_update(camera_pose.position, camera_pose.forward,
+                              vehicle_get_state()->speed, frame_delta);
+
+            if (audio_started)
+                audio_update(vehicle_get_state(), npc_get_states(),
+                             npc_get_count());
         }
-
-        TrackPose camera_pose;
-        if (vehicle_get_track_pose(&camera_pose))
-            camera_update(camera_pose.position, camera_pose.forward,
-                          vehicle_get_state()->speed, frame_delta);
-
-        if (audio_started)
-            audio_update(vehicle_get_state(), npc_get_states(), npc_get_count());
 
         const float slider = osGet3DSliderState();
 

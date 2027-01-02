@@ -135,3 +135,46 @@ Any integrated asset must retain its source and license record, be converted to 
 - Route is a 36-control-point, clockwise 3,275 m map-traced approximation using the 1983 event map, contemporary race report, official Grand Prix media guide, FIA historical overview, circuit archive and 1981 California State Lands Commission site plan.
 - CI validates source mesh, track geometry, route geometry, compilation and package output. It does not validate environment vertex count at runtime, 3DS frame pacing or visual quality.
 - Latest street-marking/catch-fence build #274 passed; Azahar visual validation remains outstanding. No Azahar test of the expanded city scene has been reported; top-screen corruption and scene visibility remain runtime acceptance checks.
+
+## Stage 4 continuation — terrain, opponents, audio and render optimization (2027-01-02)
+
+The following work is in a stacked draft-PR sequence. The repository's default branch has not been changed by these feature branches.
+
+### Current implementation
+
+- **Terrain corridor:** terrain cells are tested against the full route at six-metre sampling intervals using rectangle-to-route distance. Long Beach city street and sidewalk strips are segmented and omitted near the racing corridor so broad decorative planes do not cross the asphalt.
+- **Ground-height authority:** `track_ground_height()` now owns the Laguna Seca bowl profile as well as the other track ground profiles. Environment props, roadside geometry and terrain use that shared function.
+- **Opponent pacing:** seven deterministic pace profiles are calibrated around the player's 45 m/s speed cap. The existing passing, lane selection and collision-aware following remain in place; no player-relative rubberband speed boost was added.
+- **Race audio:** libctru NDSP manages separate player and opponent engine loops, speed-responsive road/wind ambience, tire scrub and a synthesized stadium-crowd bed. Each channel has its own wave-buffer descriptor and PCM allocation. Pause, race start, race stop and application exit have explicit handling.
+- **Pause:** Select pauses/resumes vehicle and opponent simulation and all audio channels. START still exits. The bottom-screen HUD shows a pause overlay.
+- **Contact shadows:** player and visible NPC contact shadows are transformed once per frame and reused across stereo eyes. NPC shadows are batched into one draw call per eye.
+- **Render batching:** the ten transformed player NSX parts are submitted as one indexed draw per eye. CPU-side car transforms remain shared between stereo eyes.
+- **Visual direction:** baked vertex lighting, procedural RGB565 asphalt, existing clear-sky horizon and contact shadows are retained. Hardware fog remains disabled as directed. No real-time shadow-map pass or full-screen post-process was added.
+
+### Current stacked pull requests
+
+1. PR #9 — [Correct terrain overlap around racing circuits](https://github.com/kvaldes84/3DS/pull/9). Corrected helper declaration and terrain corridor exclusion.
+2. PR #10 — [Balance opponent pace against player performance](https://github.com/kvaldes84/3DS/pull/10).
+3. PR #11 — [Add event-driven procedural race audio](https://github.com/kvaldes84/3DS/pull/11).
+4. PR #12 — [Keep city ground parcels clear of the racing surface](https://github.com/kvaldes84/3DS/pull/12).
+5. PR #13 — [Unify ground height and optimize race rendering](https://github.com/kvaldes84/3DS/pull/13).
+6. PR #16 — [Add race pause, crowd ambience and player contact shadow](https://github.com/kvaldes84/3DS/pull/16).
+
+Older parallel PRs #14 and #15 were closed after their changes were consolidated into PR #16.
+
+### CI state
+
+- PR #9 corrected commit `f4a448d8ca9d7140d84e97de19033e2fd1d7b18a`: clean devkitPro build and geometry audits passed, run [#53226909203](https://github.com/kvaldes84/3DS/actions/runs/53226909203).
+- PR #10 commit `ddf3f0cf0f9439d7188b7abb7479b46918100f30`: clean build and geometry audits passed, run [#53227117457](https://github.com/kvaldes84/3DS/actions/runs/53227117457).
+- PR #11 commit `adae5cdaa71b9b35c07079385172e89906b222d9`: clean build and geometry audits passed, run [#53227590316](https://github.com/kvaldes84/3DS/actions/runs/53227590316).
+- PR #12 commit `0c52a7f4fd87748d35b4c0ef298bc31ff5c9b8c2`: clean build and geometry audits passed, run [#53227781623](https://github.com/kvaldes84/3DS/actions/runs/53227781623).
+- PR #13 commit `201b72245b872a2ade68a285ff460d119634dfdf`: clean build and geometry audits passed, run [#53228430272](https://github.com/kvaldes84/3DS/actions/runs/53228430272).
+- PR #16 commit `4ba1c45c03f4c3cfaac407414425b9864ce284da`: geometry audits passed; the clean build was still running when this state file was updated, run [#53228590199](https://github.com/kvaldes84/3DS/actions/runs/53228590199).
+
+### Remaining technical work before consolidated runtime verification
+
+- Inspect the final PR #16 build and correct any compiler or linker failures.
+- Review the full stacked diff for lifecycle, memory ownership, buffer bounds and cross-PR integration.
+- Keep the 60 FPS target unclaimed until full-scene frame pacing is measured with eight cars and stereo enabled on a New Nintendo 3DS XL.
+- No new terrain, NPC, audio, pause, shadow or render changes in this stack have yet received consolidated Azahar runtime verification.
+
