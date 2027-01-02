@@ -1135,12 +1135,12 @@ static void update_player_car_transform(const TrackPose* pose)
         y += part->pivot[1];
         z += part->pivot[2];
 
-        world->position[0] = pose.position[0] +
-            pose.right[0] * x + pose.up[0] * y + pose.forward[0] * z;
-        world->position[1] = pose.position[1] +
-            pose.right[1] * x + pose.up[1] * y + pose.forward[1] * z;
-        world->position[2] = pose.position[2] +
-            pose.right[2] * x + pose.up[2] * y + pose.forward[2] * z;
+        world->position[0] = pose->position[0] +
+            pose->right[0] * x + pose->up[0] * y + pose->forward[0] * z;
+        world->position[1] = pose->position[1] +
+            pose->right[1] * x + pose->up[1] * y + pose->forward[1] * z;
+        world->position[2] = pose->position[2] +
+            pose->right[2] * x + pose->up[2] * y + pose->forward[2] * z;
 
         float brightness = 1.0f;
         if (part_index == NSX_TAILLAMP)
@@ -1171,18 +1171,18 @@ static void update_player_car_transform(const TrackPose* pose)
         {
             const RenderVertex* source = &local[i];
             RenderVertex* world = &player_shadow_lod_buffer[i];
-            world->position[0] = pose.position[0] +
-                pose.right[0] * source->position[0] +
-                pose.up[0] * source->position[1] +
-                pose.forward[0] * source->position[2];
-            world->position[1] = pose.position[1] +
-                pose.right[1] * source->position[0] +
-                pose.up[1] * source->position[1] +
-                pose.forward[1] * source->position[2];
-            world->position[2] = pose.position[2] +
-                pose.right[2] * source->position[0] +
-                pose.up[2] * source->position[1] +
-                pose.forward[2] * source->position[2];
+            world->position[0] = pose->position[0] +
+                pose->right[0] * source->position[0] +
+                pose->up[0] * source->position[1] +
+                pose->forward[0] * source->position[2];
+            world->position[1] = pose->position[1] +
+                pose->right[1] * source->position[0] +
+                pose->up[1] * source->position[1] +
+                pose->forward[1] * source->position[2];
+            world->position[2] = pose->position[2] +
+                pose->right[2] * source->position[0] +
+                pose->up[2] * source->position[1] +
+                pose->forward[2] * source->position[2];
             memcpy(world->color, source->color, sizeof(world->color));
             memcpy(world->texcoord, source->texcoord, sizeof(world->texcoord));
         }
