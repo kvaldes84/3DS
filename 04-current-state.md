@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: visual/dynamic-car-shadow-mapping-v2
-- Current PR: [#45 — Add low-resolution dynamic car shadows to the road](https://github.com/kvaldes84/3DS/pull/45)
+- Active implementation branch: visual/baked-environment-shadows
+- Current PR: [#46 — Bake static environment shadows into terrain and road](https://github.com/kvaldes84/3DS/pull/46)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -54,7 +54,9 @@
 - An isolated diagnostic homebrew now lives in `tests/shadowmap/`. It creates a shadow texture render target, writes a caster triangle using the PICA shadow fragment operation, then samples the texture at two receiver depths. CI builds this probe as a separate artifact; its rendered result still requires emulator/hardware observation.
 - A first in-game implementation now uses a 256×256 shadow map generated once per frame and reused by both stereo eyes. The player and nearby opponents cast from low-detail NSX meshes; the road receives the shadow through texture unit 0 and the PICA lighting environment. Existing contact shadows remain as close-range grounding.
 - The road's former lightmap contribution is baked into its vertex colours so texture unit 0 can be reserved for the shadow map while unit 1 remains the bump-map input and unit 2 carries asphalt albedo. The lightmap texture is removed, reducing texture memory.
-- This is a selective car-to-road shadow implementation; buildings, trees and terrain are not yet dynamic shadow casters. The map adds one shared shadow pass, a 256 KiB shadow texture, a 256 KiB depth buffer and low-detail caster draws. No 60 FPS claim is made until full-scene stereo profiling.
+- Static environment shadows are also baked once at initialization from registered tree, building, grandstand and large-structure bounds. A temporary 1024×1024 depth/strength map is sampled into terrain and road vertex colours, then freed before gameplay. It adds no runtime texture unit or draw pass.
+- Dynamic car shadows remain selective: the player and nearby opponents cast to the road; static buildings, trees and terrain do not enter the per-frame caster pass. That pass adds one shared shadow pass, a 256 KiB shadow texture, a 256 KiB depth buffer and low-detail caster draws.
+- No 60 FPS claim is made until full-scene stereo profiling. The static shadow bake uses approximate soft caster footprints rather than full-mesh silhouettes; the dynamic car map supplies actual low-detail car silhouettes.
 - The separate shadow probe remains in `tests/shadowmap/` and is built by CI. Its visual compare result and the integrated map's bias/orientation still require the final consolidated Azahar/New 3DS test.
 
 ### NSX paint finish
@@ -113,6 +115,7 @@ The active draft sequence is:
 21. PR #41 — [Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
 22. PR #42 — [Add an isolated PICA200 shadow-map probe](https://github.com/kvaldes84/3DS/pull/42)
 23. PR #45 — [Add low-resolution dynamic car shadows to the road](https://github.com/kvaldes84/3DS/pull/45)
+24. PR #46 — [Bake static environment shadows into terrain and road](https://github.com/kvaldes84/3DS/pull/46)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
