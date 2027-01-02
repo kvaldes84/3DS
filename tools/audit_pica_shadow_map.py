@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Static audit for the PICA200 track-space shadow texture."""
+"""Static audit for the global PICA200 light-space shadow texture."""
 
 from pathlib import Path
-import math
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,7 +69,7 @@ for depth in (0.0, 0.1, 0.25, 0.5, 0.75, 0.99, 1.0):
         if abs(decoded_strength - strength) > 1.0 / 255.0:
             raise SystemExit("Shadow opacity packing failed round-trip")
 
-# For a light above the road, the caster must have a smaller light-space
+# For a light above the scene, the caster must have a smaller light-space
 # depth than the road point it occludes.
 light = (-0.36, 0.86, 0.36)
 def raw_depth(position: tuple[float, float, float]) -> float:
@@ -121,7 +120,7 @@ if "environment_ground_vertex_count" not in environment_c:
 if ".out texw texcoord0w" not in shader or "mov texw, inshadow.zzzz" not in shader:
     raise SystemExit("Road shader does not pass shadow depth through texcoord0w")
 if "mov outtc0.xy, inshadow.xy" not in shader:
-    raise SystemExit("Road shader does not pass track-space shadow UVs")
+    raise SystemExit("Road shader does not pass global light-space shadow UVs")
 
 print(
     f"PICA200 shadow audit passed: {width}x{height} RGBA8 shadow map, "
