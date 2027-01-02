@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 #define SAVE_TRACK_COUNT 4u
-#define SAVE_VEHICLE_COUNT 3u
+#define SAVE_VEHICLE_COUNT 4u
 #define SAVE_PAINT_COUNT 6u
 
 #ifdef SAVE_TEST

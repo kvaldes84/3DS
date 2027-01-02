@@ -20,6 +20,10 @@ for token in (
     "save_unlock_vehicle",
     "save_unlock_paint",
     "save_set_selection",
+    "SaveDataV2",
+    "save_validate_v2",
+    "save_migrate_v2",
+    "SAVE_LEGACY_VERSION",
     "selected_vehicle",
     "selected_paint",
     "added_paint_unlock",
@@ -47,9 +51,14 @@ for token in (
 ):
     if token not in game:
         raise SystemExit(f"Game/save integration is missing: {token}")
-if "SAVE_PAINT_COUNT 6u" not in save_h:
-    raise SystemExit("Save data does not support the sixth paint")
-if "legacy.unlocked_paint_mask[i] = 0x1Fu" not in test or \
+if "SAVE_PAINT_COUNT 6u" not in save_h or \
+   "SAVE_VEHICLE_COUNT 4u" not in save_h:
+    raise SystemExit("Save data does not support the expanded vehicle/paint roster")
+if "SAVE_VERSION 3u" not in save:
+    raise SystemExit("Save format was not versioned for the fourth vehicle")
+if "LegacySaveDataV2" not in test or \
+   "legacy.version = 2u" not in test or \
+   "save_is_vehicle_unlocked(3u)" not in test or \
    "save_is_paint_unlocked(2u, 5u)" not in test:
     raise SystemExit("Existing save migration for the sixth paint is not tested")
 

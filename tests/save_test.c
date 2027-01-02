@@ -4,6 +4,37 @@
 #include <stdio.h>
 #include <string.h>
 
+typedef struct
+{
+    uint32_t magic;
+    uint32_t version;
+    SaveSingleRecord single[SAVE_TRACK_COUNT];
+    SaveTimeTrialRecord time_trial[SAVE_TRACK_COUNT][3u];
+    SaveChampionshipRecord championship;
+    SaveEndlessRecord endless[SAVE_TRACK_COUNT];
+    uint32_t unlocked_vehicle_mask;
+    uint32_t unlocked_paint_mask[3u];
+    uint32_t selected_vehicle;
+    uint32_t selected_paint[3u];
+    uint32_t checksum;
+} LegacySaveDataV2;
+
+static uint32_t legacy_save_checksum(const LegacySaveDataV2* data)
+{
+    const unsigned char* bytes = (const unsigned char*)data;
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0u; i < offsetof(LegacySaveDataV2, checksum); i++)
+    {
+        crc ^= bytes[i];
+        for (unsigned bit = 0u; bit < 8u; bit++)
+        {
+            const uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+            crc = (crc >> 1u) ^ (0xEDB88320u & mask);
+        }
+    }
+    return ~crc;
+}
+
 static void remove_save_files(void)
 {
     (void)remove(SAVE_DATA_PATH);
@@ -62,11 +93,24 @@ int main(void)
     assert(data->selected_vehicle == 2u);
     assert(data->selected_paint[2] == 5u);
 
-    SaveData legacy = *data;
-    for (unsigned i = 0u; i < SAVE_VEHICLE_COUNT; i++)
+    LegacySaveDataV2 legacy;
+    memset(&legacy, 0, sizeof(legacy));
+    legacy.magic = 0x41524352u;
+    legacy.version = 2u;
+    memcpy(legacy.single, data->single, sizeof(legacy.single));
+    for (unsigned track = 0u; track < SAVE_TRACK_COUNT; track++)
+        memcpy(legacy.time_trial[track], data->time_trial[track],
+               sizeof(legacy.time_trial[track]));
+    legacy.championship = data->championship;
+    memcpy(legacy.endless, data->endless, sizeof(legacy.endless));
+    legacy.unlocked_vehicle_mask = 0x07u;
+    for (unsigned i = 0u; i < 3u; i++)
         legacy.unlocked_paint_mask[i] = 0x1Fu;
+    legacy.selected_vehicle = 2u;
+    legacy.selected_paint[0] = 0u;
+    legacy.selected_paint[1] = 0u;
     legacy.selected_paint[2] = 4u;
-    legacy.checksum = save_checksum(&legacy);
+    legacy.checksum = legacy_save_checksum(&legacy);
     save_exit();
 
     FILE* legacy_file = fopen(SAVE_DATA_PATH, "wb");
@@ -75,9 +119,15 @@ int main(void)
     assert(fclose(legacy_file) == 0);
     assert(save_init());
     data = save_get_data();
+    assert(data->version == 3u);
+    assert(data->selected_vehicle == 2u);
     assert(data->selected_paint[2] == 4u);
+    assert(save_is_vehicle_unlocked(3u));
     assert(save_is_paint_unlocked(0u, 5u));
     assert(save_is_paint_unlocked(2u, 5u));
+    assert(save_is_paint_unlocked(3u, 5u));
+    assert(data->single[0].best_finish_ms == 120000u);
+    assert(data->championship.championships_won == 1u);
     save_exit();
 
     FILE* corrupt = fopen(SAVE_DATA_PATH, "wb");

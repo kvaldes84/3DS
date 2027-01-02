@@ -5,13 +5,106 @@
 #include <stddef.h>
 
 #define SAVE_MAGIC 0x41524352u /* ARCR */
-#define SAVE_VERSION 2u
+#define SAVE_VERSION 3u
+#define SAVE_LEGACY_VERSION 2u
+#define SAVE_LEGACY_VEHICLE_COUNT 3u
 #define SAVE_ALL_VEHICLES ((1u << SAVE_VEHICLE_COUNT) - 1u)
 #define SAVE_ALL_PAINTS ((1u << SAVE_PAINT_COUNT) - 1u)
 
 static SaveData save_data;
 static bool save_initialized;
 static bool save_dirty;
+
+typedef struct
+{
+    uint32_t magic;
+    uint32_t version;
+    SaveSingleRecord single[SAVE_TRACK_COUNT];
+    SaveTimeTrialRecord time_trial[SAVE_TRACK_COUNT]
+                                      [SAVE_LEGACY_VEHICLE_COUNT];
+    SaveChampionshipRecord championship;
+    SaveEndlessRecord endless[SAVE_TRACK_COUNT];
+    uint32_t unlocked_vehicle_mask;
+    uint32_t unlocked_paint_mask[SAVE_LEGACY_VEHICLE_COUNT];
+    uint32_t selected_vehicle;
+    uint32_t selected_paint[SAVE_LEGACY_VEHICLE_COUNT];
+    uint32_t checksum;
+} SaveDataV2;
+
+static uint32_t save_checksum_v2(const SaveDataV2* data)
+{
+    const uint8_t* bytes = (const uint8_t*)data;
+    const size_t count = offsetof(SaveDataV2, checksum);
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0u; i < count; i++)
+    {
+        crc ^= bytes[i];
+        for (unsigned bit = 0u; bit < 8u; bit++)
+        {
+            const uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+            crc = (crc >> 1u) ^ (0xEDB88320u & mask);
+        }
+    }
+    return ~crc;
+}
+
+static bool save_validate_v2(const SaveDataV2* data)
+{
+    if (data == NULL || data->magic != SAVE_MAGIC ||
+        data->version != SAVE_LEGACY_VERSION ||
+        data->checksum != save_checksum_v2(data) ||
+        data->selected_vehicle >= SAVE_LEGACY_VEHICLE_COUNT ||
+        (data->unlocked_vehicle_mask &
+         (1u << data->selected_vehicle)) == 0u ||
+        (data->unlocked_vehicle_mask &
+         ~((1u << SAVE_LEGACY_VEHICLE_COUNT) - 1u)) != 0u)
+        return false;
+
+    for (unsigned i = 0u; i < SAVE_LEGACY_VEHICLE_COUNT; i++)
+    {
+        if ((data->unlocked_paint_mask[i] & ~SAVE_ALL_PAINTS) != 0u ||
+            data->selected_paint[i] >= SAVE_PAINT_COUNT ||
+            (data->unlocked_paint_mask[i] &
+             (1u << data->selected_paint[i])) == 0u)
+            return false;
+    }
+    for (unsigned i = 0u; i < SAVE_TRACK_COUNT; i++)
+    {
+        if (data->single[i].best_position > 8u)
+            return false;
+    }
+    return data->championship.best_points <= 40u;
+}
+
+static void save_migrate_v2(const SaveDataV2* legacy)
+{
+    memset(&save_data, 0, sizeof(save_data));
+    save_data.magic = SAVE_MAGIC;
+    save_data.version = SAVE_VERSION;
+    memcpy(save_data.single, legacy->single, sizeof(legacy->single));
+    for (unsigned track = 0u; track < SAVE_TRACK_COUNT; track++)
+        memcpy(save_data.time_trial[track], legacy->time_trial[track],
+               sizeof(legacy->time_trial[track]));
+    save_data.championship = legacy->championship;
+    memcpy(save_data.endless, legacy->endless, sizeof(legacy->endless));
+    save_data.unlocked_vehicle_mask =
+        legacy->unlocked_vehicle_mask |
+        (1u << (SAVE_VEHICLE_COUNT - 1u));
+
+    for (unsigned i = 0u; i < SAVE_LEGACY_VEHICLE_COUNT; i++)
+    {
+        save_data.unlocked_paint_mask[i] =
+            legacy->unlocked_paint_mask[i] |
+            (1u << (SAVE_PAINT_COUNT - 1u));
+        save_data.selected_paint[i] = legacy->selected_paint[i];
+    }
+    save_data.unlocked_paint_mask[SAVE_VEHICLE_COUNT - 1u] =
+        SAVE_ALL_PAINTS;
+    save_data.selected_paint[SAVE_VEHICLE_COUNT - 1u] = 0u;
+    save_data.selected_vehicle = legacy->selected_vehicle;
+    save_data.checksum = save_checksum(&save_data);
+    save_dirty = true;
+}
 
 static void save_defaults(void)
 {
@@ -90,36 +183,45 @@ bool save_init(void)
     if (file == NULL)
         return true;
 
-    SaveData candidate;
-    const size_t read_count = fread(&candidate, sizeof(candidate), 1u, file);
-    const int trailing = fgetc(file);
-    const bool read_error = ferror(file) != 0;
-    const int close_result = fclose(file);
-
-    if (read_count == 1u && trailing == EOF && !read_error &&
-        close_result == 0 && save_validate(&candidate))
+    uint32_t header[2] = {0u, 0u};
+    const size_t header_count = fread(header, sizeof(header), 1u, file);
+    if (header_count != 1u || fseek(file, 0L, SEEK_SET) != 0)
     {
-        save_data = candidate;
-        bool added_paint_unlock = false;
-        for (unsigned i = 0u; i < SAVE_VEHICLE_COUNT; i++)
+        (void)fclose(file);
+        return true;
+    }
+
+    if (header[1] == SAVE_VERSION)
+    {
+        SaveData candidate;
+        const size_t read_count = fread(&candidate, sizeof(candidate), 1u,
+                                        file);
+        const int trailing = fgetc(file);
+        const bool read_error = ferror(file) != 0;
+        const int close_result = fclose(file);
+        if (read_count == 1u && trailing == EOF && !read_error &&
+            close_result == 0 && save_validate(&candidate))
+            save_data = candidate;
+        return true;
+    }
+
+    if (header[1] == SAVE_LEGACY_VERSION)
+    {
+        SaveDataV2 legacy;
+        const size_t read_count = fread(&legacy, sizeof(legacy), 1u, file);
+        const int trailing = fgetc(file);
+        const bool read_error = ferror(file) != 0;
+        const int close_result = fclose(file);
+        if (read_count == 1u && trailing == EOF && !read_error &&
+            close_result == 0 && save_validate_v2(&legacy))
         {
-            if ((save_data.unlocked_paint_mask[i] &
-                 (1u << (SAVE_PAINT_COUNT - 1u))) == 0u)
-            {
-                save_data.unlocked_paint_mask[i] |=
-                    1u << (SAVE_PAINT_COUNT - 1u);
-                added_paint_unlock = true;
-            }
-        }
-        if (added_paint_unlock)
-        {
-            save_dirty = true;
+            save_migrate_v2(&legacy);
             (void)save_flush();
         }
         return true;
     }
 
-    /* Corrupt or unsupported data is ignored; defaults remain usable. */
+    (void)fclose(file);
     return true;
 }
 

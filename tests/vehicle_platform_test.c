@@ -41,14 +41,19 @@ static void test_vehicle_definitions_and_selection(void)
     const VehicleDefinition* nsx = vehicle_get_definition(VEHICLE_MODEL_NSX);
     const VehicleDefinition* aero = vehicle_get_definition(VEHICLE_MODEL_AERO_GT);
     const VehicleDefinition* rally = vehicle_get_definition(VEHICLE_MODEL_RALLY_COMPACT);
+    const VehicleDefinition* v8 =
+        vehicle_get_definition(VEHICLE_MODEL_V8_GRAND_TOURER);
 
     assert(strcmp(nsx->name, "NSX") == 0);
     assert(strcmp(aero->name, "AERO GT") == 0);
     assert(strcmp(rally->name, "RALLY COMPACT") == 0);
+    assert(strcmp(v8->name, "V8 GRAND TOURER") == 0);
     assert(aero->max_speed > nsx->max_speed);
     assert(rally->max_lateral_acceleration > nsx->max_lateral_acceleration);
     assert(aero->half_length > nsx->half_length);
     assert(rally->half_length < nsx->half_length);
+    assert(v8->half_length > aero->half_length);
+    assert(v8->wheelbase > nsx->wheelbase);
 
     assert(vehicle_set_selected_model(VEHICLE_MODEL_AERO_GT));
     vehicle_init();
@@ -62,6 +67,9 @@ static void test_vehicle_definitions_and_selection(void)
     assert(vehicle_get_state()->model_id == VEHICLE_MODEL_RALLY_COMPACT);
     assert(!vehicle_set_selected_model((VehicleModelId)99));
     assert(vehicle_get_selected_model() == VEHICLE_MODEL_RALLY_COMPACT);
+    assert(vehicle_set_selected_model(VEHICLE_MODEL_V8_GRAND_TOURER));
+    vehicle_init();
+    assert(vehicle_get_state()->model_id == VEHICLE_MODEL_V8_GRAND_TOURER);
 }
 
 static void test_model_mesh_registry(void)
@@ -98,7 +106,10 @@ static void test_model_specific_handling(void)
     const float nsx_speed = run_acceleration_test(VEHICLE_MODEL_NSX);
     const float aero_speed = run_acceleration_test(VEHICLE_MODEL_AERO_GT);
     const float rally_speed = run_acceleration_test(VEHICLE_MODEL_RALLY_COMPACT);
-    assert(rally_speed > nsx_speed);
+    const float v8_speed =
+        run_acceleration_test(VEHICLE_MODEL_V8_GRAND_TOURER);
+    assert(rally_speed > v8_speed);
+    assert(v8_speed > nsx_speed);
     assert(nsx_speed > aero_speed);
 }
 

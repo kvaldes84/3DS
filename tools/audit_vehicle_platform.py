@@ -18,12 +18,13 @@ makefile = read("Makefile")
 generator = read("tools/asset_pipeline/generate_original_vehicle_models.py")
 
 for token in ("VEHICLE_MODEL_NSX", "VEHICLE_MODEL_AERO_GT",
-              "VEHICLE_MODEL_RALLY_COMPACT", "VehicleDefinition",
+              "VEHICLE_MODEL_RALLY_COMPACT", "VEHICLE_MODEL_V8_GRAND_TOURER",
+              "VehicleDefinition",
               "VehicleModelId model_id"):
     if token not in vehicle_h:
         raise SystemExit(f"Vehicle API missing {token}")
 
-for name in ("NSX", "AERO GT", "RALLY COMPACT"):
+for name in ("NSX", "AERO GT", "RALLY COMPACT", "V8 GRAND TOURER"):
     if f'"{name}"' not in vehicle_c:
         raise SystemExit(f"Vehicle definition missing {name}")
 
@@ -41,6 +42,12 @@ if "generate-vehicle-models" not in makefile or "generate_original_vehicle_model
     raise SystemExit("Procedural vehicle mesh generation is not integrated into builds")
 if "vehicle_model_get_mesh" not in models_c or "VehicleModelMesh" not in models_h:
     raise SystemExit("Reusable vehicle mesh registry is incomplete")
+if "v8_grand_tourer_model.h" not in models_c or \
+   "V8_GT_STATIONS" not in generator or \
+   "v8_grand_tourer_model.h" not in generator:
+    raise SystemExit("V8 Grand Tourer original mesh generation is incomplete")
+if "V8_GT_VERTEX_COUNT" not in models_c:
+    raise SystemExit("V8 Grand Tourer is missing from the runtime mesh registry")
 
 if "NPC_COLOR_PURPLE" not in npc_header or "SAVE_PAINT_COUNT 6u" not in save_header:
     raise SystemExit("Expanded paint selection is not represented in NPC and save data")

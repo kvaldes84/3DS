@@ -140,6 +140,17 @@ RALLY_STATIONS = [
     ( 1.96, 0.66, 0.19, 0.47, 0.34, 0.57),
 ]
 
+V8_GT_STATIONS = [
+    (-2.35, 0.82, 0.18, 0.50, 0.48, 0.76),
+    (-1.85, 0.95, 0.18, 0.64, 0.56, 1.10),
+    (-1.20, 1.00, 0.18, 0.70, 0.62, 1.32),
+    (-0.45, 0.98, 0.18, 0.70, 0.55, 1.28),
+    ( 0.25, 0.92, 0.18, 0.64, 0.50, 0.92),
+    ( 0.95, 0.86, 0.18, 0.58, 0.46, 0.72),
+    ( 1.70, 0.74, 0.18, 0.50, 0.40, 0.58),
+    ( 2.35, 0.65, 0.18, 0.44, 0.34, 0.50),
+]
+
 
 def body_mesh(builder, stations, cabin_range, roof_color, lod):
     rings = []
@@ -203,6 +214,12 @@ def make_model(kind, lod=False):
         wheel_x, wheel_z, wheel_y = 0.82, 1.24, 0.35
         half_width, half_length = 0.98, 2.25
         roof_color = RED
+    elif kind == "v8_gt":
+        stations = V8_GT_STATIONS
+        cabin_range = (-1.12, 0.48)
+        wheel_x, wheel_z, wheel_y = 0.84, 1.38, 0.35
+        half_width, half_length = 1.02, 2.40
+        roof_color = DARK_RED
     else:
         stations = RALLY_STATIONS
         cabin_range = (-1.68, 0.60)
@@ -213,6 +230,14 @@ def make_model(kind, lod=False):
     if lod:
         stations = stations[::2] + ([stations[-1]] if stations[-1] != stations[::2][-1] else [])
     body_mesh(builder, stations, cabin_range, roof_color, lod)
+    if kind == "v8_gt" and not lod:
+        # Raised bonnet scoop and a broad front grille distinguish the
+        # front-engine grand tourer from the existing mid-engine silhouettes.
+        builder.box((-0.20, 0.64, 0.88), (0.20, 0.72, 1.35), HOUSING)
+        builder.box((-0.46, 0.30, 2.34), (0.46, 0.50, 2.39), UNDERBODY)
+        body_first, _, body_pivot = builder.parts[0]
+        builder.parts[0] = (
+            body_first, len(builder.indices) - body_first, body_pivot)
 
     # Shared part order: body, tail, left pod/lens, right pod/lens, four wheels.
     first = builder.begin_part()
@@ -319,7 +344,9 @@ def main():
     write_model(root / "assets/source/vehicles/aero_gt/aero_gt_model.h", "aero_gt")
     write_model(root / "assets/source/vehicles/rally_compact/rally_compact_model.h",
                 "rally_compact")
-    print("Generated original Aero GT and Rally Compact vehicle meshes.")
+    write_model(root / "assets/source/vehicles/v8_grand_tourer/v8_grand_tourer_model.h",
+                "v8_gt")
+    print("Generated original Aero GT, Rally Compact and V8 Grand Tourer meshes.")
 
 
 if __name__ == "__main__":

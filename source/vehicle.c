@@ -10,7 +10,9 @@ static const VehicleDefinition vehicle_definitions[VEHICLE_MODEL_COUNT] =
     { "AERO GT", "HIGH-SPEED COUPE", 47.0f, 15.8f, 31.0f, 8.6f, 2.62f,
       12.5f, 0.49f, 0.21f, 2.25f, 0.98f },
     { "RALLY COMPACT", "AGILE HATCHBACK", 42.0f, 18.0f, 34.0f, 9.8f, 2.38f,
-      14.0f, 0.56f, 0.24f, 1.98f, 0.92f }
+      14.0f, 0.56f, 0.24f, 1.98f, 0.92f },
+    { "V8 GRAND TOURER", "FRONT-ENGINE GT", 44.0f, 17.0f, 35.0f, 8.2f, 2.78f,
+      12.8f, 0.48f, 0.20f, 2.40f, 1.02f }
 };
 
 static VehicleModelId selected_vehicle_model = VEHICLE_MODEL_NSX;
