@@ -979,8 +979,9 @@ static void add_city_asset_world(const LongBeachAssetVertex* vertices,
             pose->right[2] * center_lateral +
             pose->forward[2] * center_forward;
         register_shadow_caster(center_x,
-            track_ground_height(center_x, center_z), center_z,
-            object_height, object_radius, 0.13f);
+            track_ground_height(center_x, center_z) +
+                min_y * scale + 0.035f,
+            center_z, object_height, object_radius, 0.13f);
     }
 
     for (size_t i = 0; i + 2u < vertex_count; i += 3u)
