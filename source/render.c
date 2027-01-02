@@ -1062,20 +1062,24 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_TexEnv* road_specular = C3D_GetTexEnv(2);
     C3D_TexEnv* road_lightmap = C3D_GetTexEnv(3);
 
-    /* PICA200's dedicated bump unit perturbs the asphalt normal using the
-       second texture unit. The road is still one draw call per eye. */
+    /* Texture unit 0 performs the hardware shadow comparison. Unit 1
+       remains the bump-map normal input; unit 2 carries asphalt albedo.
+       The old lightmap is baked into road vertex colour at initialization. */
     C3D_BindProgram(&road_shader_program);
     C3D_SetAttrInfo(&road_attributes);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, road_projection_location,
                      &projection);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, road_model_view_location, &view);
-    C3D_TexBind(0, &asphalt_texture);
+    C3D_FVUnifMtx4x4(
+        GPU_VERTEX_SHADER, road_shadow_matrix_location, &shadow_view_projection);
+    C3D_TexBind(0, &shadow_texture);
+    C3D_TexShadowParams(false, SHADOW_MAP_BIAS);
     C3D_TexBind(1, &asphalt_normal_texture);
-    C3D_TexBind(2, &road_lightmap_texture);
+    C3D_TexBind(2, &asphalt_texture);
     C3D_LightEnvBind(&road_light_env);
 
     C3D_TexEnvSrc(environment, C3D_Both,
-                  GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+                  GPU_TEXTURE2, GPU_PRIMARY_COLOR, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
     C3D_TexEnvSrc(road_lighting, C3D_Both,
                   GPU_PREVIOUS, GPU_FRAGMENT_PRIMARY_COLOR, 0);
@@ -1084,12 +1088,12 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
                   GPU_PREVIOUS, GPU_FRAGMENT_SECONDARY_COLOR, 0);
     C3D_TexEnvFunc(road_specular, C3D_Both, GPU_ADD);
     C3D_TexEnvSrc(road_lightmap, C3D_Both,
-                  GPU_PREVIOUS, GPU_TEXTURE2, 0);
-    C3D_TexEnvFunc(road_lightmap, C3D_Both, GPU_MODULATE);
+                  GPU_PREVIOUS, 0, 0);
+    C3D_TexEnvFunc(road_lightmap, C3D_Both, GPU_REPLACE);
 
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, track_vertex_buffer,
-                sizeof(RoadVertex), 5, 0x43210);
+                sizeof(RoadVertex), 4, 0x3210);
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count);
 
