@@ -74,6 +74,8 @@ static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
 static RenderVertex npc_lod_local_vertices[NPC_COLOR_COUNT][NSX_LOD_VERTEX_COUNT];
 static uint8_t npc_lod_vertex_part[NSX_LOD_VERTEX_COUNT];
 static bool npc_lod_active[NPC_OPPONENT_COUNT];
+static bool npc_render_buffers_initialized = false;
+static bool player_vertex_attributes_dirty = true;
 /* One track pose per opponent is shared by the car and contact-shadow updates. */
 static TrackPose npc_render_poses[NPC_OPPONENT_COUNT];
 static bool npc_render_pose_valid[NPC_OPPONENT_COUNT];
@@ -886,6 +888,61 @@ typedef struct
     float pod_sin;
 } NpcMeshTransform;
 
+static bool nsx_is_lens_part(size_t part_index)
+{
+    return part_index == NSX_LENS_L || part_index == NSX_LENS_R;
+}
+
+static void initialize_npc_render_attributes(const NpcState* states)
+{
+    if (npc_render_buffers_initialized || states == NULL ||
+        npc_vertex_buffer == NULL || npc_lod_vertex_buffer == NULL)
+        return;
+
+    for (size_t npc_index = 0; npc_index < NPC_OPPONENT_COUNT; npc_index++)
+    {
+        unsigned color = (unsigned)states[npc_index].color;
+        if (color >= NPC_COLOR_COUNT)
+            color = NPC_COLOR_RED;
+
+        RenderVertex* full_output = npc_vertex_buffer +
+            npc_index * NSX_VERTEX_COUNT;
+        const RenderVertex* full_source = npc_local_vertices[color];
+        memcpy(full_output, full_source,
+               NSX_VERTEX_COUNT * sizeof(RenderVertex));
+        for (size_t vertex = 0; vertex < NSX_VERTEX_COUNT; vertex++)
+        {
+            if (!nsx_is_lens_part(player_car_vertex_part[vertex]))
+                continue;
+            full_output[vertex].color[0] *= 0.18f;
+            full_output[vertex].color[1] *= 0.18f;
+            full_output[vertex].color[2] *= 0.18f;
+        }
+
+        RenderVertex* lod_output = npc_lod_vertex_buffer +
+            npc_index * NSX_LOD_VERTEX_COUNT;
+        const RenderVertex* lod_source = npc_lod_local_vertices[color];
+        memcpy(lod_output, lod_source,
+               NSX_LOD_VERTEX_COUNT * sizeof(RenderVertex));
+        for (size_t vertex = 0; vertex < NSX_LOD_VERTEX_COUNT; vertex++)
+        {
+            if (!nsx_is_lens_part(npc_lod_vertex_part[vertex]))
+                continue;
+            lod_output[vertex].color[0] *= 0.18f;
+            lod_output[vertex].color[1] *= 0.18f;
+            lod_output[vertex].color[2] *= 0.18f;
+        }
+    }
+
+    GSPGPU_FlushDataCache(
+        npc_vertex_buffer,
+        (u32)(NPC_OPPONENT_COUNT * NSX_VERTEX_COUNT * sizeof(RenderVertex)));
+    GSPGPU_FlushDataCache(
+        npc_lod_vertex_buffer,
+        (u32)(NPC_OPPONENT_COUNT * NSX_LOD_VERTEX_COUNT * sizeof(RenderVertex)));
+    npc_render_buffers_initialized = true;
+}
+
 static void transform_npc_mesh(const NpcState* npc,
                                const TrackPose* pose,
                                const NpcMeshTransform* animation,
@@ -907,8 +964,6 @@ static void transform_npc_mesh(const NpcState* npc,
                             part_index == NSX_LENS_L ||
                             part_index == NSX_POD_R ||
                             part_index == NSX_LENS_R;
-        const bool is_lens = part_index == NSX_LENS_L ||
-                             part_index == NSX_LENS_R;
 
         const RenderVertex* local = &local_vertices[i];
         RenderVertex* world = &output_vertices[i];
@@ -946,18 +1001,16 @@ static void transform_npc_mesh(const NpcState* npc,
         world->position[2] = pose->position[2] +
             pose->right[2] * x + pose->up[2] * y + pose->forward[2] * z;
 
-        float brightness = 1.0f;
-        if (part_index == NSX_TAILLAMP && npc->braking)
-            brightness = NSX_TAIL_BRAKE;
-        else if (is_lens)
-            brightness = 0.18f;
-
-        world->color[0] = fminf(1.0f, local->color[0] * brightness);
-        world->color[1] = fminf(1.0f, local->color[1] * brightness);
-        world->color[2] = fminf(1.0f, local->color[2] * brightness);
-        world->color[3] = local->color[3];
-        world->texcoord[0] = local->texcoord[0];
-        world->texcoord[1] = local->texcoord[1];
+        /* Paint and UVs are static after buffer initialization. Only the
+           brake lamp changes while racing, so avoid rewriting six floats
+           for every other vertex on every rendered frame. */
+        if (part_index == NSX_TAILLAMP)
+        {
+            const float brightness = npc->braking ? NSX_TAIL_BRAKE : 1.0f;
+            world->color[0] = fminf(1.0f, local->color[0] * brightness);
+            world->color[1] = fminf(1.0f, local->color[1] * brightness);
+            world->color[2] = fminf(1.0f, local->color[2] * brightness);
+        }
     }
 }
 
@@ -969,6 +1022,8 @@ static void update_npc_car_transforms(void)
     const NpcState* states = npc_get_states();
     if (states == NULL)
         return;
+
+    initialize_npc_render_attributes(states);
 
     for (size_t npc_index = 0; npc_index < npc_get_count(); npc_index++)
     {
@@ -1088,6 +1143,26 @@ static void update_player_car_transform(const TrackPose* pose)
     if (input != NULL && input->headlights_toggle)
         headlights_on = !headlights_on;
 
+    const RenderVertex* local_vertices = npc_local_vertices[player_car_color];
+    if (player_vertex_attributes_dirty)
+    {
+        for (size_t i = 0; i < player_car_vertex_count; i++)
+        {
+            RenderVertex* output =
+                &vertex_buffer[player_car_vertex_start + i];
+            const RenderVertex* local = &local_vertices[i];
+            memcpy(output->color, local->color, sizeof(output->color));
+            memcpy(output->texcoord, local->texcoord, sizeof(output->texcoord));
+        }
+        if (player_shadow_lod_buffer != NULL)
+        {
+            memcpy(player_shadow_lod_buffer,
+                   npc_lod_local_vertices[player_car_color],
+                   NSX_LOD_VERTEX_COUNT * sizeof(RenderVertex));
+        }
+        player_vertex_attributes_dirty = false;
+    }
+
     const float wheel_spin = fmodf(
         vehicle->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
     const float steering = vehicle->steering * 0.436332313f;
@@ -1115,7 +1190,7 @@ static void update_player_car_transform(const TrackPose* pose)
         const bool is_lens = part_index == NSX_LENS_L ||
                              part_index == NSX_LENS_R;
 
-        const RenderVertex* local = &npc_local_vertices[player_car_color][i];
+        const RenderVertex* local = &local_vertices[i];
         RenderVertex* world = &vertex_buffer[index];
 
         float x = local->position[0] - part->pivot[0];
@@ -1151,20 +1226,22 @@ static void update_player_car_transform(const TrackPose* pose)
         world->position[2] = pose->position[2] +
             pose->right[2] * x + pose->up[2] * y + pose->forward[2] * z;
 
-        float brightness = 1.0f;
-        if (part_index == NSX_TAILLAMP)
-            brightness = input != NULL && input->brake
-                ? NSX_TAIL_BRAKE
-                : (headlights_on ? NSX_TAIL_ON : NSX_TAIL_OFF);
-        else if (is_lens && !headlights_on)
-            brightness = 0.18f;
+        /* The body paint and UVs are initialized once per selected colour.
+           Update only the small animated lamp subsets during the race. */
+        if (part_index == NSX_TAILLAMP || is_lens)
+        {
+            float brightness = 1.0f;
+            if (part_index == NSX_TAILLAMP)
+                brightness = input != NULL && input->brake
+                    ? NSX_TAIL_BRAKE
+                    : (headlights_on ? NSX_TAIL_ON : NSX_TAIL_OFF);
+            else if (!headlights_on)
+                brightness = 0.18f;
 
-        world->color[0] = fminf(1.0f, local->color[0] * brightness);
-        world->color[1] = fminf(1.0f, local->color[1] * brightness);
-        world->color[2] = fminf(1.0f, local->color[2] * brightness);
-        world->color[3] = local->color[3];
-        world->texcoord[0] = local->texcoord[0];
-        world->texcoord[1] = local->texcoord[1];
+            world->color[0] = fminf(1.0f, local->color[0] * brightness);
+            world->color[1] = fminf(1.0f, local->color[1] * brightness);
+            world->color[2] = fminf(1.0f, local->color[2] * brightness);
+        }
     }
 
     GSPGPU_FlushDataCache(
@@ -1192,8 +1269,6 @@ static void update_player_car_transform(const TrackPose* pose)
                 pose->right[2] * source->position[0] +
                 pose->up[2] * source->position[1] +
                 pose->forward[2] * source->position[2];
-            memcpy(world->color, source->color, sizeof(world->color));
-            memcpy(world->texcoord, source->texcoord, sizeof(world->texcoord));
         }
         GSPGPU_FlushDataCache(
             player_shadow_lod_buffer,
@@ -2218,8 +2293,11 @@ bool render_init(void)
 
 void render_set_player_color(NpcColor color)
 {
-    if ((unsigned)color < NPC_COLOR_COUNT)
+    if ((unsigned)color < NPC_COLOR_COUNT && player_car_color != color)
+    {
         player_car_color = color;
+        player_vertex_attributes_dirty = true;
+    }
 }
 
 void render_draw(float slider)
@@ -2261,6 +2339,8 @@ void render_exit(void)
     }
     environment_exit();
     track_exit();
+    npc_render_buffers_initialized = false;
+    player_vertex_attributes_dirty = true;
 
     if (shadow_target != NULL)
     {
