@@ -1,5 +1,6 @@
-; ArcadeRacer road shader with PICA200 fragment-light inputs.
-; v0 = position, v1 = baked vertex albedo, v2 = asphalt UV, v3 = world normal.
+; ArcadeRacer road shader with PICA200 shadow compare and bump lighting.
+; v0 = position, v1 = baked vertex albedo, v2 = asphalt/normal UV,
+; v3 = world normal, v4 = track-space shadow UV and depth.
 
 .fvec projection[4], modelView[4]
 
@@ -10,6 +11,7 @@
 
 .out outpos position
 .out outtc0 texcoord0
+.out outtc0w texcoord0w
 .out outtc1 texcoord1
 .out outtc2 texcoord2
 .out outclr color
@@ -20,7 +22,7 @@
 .alias inclr v1
 .alias intex v2
 .alias innrm v3
-.alias inlightmap v4
+.alias inshadow v4
 
 .proc main
     mov r0.xyz, inpos
@@ -37,9 +39,11 @@
     dp4 outpos.z, projection[2], r1
     dp4 outpos.w, projection[3], r1
 
-    mov outtc0, intex
+    mov outtc0, zeros
+    mov outtc0.xy, inshadow.xy
+    mov outtc0w, inshadow.zzzz
     mov outtc1, intex
-    mov outtc2, inlightmap
+    mov outtc2, intex
     mov outclr, inclr
 
     ; Transform the world normal into view space and build its quaternion.
