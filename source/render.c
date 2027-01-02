@@ -28,6 +28,12 @@
 #define SHADOW_MAP_FAR 150.0f
 #define SHADOW_MAP_BIAS 0.0015f
 #define SHADOW_CAR_RANGE 78.0f
+#define STATIC_SHADOW_WIDTH 1024u
+#define STATIC_SHADOW_HEIGHT 1024u
+#define STATIC_SHADOW_BIAS 0.00025f
+#define STATIC_SHADOW_LIGHT_DIR_X -0.36f
+#define STATIC_SHADOW_LIGHT_DIR_Y 0.86f
+#define STATIC_SHADOW_LIGHT_DIR_Z 0.36f
 #define NPC_LOD_ENTER_DISTANCE 105.0f
 #define NPC_LOD_EXIT_DISTANCE 85.0f
 #define NSX_CLEARCOAT_STRENGTH 0.08f
@@ -91,6 +97,8 @@ static bool shadow_texture_ready = false;
 static C3D_RenderTarget* shadow_target = NULL;
 static C3D_Mtx shadow_view_projection;
 static bool shadow_map_ready = false;
+static C3D_Tex static_shadow_texture;
+static bool static_shadow_texture_ready = false;
 
 static DVLB_s* road_vertex_shader = NULL;
 static shaderProgram_s road_shader_program;
