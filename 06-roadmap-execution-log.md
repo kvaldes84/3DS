@@ -14,7 +14,7 @@ This log records implementation progress against `05-master-roadmap.md`. The roa
 | 0 | Integrated Baseline | AUDITED | Repository, main, 31 prior stacked draft PRs, CI, artifacts, source tree, build rules and current implementation inspected. Integration/merge review remains open. |
 | 1 | Architecture | IMPLEMENTED + CI PASS | Game-state manager and high-resolution diagnostics implemented. Architecture/performance audits, all existing source audits, clean devkitPro build and all three artifacts passed in workflow #53257726963. Consolidated runtime verification remains pending. |
 | 2 | Vehicle Dynamics | IMPLEMENTED + CI PASS | Grip-limited dynamic bicycle model, independent heading, slip angle, handbrake drift, surface grip and grade gravity implemented. Production vehicle.c host tests, all audits and clean devkitPro build passed in workflow #53258124314. Runtime tuning remains pending. |
-| 3 | Collisions | IN PROGRESS | Dedicated SAT-based collision subsystem is being added for player/NPC and NPC/NPC contact, mass-weighted impact impulses, one-shot collision events, shoulder recovery and outer barrier response. Host tests and CI integration are pending. |
+| 3 | Collisions | IMPLEMENTED + CI PASS | Dedicated SAT-based player/NPC and NPC/NPC collision response, mass-weighted impulses, one-shot events, shoulder recovery and outer barrier response implemented. Host tests, all audits and clean devkitPro build passed in workflow #53258748143. Visible barrier geometry/runtime feel remain pending. |
 | 4 | Race Framework | PARTIAL | Closed-loop lap distance and a starting formation exist; countdown, checkpoints, race timing, finish, standings/results and restart flow remain. |
 | 5 | Opponent AI | PARTIAL | Seven opponents, pace profiles, lane selection, passing, defensive line choices and collision-aware following exist; robust racing-line planning, braking and recovery remain. |
 | 6 | Vehicle Platform | PARTIAL | One selectable NSX with paint variants exists. Generalized vehicle definitions, three selectable vehicles and customization remain. |
@@ -104,5 +104,15 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 - Road shoulders apply gradual inward damping; the outer shoulder edge is a hard barrier envelope with speed loss, lateral rebound, heading response and a latched impact event.
 - Collision events are aggregated and consumed once by the game manager, which forwards them to the existing collision audio channel.
 - Removed the previous NPC-only audio contact detector to avoid duplicate collision ownership.
-- Added a host collision test harness and CI source audit. The first CI run is pending; fixes will be made from its first failure.
+- PASSED: host collision tests and static collision integration audit in workflow [#53258748143](https://github.com/kvaldes84/3DS/actions/runs/53258748143).
+- PASSED: all existing audits, clean devkitPro build and SD package.
 - Visible wall/guardrail geometry will be aligned with the same barrier data during Stage 7 track production. Final runtime feel remains deferred to consolidated verification.
+
+
+### Stage 3 CI evidence
+
+- Workflow: [#53258748143](https://github.com/kvaldes84/3DS/actions/runs/53258748143), tested code commit `3bf36ad93dbe90db3f78afd9d5cf910c02b75342`.
+- Collision test output: `Collision system tests passed.`
+- Collision audit, all prior source audits and clean devkitPro build/package: passed.
+- Artifacts: `ArcadeRacer-build` 18449981314; `ArcadeRacer-SD-Package` 18449088485; `PICA200-ShadowMap-Probe` 18449552282.
+- Stage 3 implementation/CI acceptance is complete. Barrier visuals and runtime impact tuning remain open for Stage 7 and final consolidated testing.

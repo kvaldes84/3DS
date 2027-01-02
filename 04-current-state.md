@@ -313,7 +313,7 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Runtime handling, visual drift quality, stereo and physical performance remain for consolidated final verification.
 
 
-## Stage 3 collision system implemented; CI validation pending
+## Stage 3 collision system — implementation and CI pass
 
 - Dedicated OBB/SAT collision subsystem added for player/opponent and opponent/opponent contacts.
 - Added closing-speed impulses, positional separation, one-shot collision event aggregation and collision audio forwarding.
@@ -323,3 +323,13 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 
 
 - Stage 3 implementation commit: `b21d7ce085fda9adf0859aaef0e2ef45a4f2cadd`; collision host tests and CI audits are now queued for validation.
+
+
+## Stage 3 CI evidence
+
+- Workflow: [#53258748143](https://github.com/kvaldes84/3DS/actions/runs/53258748143)
+- Tested code commit: `3bf36ad93dbe90db3f78afd9d5cf910c02b75342`.
+- Host collision tests and collision integration audit: passed.
+- All existing audits and clean devkitPro build/package: passed.
+- Artifacts: `ArcadeRacer-build` 18449981314; `ArcadeRacer-SD-Package` 18449088485; `PICA200-ShadowMap-Probe` 18449552282 (expire 2027-01-16).
+- Visible barrier geometry and runtime impact feel remain pending Stage 7 and final consolidated verification.

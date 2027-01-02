@@ -1,6 +1,6 @@
 # Collision System — Stage 3 Design
 
-> Status: Implementation underway.
+> Status: Implemented; host collision tests and clean devkitPro build passed. Visible barrier geometry and runtime tuning remain pending.
 > Target: Fixed 60 Hz simulation; New Nintendo 3DS XL.
 
 ## Design
