@@ -131,7 +131,8 @@ static size_t effect_vertex_count = 0;
 static float effect_phase = 0.0f;
 static C3D_AttrInfo render_attributes;
 static C3D_BufInfo render_buffers;
-static int view_projection_location = -1;
+static int projection_location = -1;
+static int model_view_location = -1;
 static bool citro3d_ready = false;
 static bool shader_ready = false;
 
@@ -1499,7 +1500,6 @@ static void render_restore_scene_state(void)
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
                             const TrackPose* player_pose)
 {
-    C3D_Mtx view_projection;
     C3D_Mtx view;
     C3D_Mtx projection;
 
@@ -1520,8 +1520,6 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
         player_pose->position,
         player_pose->forward
     );
-    Mtx_Multiply(&view_projection, &projection, &view);
-
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
     C3D_FrameDrawOn(target);
 
@@ -1534,7 +1532,9 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
         C3D_BindProgram(&shader_program);
         C3D_SetAttrInfo(&render_attributes);
         C3D_FVUnifMtx4x4(
-            GPU_VERTEX_SHADER, view_projection_location, &identity);
+            GPU_VERTEX_SHADER, projection_location, &identity);
+        C3D_FVUnifMtx4x4(
+            GPU_VERTEX_SHADER, model_view_location, &identity);
         C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
         C3D_TexEnv* sky_environment = C3D_GetTexEnv(0);
         C3D_TexEnvSrc(sky_environment, C3D_Both,
@@ -1547,7 +1547,9 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
         C3D_DrawArrays(GPU_TRIANGLES, 0, 12);
         C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
         C3D_FVUnifMtx4x4(
-            GPU_VERTEX_SHADER, view_projection_location, &view_projection);
+            GPU_VERTEX_SHADER, projection_location, &projection);
+        C3D_FVUnifMtx4x4(
+            GPU_VERTEX_SHADER, model_view_location, &view);
     }
 
     /* Keep the complete 3D scene visible while hardware fog remains
@@ -1601,8 +1603,9 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
     C3D_TexEnvInit(road_lightmap);
     C3D_BindProgram(&shader_program);
     C3D_SetAttrInfo(&render_attributes);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location,
-                     &view_projection);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, projection_location,
+                     &projection);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, model_view_location, &view);
     C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
 
@@ -1743,11 +1746,11 @@ bool render_init(void)
     shaderProgramSetVsh(&shader_program, &vertex_shader->DVLE[0]);
     C3D_BindProgram(&shader_program);
 
-    view_projection_location = shaderInstanceGetUniformLocation(
-        shader_program.vertexShader,
-        "viewProjection"
-    );
-    if (view_projection_location < 0)
+    projection_location = shaderInstanceGetUniformLocation(
+        shader_program.vertexShader, "projection");
+    model_view_location = shaderInstanceGetUniformLocation(
+        shader_program.vertexShader, "modelView");
+    if (projection_location < 0 || model_view_location < 0)
         return false;
 
     road_vertex_shader = DVLB_ParseFile((u32*)road_shbin, road_shbin_size);
