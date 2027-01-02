@@ -5,17 +5,18 @@
 
 ## Automated build evidence
 
-Latest full workflow: [#53328828524](https://github.com/kvaldes84/3DS/actions/runs/53328828524).
-- Branch commit: `8c05553db2aed96305d47f332ee22a2c4dbe24f8`.
-- The run validates the three procedural soundtrack themes, eight player paint finishes, six-colour NPC palette separation, save-v8 migration, two progression reward unlocks, all existing source audits and the clean devkitPro build/package.
+Latest full workflow: [#53329314555](https://github.com/kvaldes84/3DS/actions/runs/53329314555).
+- Branch commit: `e2a55ded1cc7d459ea38eba94959e661e344fa82`.
+- Latest production implementation commit: `8c05553db2aed96305d47f332ee22a2c4dbe24f8`.
+- The run validates the three procedural soundtrack themes, eight player paint finishes, six-colour NPC palette separation, save-v2-through-v7 migration into v8, two progression reward unlocks and selection persistence, all source audits and the clean devkitPro build/package.
 - Source audits: passed.
 - Host tests: passed, including race framework, vehicle dynamics, collision, stable-ID opponent elimination, Drift Challenge scoring and penalties, save persistence and v2-to-v7 migration into v8, progression paint unlocks, environment state, five-track environment integration, Sprint and Elimination.
 - Clean devkitPro build and Homebrew Launcher package: passed.
 
 Artifacts:
-- `ArcadeRacer-build` — artifact 18478745429.
-- `ArcadeRacer-SD-Package` — artifact 18477902660.
-- `PICA200-ShadowMap-Probe` — artifact 18478246883.
+- `ArcadeRacer-build` — artifact 18478376976.
+- `ArcadeRacer-SD-Package` — artifact 18479200332.
+- `PICA200-ShadowMap-Probe` — artifact 18478676145.
 
 The build archive was downloaded and inspected:
 - `ArcadeRacer.3dsx`: 1,170,540 bytes.
