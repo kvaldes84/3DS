@@ -1586,6 +1586,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
 
     /* Restore the lightweight vertex-colour path for the world and cars. */
     C3D_LightEnvBind(NULL);
+    C3D_TexShadowParams(false, 0.0f);
     C3D_TexEnvInit(road_lighting);
     C3D_TexEnvInit(road_specular);
     C3D_TexEnvInit(road_lightmap);
@@ -2237,6 +2238,7 @@ void render_exit(void)
 {
     C3D_FragOpMode(GPU_FRAGOPMODE_GL);
     C3D_LightEnvBind(NULL);
+    C3D_TexShadowParams(false, 0.0f);
     environment_exit();
     track_exit();
 
