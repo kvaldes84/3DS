@@ -357,9 +357,19 @@ void audio_update(const VehicleState* player,
     float nearest_distance = 100000.0f;
     float nearest_speed = 0.0f;
     float nearest_lateral = player->lateral_offset;
+    const float track_length = track_get_length();
     for (size_t i = 0; i < opponent_count; i++)
     {
-        const float distance = fabsf(opponents[i].distance - player->distance);
+        float relative_distance = opponents[i].distance - player->distance;
+        if (track_length > 0.0f)
+        {
+            relative_distance = fmodf(relative_distance, track_length);
+            if (relative_distance > track_length * 0.5f)
+                relative_distance -= track_length;
+            else if (relative_distance < -track_length * 0.5f)
+                relative_distance += track_length;
+        }
+        const float distance = fabsf(relative_distance);
         if (isfinite(distance) && distance < nearest_distance)
         {
             nearest_distance = distance;
@@ -394,6 +404,21 @@ void audio_update(const VehicleState* player,
     ndspChnSetRate(AUDIO_TIRE_CHANNEL,
                    AUDIO_SAMPLE_RATE * (0.85f + speed_ratio * 0.50f));
     set_channel_volume(AUDIO_TIRE_CHANNEL, scrub * 0.19f);
+
+    /* A separate rolling-surface bed rises with speed and becomes rougher
+       as the car leaves the asphalt. It is intentionally subtle under the
+       engine and crowd layers. */
+    const float road_width = track_get_road_width();
+    const float half_road = fmaxf(0.0f, road_width * 0.5f);
+    const float offroad_amount = road_width > 0.0f
+        ? clampf((fabsf(player->lateral_offset) - (half_road - 0.25f)) /
+                 0.90f, 0.0f, 1.0f)
+        : 0.0f;
+    ndspChnSetRate(AUDIO_ROAD_CHANNEL, AUDIO_SAMPLE_RATE *
+        (0.82f + speed_ratio * 0.58f + offroad_amount * 0.12f));
+    set_channel_volume(AUDIO_ROAD_CHANNEL,
+        (0.018f + speed_ratio * 0.065f) *
+        (1.0f + offroad_amount * 0.65f));
 
     /* A low stadium bed is audible during a race and is ducked with the
        other channels when the player pauses or exits the event. */
