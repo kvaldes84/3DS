@@ -36,6 +36,8 @@ if transform.count("track_sample(") != 1:
     raise SystemExit("NPC car transform must sample exactly one pose per visible opponent")
 if "npc_render_poses[npc_index]" not in transform:
     raise SystemExit("NPC car transform does not populate the shared pose cache")
+if "if (!use_lod && distance_from_player <= SHADOW_CAR_RANGE)" not in transform:
+    raise SystemExit("Distant full-detail opponents still receive unnecessary shadow-LOD transforms")
 if "npc_render_pose_valid[npc_index] = false;" not in transform or \
    "npc_render_pose_valid[npc_index] = true;" not in transform:
     raise SystemExit("NPC pose cache validity is not reset and set around sampling")
