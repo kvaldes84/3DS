@@ -1076,6 +1076,9 @@ void render_draw(float slider)
     if (iod > 0.0f)
         render_draw_eye(target_right, iod);
 
+    /* Do not leak 3D fog state into the Citro2D HUD pass. */
+    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
+    C3D_FogLutBind(NULL);
     C3D_DepthMap(true, -1.0f, 0.0f);
 }
 
