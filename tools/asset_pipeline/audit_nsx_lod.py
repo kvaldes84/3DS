@@ -19,7 +19,7 @@ def fail(message: str) -> None:
 
 def read_define(source: str, name: str) -> int:
     match = re.search(
-        r"^#define\\s+" + re.escape(name) + r"\\s+(\\d+)", source, re.M
+        r"^#define\s+" + re.escape(name) + r"\s+(\d+)", source, re.M
     )
     if not match:
         fail(f"missing {name}")
@@ -27,7 +27,7 @@ def read_define(source: str, name: str) -> int:
 
 
 def array_body(source: str, declaration: str) -> str:
-    match = re.search(declaration + r"\\s*=\\s*\\{(.*?)^\\};",
+    match = re.search(declaration + r"\s*=\s*\{(.*?)^\};",
                       source, re.S | re.M)
     if not match:
         fail("could not parse " + declaration)
@@ -35,7 +35,7 @@ def array_body(source: str, declaration: str) -> str:
 
 
 def values(text: str, integer: bool = False) -> list[float] | list[int]:
-    tokens = re.findall(r"-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?", text)
+    tokens = re.findall(r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", text)
     return [int(token) for token in tokens] if integer else [
         float(token) for token in tokens
     ]
@@ -44,11 +44,11 @@ def values(text: str, integer: bool = False) -> list[float] | list[int]:
 def parse_vertices(source: str, name: str) -> list[dict]:
     body = array_body(
         source,
-        r"static const NsxVertex " + re.escape(name) + r"\\[[^]]+\\]"
+        r"static const NsxVertex " + re.escape(name) + r"\[[^]]+\]"
     )
     pattern = re.compile(
-        r"\\{\\{([^{}]+)\\}\\s*,\\s*\\{([^{}]+)\\}\\s*,"
-        r"\\s*\\{([^{}]+)\\}\\}"
+        r"\{\{([^{}]+)\}\s*,\s*\{([^{}]+)\}\s*,"
+        r"\s*\{([^{}]+)\}\}"
     )
     result = []
     for position, normal, color in pattern.findall(body):
@@ -62,11 +62,11 @@ def parse_vertices(source: str, name: str) -> list[dict]:
 def parse_parts(source: str, name: str) -> list[dict]:
     body = array_body(
         source,
-        r"static const NsxPart " + re.escape(name) + r"\\[[^]]+\\]"
+        r"static const NsxPart " + re.escape(name) + r"\[[^]]+\]"
     )
     pattern = re.compile(
-        r"\\{\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,"
-        r"\\s*\\{([^{}]+)\\}\\s*\\}"
+        r"\{\s*(\d+)\s*,\s*(\d+)\s*,"
+        r"\s*\{([^{}]+)\}\s*\}"
     )
     return [
         {"first": int(first), "count": int(count), "pivot": values(pivot)}
@@ -77,14 +77,14 @@ def parse_parts(source: str, name: str) -> list[dict]:
 def parse_u16_array(source: str, name: str) -> list[int]:
     return list(values(array_body(
         source,
-        r"static const uint16_t " + re.escape(name) + r"\\[[^]]+\\]"
+        r"static const uint16_t " + re.escape(name) + r"\[[^]]+\]"
     ), True))
 
 
 def parse_part_vertex_ranges(source: str, name: str) -> list[int]:
     body = array_body(
         source,
-        r"static const uint16_t " + re.escape(name) + r"\\[NSX_PART_COUNT\\]"
+        r"static const uint16_t " + re.escape(name) + r"\[NSX_PART_COUNT\]"
     )
     return list(values(body, True))
 
