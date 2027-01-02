@@ -36,13 +36,13 @@ static const char* const color_names[NPC_COLOR_COUNT] =
     "PEARL WHITE"
 };
 
-static const u32 color_values[NPC_COLOR_COUNT] =
+static const u8 color_values[NPC_COLOR_COUNT][3] =
 {
-    C2D_Color32(215, 25, 32, 255),
-    C2D_Color32(232, 174, 20, 255),
-    C2D_Color32(18, 70, 176, 255),
-    C2D_Color32(23, 26, 32, 255),
-    C2D_Color32(224, 228, 232, 255)
+    { 215, 25, 32 },
+    { 232, 174, 20 },
+    { 18, 70, 176 },
+    { 23, 26, 32 },
+    { 224, 228, 232 }
 };
 
 static void draw_rect(float x, float y, float width, float height, u32 color)
@@ -123,7 +123,8 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
             draw_rect(x, 151.0f, 58.0f, 34.0f,
                       selected_color == i ? gold : border);
             draw_rect(x + 3.0f, 154.0f, 52.0f, 28.0f,
-                      color_values[i]);
+                      C2D_Color32(color_values[i][0], color_values[i][1],
+                                  color_values[i][2], 255));
             if (selected_color == i)
                 draw_rect(x + 4.0f, 183.0f, 50.0f, 3.0f, gold);
         }
