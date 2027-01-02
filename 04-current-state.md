@@ -51,7 +51,10 @@
 - The PICA200 shadow path also exposes `C3D_FragOpMode(GPU_FRAGOPMODE_SHADOW)` and `C3D_FragOpShadow(scale, bias)` for writing the packed depth/shadow representation, plus `C3D_LightEnvShadowMode` and `C3D_LightEnvShadowSel` to apply the comparison to lighting. This is a real hardware path, not a CPU-generated fake.
 - The current road uses texture units 0 (albedo), 1 (normal map/bump input) and 2 (lightmap). Since only texture unit 0 supports shadow comparison, road reception requires a texture-unit redesign. A practical route is to bake the existing lightmap contribution into road vertex colour, keep the bump map on unit 1, move albedo to unit 2, and reserve unit 0 for the shadow map.
 - One shadow map can be generated once per frame and reused for both stereo eyes. It still adds a scene pass, caster draws, texture memory and receiver sampling; it is not a free lighting feature.
-- Next prototype: a 128×128 shadow texture, one occluder and one receiver, with light-space projective coordinates, packed-depth output, reversed-Z, comparison bias and stereo reuse checked independently. Keep existing contact shadows as the fallback until that prototype is correct and full-scene frame cost is measured.
+- A first in-game implementation now uses a 256×256 shadow map generated once per frame and reused by both stereo eyes. The player and nearby opponents cast from low-detail NSX meshes; the road receives the shadow through texture unit 0 and the PICA lighting environment. Existing contact shadows remain as close-range grounding.
+- The road's former lightmap contribution is baked into its vertex colours so texture unit 0 can be reserved for the shadow map while unit 1 remains the bump-map input and unit 2 carries asphalt albedo. The lightmap texture is removed, reducing texture memory.
+- This is a selective car-to-road shadow implementation; buildings, trees and terrain are not yet dynamic shadow casters. The map adds one shared shadow pass, a 256 KiB shadow texture, a 256 KiB depth buffer and low-detail caster draws. No 60 FPS claim is made until full-scene stereo profiling.
+- The separate shadow probe remains in `tests/shadowmap/` and is built by CI. Its visual compare result and the integrated map's bias/orientation still require the final consolidated Azahar/New 3DS test.
 
 ### NSX paint finish
 
