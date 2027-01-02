@@ -417,8 +417,8 @@ void audio_update(const VehicleState* player,
     ndspChnSetRate(AUDIO_ROAD_CHANNEL, AUDIO_SAMPLE_RATE *
         (0.82f + speed_ratio * 0.58f + offroad_amount * 0.12f));
     set_channel_volume(AUDIO_ROAD_CHANNEL,
-        (0.018f + speed_ratio * 0.065f) *
-        (1.0f + offroad_amount * 0.65f));
+        (0.012f + speed_ratio * 0.045f) *
+        (1.0f + offroad_amount * 0.55f));
 
     /* A low stadium bed is audible during a race and is ducked with the
        other channels when the player pauses or exits the event. */
@@ -441,7 +441,7 @@ void audio_play_collision(float intensity, float pan)
 
     intensity = clampf(intensity, 0.0f, 1.0f);
     pan = clampf(pan, -1.0f, 1.0f);
-    const float volume = 0.22f + intensity * 0.32f;
+    const float volume = 0.16f + intensity * 0.24f;
     const float left = volume * (pan > 0.0f ? 1.0f - pan * 0.68f : 1.0f);
     const float right = volume * (pan < 0.0f ? 1.0f + pan * 0.68f : 1.0f);
 
