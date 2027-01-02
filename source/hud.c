@@ -6,6 +6,7 @@
 #include "vehicle.h"
 #include "npc.h"
 #include "race.h"
+#include "track.h"
 #include "hud.h"
 
 static C3D_RenderTarget* bottom_target = NULL;
@@ -17,6 +18,23 @@ static C2D_Text status_text;
 static C2D_Text depth_label_text;
 static bool citro2d_ready = false;
 static bool race_paused = false;
+
+#define HUD_MINIMAP_POINT_COUNT 40u
+#define HUD_MINIMAP_CENTER_X 266.0f
+#define HUD_MINIMAP_CENTER_Y 99.0f
+#define HUD_MINIMAP_HALF_SIZE 34.0f
+
+typedef struct
+{
+    float x;
+    float z;
+} HudMapPoint;
+
+static HudMapPoint minimap_route[HUD_MINIMAP_POINT_COUNT];
+static float minimap_center_x;
+static float minimap_center_z;
+static float minimap_scale;
+static bool minimap_ready;
 
 static void draw_dynamic_text(const char* text, float x, float y,
                               float scale, float z, u32 color)
@@ -41,6 +59,107 @@ static void format_race_time(float seconds, char* output, size_t output_size)
         seconds - (float)minutes * 60.0f;
     (void)snprintf(output, output_size, "%02u:%05.2f",
                    minutes, remaining_seconds);
+}
+
+static bool hud_build_minimap(void)
+{
+    const float track_length = track_get_length();
+    if (!isfinite(track_length) || track_length <= 0.0f)
+        return false;
+
+    float min_x = INFINITY;
+    float max_x = -INFINITY;
+    float min_z = INFINITY;
+    float max_z = -INFINITY;
+
+    for (unsigned i = 0u; i < HUD_MINIMAP_POINT_COUNT; i++)
+    {
+        const float distance = track_length * (float)i /
+                               (float)HUD_MINIMAP_POINT_COUNT;
+        TrackPose pose;
+        if (!track_sample(distance, 0.0f, &pose) ||
+            !isfinite(pose.position[0]) || !isfinite(pose.position[2]))
+            return false;
+
+        minimap_route[i].x = pose.position[0];
+        minimap_route[i].z = pose.position[2];
+        min_x = fminf(min_x, pose.position[0]);
+        max_x = fmaxf(max_x, pose.position[0]);
+        min_z = fminf(min_z, pose.position[2]);
+        max_z = fmaxf(max_z, pose.position[2]);
+    }
+
+    const float range_x = max_x - min_x;
+    const float range_z = max_z - min_z;
+    const float maximum_range = fmaxf(range_x, range_z);
+    if (!isfinite(maximum_range) || maximum_range < 1.0f)
+        return false;
+
+    minimap_center_x = (min_x + max_x) * 0.5f;
+    minimap_center_z = (min_z + max_z) * 0.5f;
+    minimap_scale = (HUD_MINIMAP_HALF_SIZE * 2.0f) / maximum_range;
+    return isfinite(minimap_scale) && minimap_scale > 0.0f;
+}
+
+static void hud_minimap_project(float world_x, float world_z,
+                                float* screen_x, float* screen_y)
+{
+    *screen_x = HUD_MINIMAP_CENTER_X +
+        (world_x - minimap_center_x) * minimap_scale;
+    *screen_y = HUD_MINIMAP_CENTER_Y -
+        (world_z - minimap_center_z) * minimap_scale;
+}
+
+static void hud_draw_minimap(void)
+{
+    if (!minimap_ready)
+        return;
+
+    const u32 panel = C2D_Color32(8, 15, 23, 245);
+    const u32 border = C2D_Color32(62, 82, 98, 255);
+    const u32 road = C2D_Color32(120, 139, 151, 255);
+    const u32 player_color = C2D_Color32(255, 190, 75, 255);
+    const u32 rival_color = C2D_Color32(110, 190, 225, 255);
+    C2D_DrawRectangle(220.0f, 48.0f, 0.15f, 92.0f, 96.0f,
+                      border, border, border, border);
+    C2D_DrawRectangle(222.0f, 50.0f, 0.16f, 88.0f, 92.0f,
+                      panel, panel, panel, panel);
+    draw_dynamic_text("MAP", 228.0f, 53.0f, 0.20f, 0.3f, road);
+
+    for (unsigned i = 0u; i < HUD_MINIMAP_POINT_COUNT; i++)
+    {
+        const unsigned next = (i + 1u) % HUD_MINIMAP_POINT_COUNT;
+        float x0, y0, x1, y1;
+        hud_minimap_project(minimap_route[i].x, minimap_route[i].z,
+                            &x0, &y0);
+        hud_minimap_project(minimap_route[next].x, minimap_route[next].z,
+                            &x1, &y1);
+        (void)C2D_DrawLine(x0, y0, road, x1, y1, road, 1.6f, 0.2f);
+    }
+
+    const NpcState* opponents = npc_get_states();
+    const size_t opponent_count = npc_get_count();
+    for (size_t i = 0u; opponents != NULL && i < opponent_count; i++)
+    {
+        TrackPose pose;
+        if (!track_sample(opponents[i].distance,
+                          opponents[i].lateral_offset, &pose))
+            continue;
+        float x, y;
+        hud_minimap_project(pose.position[0], pose.position[2], &x, &y);
+        (void)C2D_DrawCircleSolid(x, y, 0.25f, 1.8f, rival_color);
+    }
+
+    TrackPose player_pose;
+    const VehicleState* player = vehicle_get_state();
+    if (player != NULL &&
+        track_sample(player->distance, player->lateral_offset, &player_pose))
+    {
+        float x, y;
+        hud_minimap_project(player_pose.position[0], player_pose.position[2],
+                            &x, &y);
+        (void)C2D_DrawCircleSolid(x, y, 0.24f, 3.0f, player_color);
+    }
 }
 
 static void hud_draw_results(const RaceSnapshot* race)
@@ -139,6 +258,7 @@ bool hud_init(void)
     C2D_TextOptimize(&title_text);
     C2D_TextOptimize(&detail_text);
     C2D_TextOptimize(&depth_label_text);
+    minimap_ready = hud_build_minimap();
     return true;
 }
 
@@ -182,6 +302,7 @@ void hud_draw(float slider)
         20.0f, 24.0f, 0.3f, 0.48f, 0.48f, title_color);
     C2D_DrawText(&detail_text, C2D_WithColor,
         20.0f, 62.0f, 0.3f, 0.37f, 0.37f, detail_color);
+    hud_draw_minimap();
 
     const VehicleState* vehicle = vehicle_get_state();
     const unsigned speed_mph =
@@ -294,4 +415,6 @@ void hud_exit(void)
     }
 
     bottom_target = NULL;
+    minimap_ready = false;
+    race_paused = false;
 }

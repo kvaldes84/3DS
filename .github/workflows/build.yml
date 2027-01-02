@@ -130,6 +130,9 @@ jobs:
       - name: Audit menu circuit navigation
         run: python3 tools/audit_menu_navigation.py
 
+      - name: Audit HUD minimap integration
+        run: python3 tools/audit_hud_minimap.py
+
       - name: Validate permanent circuit geometry and lap length
         run: python3 tools/track_audit.py
 
