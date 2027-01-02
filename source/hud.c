@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "vehicle.h"
+#include "npc.h"
 
 #include "hud.h"
 
@@ -80,7 +81,8 @@ void hud_draw(float slider)
     const VehicleState* vehicle = vehicle_get_state();
     const unsigned speed_mph = (unsigned)(vehicle->speed * 2.236936f + 0.5f);
     char status[64];
-    snprintf(status, sizeof(status), "%03u mph       LAP %02u",
+    snprintf(status, sizeof(status), "PLACE %u/%u   %03u mph   LAP %02u",
+             npc_get_player_position(), NPC_RACER_COUNT,
              speed_mph, (unsigned)vehicle->lap);
 
     C2D_TextBufClear(status_buffer);

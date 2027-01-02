@@ -7,6 +7,7 @@
 #include "camera.h"
 #include "track.h"
 #include "vehicle.h"
+#include "npc.h"
 #include "environment.h"
 #include "vshader_shbin.h"
 #include "input.h"
@@ -34,6 +35,8 @@ static size_t player_car_vertex_start = 0;
 static size_t player_car_vertex_count = 0;
 static uint8_t player_car_vertex_part[NSX_VERTEX_COUNT];
 static uint16_t* nsx_index_buffer = NULL;
+static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
+static RenderVertex* npc_vertex_buffer = NULL;
 static bool headlights_on = false;
 static size_t player_shadow_vertex_start = 0;
 static size_t player_shadow_vertex_count = 0;
@@ -210,6 +213,162 @@ static bool build_player_car(void)
 
     player_car_vertex_count = scene_vertex_count - player_car_vertex_start;
     return player_car_vertex_count == NSX_VERTEX_COUNT;
+}
+
+
+static void build_npc_color_variants(void)
+{
+    static const float palette[NPC_COLOR_COUNT][3] =
+    {
+        { 190.0f / 255.0f, 8.0f / 255.0f, 16.0f / 255.0f },
+        { 232.0f / 255.0f, 174.0f / 255.0f, 20.0f / 255.0f },
+        { 18.0f / 255.0f, 70.0f / 255.0f, 176.0f / 255.0f },
+        { 18.0f / 255.0f, 20.0f / 255.0f, 24.0f / 255.0f },
+        { 224.0f / 255.0f, 228.0f / 255.0f, 232.0f / 255.0f }
+    };
+
+    for (unsigned color = 0; color < NPC_COLOR_COUNT; color++)
+    {
+        for (size_t i = 0; i < NSX_VERTEX_COUNT; i++)
+        {
+            const NsxVertex* source = &nsx_vertices[i];
+            RenderVertex* output = &npc_local_vertices[color][i];
+            const RenderVertex* original =
+                &scene_vertices[player_car_vertex_start + i];
+
+            *output = *original;
+
+            /* Only the two red paint shades are recoloured. Silver, black,
+               glass, wheels, lamps and all other original model colours stay. */
+            if (player_car_vertex_part[i] == NSX_BODY &&
+                source->rgba[0] >= 110u &&
+                source->rgba[0] <= 195u &&
+                source->rgba[1] <= 12u &&
+                source->rgba[2] <= 20u)
+            {
+                const float paint_shade =
+                    (float)source->rgba[0] / 190.0f;
+                const float diffuse = fabsf(
+                    source->normal[0] * -0.36f +
+                    source->normal[1] * 0.86f +
+                    source->normal[2] * 0.36f);
+                const float rim = powf(fmaxf(
+                    0.0f, 1.0f - fabsf(source->normal[1])), 3.0f);
+                const float intensity = 0.66f + 0.34f * diffuse;
+
+                output->color[0] = fminf(1.0f,
+                    palette[color][0] * paint_shade * intensity * 1.055f);
+                output->color[1] = fminf(1.0f,
+                    palette[color][1] * paint_shade * intensity * 1.015f);
+                output->color[2] = fminf(1.0f,
+                    palette[color][2] * paint_shade * intensity * 1.025f +
+                    rim * 0.045f);
+            }
+        }
+    }
+}
+
+static void update_npc_car_transforms(void)
+{
+    if (npc_vertex_buffer == NULL)
+        return;
+
+    const NpcState* states = npc_get_states();
+    if (states == NULL)
+        return;
+
+    for (size_t npc_index = 0; npc_index < npc_get_count(); npc_index++)
+    {
+        const NpcState* npc = &states[npc_index];
+        TrackPose pose;
+        if (!track_sample(npc->distance, npc->lateral_offset, &pose))
+            continue;
+
+        RenderVertex* output_vertices =
+            npc_vertex_buffer + npc_index * NSX_VERTEX_COUNT;
+        const RenderVertex* local_vertices =
+            npc_local_vertices[npc->color];
+
+        const float wheel_spin = fmodf(
+            npc->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
+        const float steering = npc->steering * 0.436332313f;
+        const float wheel_cos = cosf(wheel_spin);
+        const float wheel_sin = sinf(wheel_spin);
+        const float steer_cos = cosf(steering);
+        const float steer_sin = sinf(steering);
+        const float pod_cos = cosf(NSX_POD_DOWN_RAD);
+        const float pod_sin = sinf(NSX_POD_DOWN_RAD);
+
+        for (size_t i = 0; i < NSX_VERTEX_COUNT; i++)
+        {
+            const size_t part_index = player_car_vertex_part[i];
+            const NsxPart* part = &nsx_parts[part_index];
+            const bool is_wheel = part_index >= NSX_WHEEL_FL &&
+                                  part_index <= NSX_WHEEL_RR;
+            const bool is_front_wheel = part_index == NSX_WHEEL_FL ||
+                                        part_index == NSX_WHEEL_FR;
+            const bool is_pod = part_index == NSX_POD_L ||
+                                part_index == NSX_LENS_L ||
+                                part_index == NSX_POD_R ||
+                                part_index == NSX_LENS_R;
+            const bool is_lens = part_index == NSX_LENS_L ||
+                                 part_index == NSX_LENS_R;
+
+            const RenderVertex* local = &local_vertices[i];
+            RenderVertex* world = &output_vertices[i];
+
+            float x = local->position[0] - part->pivot[0];
+            float y = local->position[1] - part->pivot[1];
+            float z = local->position[2] - part->pivot[2];
+
+            if (is_wheel || is_pod)
+            {
+                const float rotation_cos = is_wheel ? wheel_cos : pod_cos;
+                const float rotation_sin = is_wheel ? wheel_sin : pod_sin;
+                const float rotated_y = y * rotation_cos - z * rotation_sin;
+                const float rotated_z = y * rotation_sin + z * rotation_cos;
+                y = rotated_y;
+                z = rotated_z;
+            }
+
+            if (is_front_wheel)
+            {
+                const float rotated_x = x * steer_cos + z * steer_sin;
+                const float rotated_z = -x * steer_sin + z * steer_cos;
+                x = rotated_x;
+                z = rotated_z;
+            }
+
+            x += part->pivot[0];
+            y += part->pivot[1];
+            z += part->pivot[2];
+
+            world->position[0] = pose.position[0] +
+                pose.right[0] * x + pose.up[0] * y + pose.forward[0] * z;
+            world->position[1] = pose.position[1] +
+                pose.right[1] * x + pose.up[1] * y + pose.forward[1] * z;
+            world->position[2] = pose.position[2] +
+                pose.right[2] * x + pose.up[2] * y + pose.forward[2] * z;
+
+            float brightness = 1.0f;
+            if (part_index == NSX_TAILLAMP && npc->braking)
+                brightness = NSX_TAIL_BRAKE;
+            else if (is_lens)
+                brightness = 0.18f;
+
+            world->color[0] = fminf(1.0f, local->color[0] * brightness);
+            world->color[1] = fminf(1.0f, local->color[1] * brightness);
+            world->color[2] = fminf(1.0f, local->color[2] * brightness);
+            world->color[3] = local->color[3];
+            world->texcoord[0] = local->texcoord[0];
+            world->texcoord[1] = local->texcoord[1];
+        }
+    }
+
+    GSPGPU_FlushDataCache(
+        npc_vertex_buffer,
+        (u32)(NPC_OPPONENT_COUNT * NSX_VERTEX_COUNT *
+              sizeof(RenderVertex)));
 }
 
 static void update_player_car_transform(void)
@@ -528,6 +687,22 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count);
 
+    /* Opponents share the indexed NSX source mesh. Their CPU-side
+       transforms are built once per frame and reused by both stereo eyes. */
+    if (npc_vertex_buffer != NULL)
+    {
+        for (size_t i = 0; i < npc_get_count(); i++)
+        {
+            BufInfo_Init(&render_buffers);
+            BufInfo_Add(&render_buffers,
+                        npc_vertex_buffer + i * NSX_VERTEX_COUNT,
+                        sizeof(RenderVertex), 3, 0x210);
+            C3D_SetBufInfo(&render_buffers);
+            C3D_DrawElements(GPU_TRIANGLES, NSX_INDEX_COUNT,
+                             C3D_UNSIGNED_SHORT, nsx_index_buffer);
+        }
+    }
+
     /* Player shadow and car remain in their own compact vertex buffer. */
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, vertex_buffer,
@@ -705,6 +880,13 @@ bool render_init(void)
     if (!build_player_car() || scene_vertex_count == 0)
         return false;
 
+    build_npc_color_variants();
+
+    npc_vertex_buffer = (RenderVertex*)linearAlloc(
+        NPC_OPPONENT_COUNT * NSX_VERTEX_COUNT * sizeof(RenderVertex));
+    if (npc_vertex_buffer == NULL)
+        return false;
+
     effect_buffer = (RenderVertex*)linearAlloc(
         MAX_EFFECT_VERTICES * sizeof(RenderVertex));
     if (effect_buffer == NULL)
@@ -746,6 +928,7 @@ void render_draw(float slider)
 {
     const float iod = slider / 3.0f;
     update_player_car_transform();
+    update_npc_car_transforms();
     TrackPose pose;
     if (vehicle_get_track_pose(&pose))
         update_speed_effects(&pose, vehicle_get_state());
@@ -784,6 +967,12 @@ void render_exit(void)
     {
         C3D_TexDelete(&asphalt_texture);
         asphalt_texture_ready = false;
+    }
+
+    if (npc_vertex_buffer != NULL)
+    {
+        linearFree(npc_vertex_buffer);
+        npc_vertex_buffer = NULL;
     }
 
     if (effect_buffer != NULL)
