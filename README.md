@@ -32,6 +32,10 @@ SD:/3ds/ArcadeRacer/ArcadeRacer.smdh
 
 Keep the `.3dsx` and matching `.smdh` together. Runtime assets will be packaged in RomFS as the game grows.
 
+## Race flow
+
+The current single-race format uses a staggered eight-car grid, a 3-2-1-GO countdown, three laps, three intermediate checkpoints per lap, live standings, lap/best-lap timing, a results screen, and an in-place restart. The player and seven opponents remain stationary until GO. The results screen uses A to restart and START to exit.
+
 ## Controls
 
 - Circle Pad / D-pad: steer.
@@ -58,7 +62,7 @@ Keep the `.3dsx` and matching `.smdh` together. Runtime assets will be packaged 
 
 ## Project structure
 
-- `source/`: C implementation, including separate renderer and HUD modules
+- `source/`: C implementation, including separate game-state, race, vehicle, collision, renderer and HUD modules
 - `include/`: shared project headers
 - `romfs/`: runtime assets
 - `.github/workflows/`: GitHub Actions build
