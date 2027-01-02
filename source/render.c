@@ -472,6 +472,30 @@ static void update_player_car_transform(void)
     if (!vehicle_get_track_pose(&pose))
         return;
 
+    /* Keep the player's nested contact shadow attached to the sampled
+       track pose. It is transformed once here and reused by both eyes. */
+    for (size_t i = 0; i < player_shadow_vertex_count; i++)
+    {
+        const RenderVertex* local = &scene_vertices[
+            player_shadow_vertex_start + i];
+        RenderVertex* world = &vertex_buffer[player_shadow_vertex_start + i];
+        world->position[0] = pose.position[0] +
+            pose.right[0] * local->position[0] +
+            pose.up[0] * local->position[1] +
+            pose.forward[0] * local->position[2];
+        world->position[1] = pose.position[1] +
+            pose.right[1] * local->position[0] +
+            pose.up[1] * local->position[1] +
+            pose.forward[1] * local->position[2];
+        world->position[2] = pose.position[2] +
+            pose.right[2] * local->position[0] +
+            pose.up[2] * local->position[1] +
+            pose.forward[2] * local->position[2];
+    }
+    GSPGPU_FlushDataCache(
+        vertex_buffer + player_shadow_vertex_start,
+        (u32)(player_shadow_vertex_count * sizeof(RenderVertex)));
+
     const VehicleState* vehicle = vehicle_get_state();
     const InputState* input = input_get_state();
     if (input != NULL && input->headlights_toggle)
