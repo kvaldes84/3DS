@@ -1078,20 +1078,34 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
 
     /* Opponents share the indexed NSX source mesh. Their CPU-side
        transforms are built once per frame and reused by both stereo eyes. */
-    if (npc_vertex_buffer != NULL)
+    if (npc_vertex_buffer != NULL && npc_lod_vertex_buffer != NULL &&
+        nsx_lod_index_buffer != NULL)
     {
         const NpcState* npc_states = npc_get_states();
         for (size_t i = 0; i < npc_get_count(); i++)
         {
             if (npc_states == NULL || !npc_is_visible(&npc_states[i]))
                 continue;
+
             BufInfo_Init(&render_buffers);
-            BufInfo_Add(&render_buffers,
-                        npc_vertex_buffer + i * NSX_VERTEX_COUNT,
-                        sizeof(RenderVertex), 3, 0x210);
-            C3D_SetBufInfo(&render_buffers);
-            C3D_DrawElements(GPU_TRIANGLES, NSX_INDEX_COUNT,
-                             C3D_UNSIGNED_SHORT, nsx_index_buffer);
+            if (npc_uses_lod(&npc_states[i]))
+            {
+                BufInfo_Add(&render_buffers,
+                            npc_lod_vertex_buffer + i * NSX_LOD_VERTEX_COUNT,
+                            sizeof(RenderVertex), 3, 0x210);
+                C3D_SetBufInfo(&render_buffers);
+                C3D_DrawElements(GPU_TRIANGLES, NSX_LOD_INDEX_COUNT,
+                                 C3D_UNSIGNED_SHORT, nsx_lod_index_buffer);
+            }
+            else
+            {
+                BufInfo_Add(&render_buffers,
+                            npc_vertex_buffer + i * NSX_VERTEX_COUNT,
+                            sizeof(RenderVertex), 3, 0x210);
+                C3D_SetBufInfo(&render_buffers);
+                C3D_DrawElements(GPU_TRIANGLES, NSX_INDEX_COUNT,
+                                 C3D_UNSIGNED_SHORT, nsx_index_buffer);
+            }
         }
     }
 
