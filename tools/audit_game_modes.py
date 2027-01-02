@@ -11,8 +11,11 @@ for token in (
     "GAME_MODE_CHAMPIONSHIP",
     "GAME_MODE_ENDLESS",
 ):
-    if token not in mode_h or token not in menu:
-        raise SystemExit(f"Mode roster is missing: {token}")
+    if token not in mode_h:
+        raise SystemExit(f"Mode enum is missing: {token}")
+for label in ("SINGLE RACE", "TIME TRIAL", "CHAMPIONSHIP", "ENDLESS"):
+    if f'"{label}"' not in menu:
+        raise SystemExit(f"Mode menu is missing: {label}")
 for token in (
     "MENU_PAGE_MODE",
     "mode_names[GAME_MODE_COUNT]",
