@@ -48,9 +48,12 @@ if "track_sample(" in npc_update or "TrackPose" in npc_update or \
 
 for required in (
     "static bool active_track_is_long_beach = false;",
+    "static bool active_track_is_desert = false;",
     "static bool active_track_has_elevation = false;",
     "active_track_is_long_beach = active_track == &long_beach_circuit;",
-    "active_track_has_elevation = active_track == &laguna_seca_circuit;",
+    "active_track_is_desert = active_track == &mesa_run_circuit;",
+    "active_track_has_elevation = active_track == &laguna_seca_circuit ||",
+    "active_track_is_desert;",
 ):
     if required not in track:
         raise SystemExit(f"Cached track profile flag is missing: {required}")
