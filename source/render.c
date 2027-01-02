@@ -674,6 +674,20 @@ static void update_npc_car_transforms(void)
         GSPGPU_FlushDataCache(
             output_vertices,
             (u32)(vertex_count * sizeof(RenderVertex)));
+
+        /* Keep a low-detail caster mesh current even when the full NPC
+           model is selected for the main stereo render. */
+        if (!use_lod)
+        {
+            RenderVertex* shadow_lod = npc_lod_vertex_buffer +
+                npc_index * NSX_LOD_VERTEX_COUNT;
+            transform_npc_mesh(
+                npc, &pose, npc_lod_local_vertices[npc->color], shadow_lod,
+                npc_lod_vertex_part, nsx_lod_parts, NSX_LOD_VERTEX_COUNT);
+            GSPGPU_FlushDataCache(
+                shadow_lod,
+                (u32)(NSX_LOD_VERTEX_COUNT * sizeof(RenderVertex)));
+        }
     }
     update_npc_contact_shadows();
 }
@@ -800,6 +814,35 @@ static void update_player_car_transform(void)
     GSPGPU_FlushDataCache(
         vertex_buffer + player_car_vertex_start,
         (u32)(player_car_vertex_count * sizeof(RenderVertex)));
+
+    /* The shadow pass uses the low-detail NSX silhouette for every racer.
+       It is transformed once here and reused by both stereo eyes. */
+    if (player_shadow_lod_buffer != NULL)
+    {
+        const RenderVertex* local = npc_lod_local_vertices[player_car_color];
+        for (size_t i = 0; i < NSX_LOD_VERTEX_COUNT; i++)
+        {
+            const RenderVertex* source = &local[i];
+            RenderVertex* world = &player_shadow_lod_buffer[i];
+            world->position[0] = pose.position[0] +
+                pose.right[0] * source->position[0] +
+                pose.up[0] * source->position[1] +
+                pose.forward[0] * source->position[2];
+            world->position[1] = pose.position[1] +
+                pose.right[1] * source->position[0] +
+                pose.up[1] * source->position[1] +
+                pose.forward[1] * source->position[2];
+            world->position[2] = pose.position[2] +
+                pose.right[2] * source->position[0] +
+                pose.up[2] * source->position[1] +
+                pose.forward[2] * source->position[2];
+            memcpy(world->color, source->color, sizeof(world->color));
+            memcpy(world->texcoord, source->texcoord, sizeof(world->texcoord));
+        }
+        GSPGPU_FlushDataCache(
+            player_shadow_lod_buffer,
+            (u32)(NSX_LOD_VERTEX_COUNT * sizeof(RenderVertex)));
+    }
 }
 
 static void effect_add_vertex(const float position[3],
