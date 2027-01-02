@@ -113,9 +113,9 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 ### Persistent data
 
-- The original versioned save format v2 has since advanced to v5 with CRC-32 validation, safe defaults and migration from v2/v3/v4.
+- The original versioned save format v2 has since advanced to v7 with CRC-32 validation, safe defaults and migration from v2/v3/v4/v5/v6.
 - Save writes use a sibling temporary file and rename over the previous save. Writes occur on record/selection changes and at Endless exit, never per frame.
-- Save format v5 stores Single Race best finish/lap/position/wins per circuit; Sprint best finish/position/wins per circuit; Time Trial best lap/total per circuit and vehicle; Championship best points/wins; Endless maximum distance/time per circuit; vehicle/paint unlock masks; and selected vehicle/paint.
+- Save format v7 stores Single Race best finish/lap/position/wins per circuit; Sprint best finish/position/wins per circuit; Time Trial best lap/total per circuit and vehicle; Championship best points/wins; Elimination finish/position/wins per circuit; Drift Challenge best score/combo/run count per circuit; Endless maximum distance/time per circuit; vehicle/paint unlock masks; and selected vehicle/paint.
 - Existing vehicles and paints remain unlocked by default so the new save system does not change current selection availability.
 - The mode menu displays saved records for the selected circuit and mode.
 - Added a host test compiling production `source/save.c` to verify default initialization, record updates, unlock/selection flags, CRC validation, persistence across reload and recovery from corrupt files.

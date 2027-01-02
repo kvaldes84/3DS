@@ -284,6 +284,8 @@ jobs:
         run: |
           mkdir -p release/3ds/ArcadeRacer
           cp ArcadeRacer.3dsx ArcadeRacer.smdh release/3ds/ArcadeRacer/
+          cp THIRD_PARTY_NOTICES.md release/
+          test -s release/THIRD_PARTY_NOTICES.md
 
       - name: Upload build outputs
         uses: actions/upload-artifact@v4

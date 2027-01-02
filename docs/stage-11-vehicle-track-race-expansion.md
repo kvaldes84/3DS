@@ -47,16 +47,16 @@ Acceptance:
 | Elimination | Remove the last-place racer at defined lap intervals | Medium/high; requires stable racer IDs, active-racer management and player elimination results |
 | Drift challenge | Score controlled drift angle/time without ordinary lap placement | High; needs a separate scoring and results model |
 
-Sprint is implemented as a distinct one-lap race with seven opponents and separate per-circuit finish-time, position and win records. Save format v5 migrates v2, v3 and v4 saves. Elimination remains a viable follow-up after racer identity and standings are made stable across removals. Drift challenge should be designed around the existing slip telemetry, but needs a scoring model that rewards controlled sustained drift and penalizes wall contact/spinouts.
+Sprint is implemented as a distinct one-lap race with seven opponents and separate per-circuit finish-time, position and win records. Elimination is implemented with stable racer IDs, one last-place removal at each completed lap, immediate player-elimination results and a full-field restart. Drift Challenge is implemented as a solo one-lap mode: controlled sustained drift earns score and combo multipliers; collisions, spinouts and leaving the road apply penalties. Best score, best combo and run count are persisted per circuit. Save format v7 migrates v2 through v6 while preserving compatible records.
 
 ## Recommended sequence
 
 1. Complete weather regression and package checks.
 2. Add the fifth circuit and its environment, measuring vertex and memory use.
 3. Add Sprint as a distinct mode with distinct record semantics.
-4. Design and implement Drift Challenge around existing slip telemetry.
-5. Multiplayer is not being pursued; its isolated prototype is not connected to gameplay.
+4. Implement Drift Challenge around existing slip telemetry and add independent scoring/persistence tests — COMPLETE.
+5. Multiplayer is not being pursued; its isolated prototype is not connected to gameplay and is excluded from release acceptance.
 
 ## Verification
 
-The design is based on the current repository architecture and CI tests. Geometry appearance, handling quality, full-scene memory, frame pacing and stereoscopic comfort still require emulator and physical New Nintendo 3DS XL testing. No additional content is accepted solely because it compiles. Multiplayer is parked by owner direction and is not a release acceptance item.
+The implemented content is covered by route/environment host tests, race-mode tests, save migration/persistence tests and source integration audits. The latest clean devkitPro build is pending after the Drift Challenge integration changes. Geometry appearance, handling quality, full-scene memory, frame pacing, drift scoring feel, mode transitions and stereoscopic comfort still require the consolidated emulator and physical New Nintendo 3DS XL verification. No additional content is accepted solely because it compiles. Multiplayer is excluded from release acceptance.
