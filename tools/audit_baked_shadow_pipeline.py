@@ -113,7 +113,7 @@ if "register_shadow_caster" not in environment_c:
     raise SystemExit("Static environment objects are not registered as shadow casters")
 if "environment_ground_vertex_count" not in environment_c:
     raise SystemExit("Environment ground vertex range is not tracked")
-if ".out outtc0w texcoord0w" not in road_shader:
+if ".out - texcoord0w outtc0.p" not in road_shader:
     raise SystemExit("Road shader does not output the dynamic shadow depth reference")
 if ".out outpos position" not in shadow_shader:
     raise SystemExit("Dynamic shadow caster shader is missing")
