@@ -5,25 +5,25 @@
 
 ## Automated build evidence
 
-Latest code-bearing full workflow: [#53321937625](https://github.com/kvaldes84/3DS/actions/runs/53321937625).
-- Branch commit: `d7287a183317c0b78d0dada2da50bf9b2951870e`.
-- Latest code-bearing commit: `28ed81107f14f1f3247cfcd26ff802c439192428`; later commits update release notices and certification documentation.
+Latest full workflow: [#53328828524](https://github.com/kvaldes84/3DS/actions/runs/53328828524).
+- Branch commit: `8c05553db2aed96305d47f332ee22a2c4dbe24f8`.
+- The run validates the three procedural soundtrack themes, eight player paint finishes, six-colour NPC palette separation, save-v8 migration, two progression reward unlocks, all existing source audits and the clean devkitPro build/package.
 - Source audits: passed.
-- Host tests: passed, including race framework, vehicle dynamics, collision, stable-ID opponent elimination, Drift Challenge scoring and penalties, save persistence and v6-to-v7 migration, environment state, five-track environment integration, Sprint and Elimination.
+- Host tests: passed, including race framework, vehicle dynamics, collision, stable-ID opponent elimination, Drift Challenge scoring and penalties, save persistence and v2-to-v7 migration into v8, progression paint unlocks, environment state, five-track environment integration, Sprint and Elimination.
 - Clean devkitPro build and Homebrew Launcher package: passed.
 
 Artifacts:
-- `ArcadeRacer-build` — artifact 18474753579.
-- `ArcadeRacer-SD-Package` — artifact 18474988001.
-- `PICA200-ShadowMap-Probe` — artifact 18475681817.
+- `ArcadeRacer-build` — artifact 18478745429.
+- `ArcadeRacer-SD-Package` — artifact 18477902660.
+- `PICA200-ShadowMap-Probe` — artifact 18478246883.
 
 The build archive was downloaded and inspected:
-- `ArcadeRacer.3dsx`: 1,167,388 bytes.
+- `ArcadeRacer.3dsx`: 1,170,540 bytes.
 - `ArcadeRacer.smdh`: 14,016 bytes.
-- `ArcadeRacer.elf`: 3,719,504 bytes.
+- `ArcadeRacer.elf`: 3,737,788 bytes.
 
 The SD package archive was downloaded and inspected. It contains:
-- `3ds/ArcadeRacer/ArcadeRacer.3dsx` (1,167,388 bytes).
+- `3ds/ArcadeRacer/ArcadeRacer.3dsx` (1,170,540 bytes).
 - `3ds/ArcadeRacer/ArcadeRacer.smdh` (14,016 bytes).
 - `THIRD_PARTY_NOTICES.md` (3,362 bytes).
 
@@ -31,7 +31,7 @@ The SD package archive was downloaded and inspected. It contains:
 
 **READY FOR CONSOLIDATED EMULATOR TESTING.** The current build and SD package were downloaded and inspected. The source audits and host tests passed, the .3dsx is present at the expected Homebrew Launcher path, and the SD package includes third-party notices.
 
-The one-pass checklist is `docs/consolidated-emulator-test-plan.md`. It covers all five circuits, four vehicles, six paints, seven modes, five weather/time presets, audio, HUD, camera, stereo, save persistence and stability.
+The one-pass checklist is `docs/consolidated-emulator-test-plan.md`. It covers all five circuits, four vehicles, eight paints and both achievement unlocks, seven modes, five weather/time presets, audio, HUD, camera, stereo, save persistence and stability.
 
 This is a technical test-readiness decision, not a claim that the game has run in an emulator or on hardware.
 
@@ -60,7 +60,7 @@ See `docs/release-asset-provenance.md` and `THIRD_PARTY_NOTICES.md`.
 
 ## Repository integration
 
-The active development branch is `roadmap/full-game-development`. Draft PR #57 remains open; final integration into `main` is not complete. There are currently no open GitHub issues. Multiplayer is excluded from release scope by owner direction.
+The active development branch is `roadmap/full-game-development`. Draft PR #57 remains open as part of the stacked implementation chain, and draft PR #58 is the full integration candidate targeting `main`. Final integration into `main` is not complete. There are no open GitHub issues. Multiplayer is excluded from release scope by owner direction.
 
 ## Certification decision
 
