@@ -948,10 +948,60 @@ bool render_init(void)
     if (view_projection_location < 0)
         return false;
 
+    road_vertex_shader = DVLB_ParseFile((u32*)road_shbin, road_shbin_size);
+    if (road_vertex_shader == NULL)
+        return false;
+
+    shaderProgramInit(&road_shader_program);
+    road_shader_ready = true;
+    shaderProgramSetVsh(&road_shader_program, &road_vertex_shader->DVLE[0]);
+    road_projection_location = shaderInstanceGetUniformLocation(
+        road_shader_program.vertexShader, "projection");
+    road_model_view_location = shaderInstanceGetUniformLocation(
+        road_shader_program.vertexShader, "modelView");
+    if (road_projection_location < 0 || road_model_view_location < 0)
+        return false;
+
+    AttrInfo_Init(&road_attributes);
+    AttrInfo_AddLoader(&road_attributes, 0, GPU_FLOAT, 3);
+    AttrInfo_AddLoader(&road_attributes, 1, GPU_FLOAT, 4);
+    AttrInfo_AddLoader(&road_attributes, 2, GPU_FLOAT, 2);
+    AttrInfo_AddLoader(&road_attributes, 3, GPU_FLOAT, 3);
+
     AttrInfo_Init(&render_attributes);
     AttrInfo_AddLoader(&render_attributes, 0, GPU_FLOAT, 3);
     AttrInfo_AddLoader(&render_attributes, 1, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&render_attributes, 2, GPU_FLOAT, 2);
+
+    /* A matte directional lighting setup drives the PICA200 bump unit.
+       The road keeps its baked albedo while the normal map adds small-scale
+       surface relief; no extra post-process or shadow pass is involved. */
+    static const C3D_Material road_material =
+    {
+        { 0.46f, 0.46f, 0.48f },
+        { 0.68f, 0.68f, 0.70f },
+        { 0.12f, 0.12f, 0.13f },
+        { 0.00f, 0.00f, 0.00f },
+        { 0.00f, 0.00f, 0.00f }
+    };
+    C3D_LightEnvInit(&road_light_env);
+    C3D_LightEnvMaterial(&road_light_env, &road_material);
+    C3D_LightEnvAmbient(&road_light_env, 0.62f, 0.62f, 0.66f);
+    LightLut_Phong(&road_phong_lut, 8);
+    C3D_LightEnvLut(&road_light_env, GPU_LUT_D0,
+                    GPU_LUTINPUT_LN, false, &road_phong_lut);
+    C3D_LightEnvBumpMode(&road_light_env, GPU_BUMP_AS_TANG);
+    C3D_LightEnvBumpSel(&road_light_env, 1);
+    C3D_LightEnvBumpNormalZ(&road_light_env, true);
+    if (C3D_LightInit(&road_light, &road_light_env) < 0)
+        return false;
+    road_light_ready = true;
+    C3D_LightDiffuse(&road_light, 0.78f, 0.78f, 0.82f);
+    C3D_LightSpecular0(&road_light, 0.14f, 0.14f, 0.16f);
+    C3D_LightSpecular1(&road_light, 0.0f, 0.0f, 0.0f);
+    C3D_LightTwoSideDiffuse(&road_light, true);
+    C3D_FVec road_light_position = FVec4_New(-0.36f, 0.86f, 0.36f, 0.0f);
+    C3D_LightPosition(&road_light, &road_light_position);
 
     camera_init();
     if (!track_init())
