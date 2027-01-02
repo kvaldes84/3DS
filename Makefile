@@ -118,11 +118,10 @@ endif
 .PHONY: all clean generate-vehicle-models
 
 all: $(ASSET_HEADER) $(CITY_ASSET_HEADER) generate-vehicle-models $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 generate-vehicle-models:
 	python3 tools/asset_pipeline/generate_original_vehicle_models.py --output-root .
-
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 $(CITY_ASSET_HEADER): $(CITY_ASSET_FILES) $(CITY_ASSET_CONVERTER)
 	python3 $(CITY_ASSET_CONVERTER) --asset-root $(CITY_ASSET_ROOT) --output $@
