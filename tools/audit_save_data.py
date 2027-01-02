@@ -105,6 +105,8 @@ if "LegacySaveDataV2" not in test or \
    "data->version == 8u" not in test or \
    "save_unlock_paint_all(SAVE_PAINT_CHAMPIONSHIP_GOLD)" not in test or \
    "save_unlock_paint_all(SAVE_PAINT_DRIFT_CYAN)" not in test or \
+   "save_set_selection(0u, SAVE_PAINT_CHAMPIONSHIP_GOLD)" not in test or \
+   "save_set_selection(3u, SAVE_PAINT_DRIFT_CYAN)" not in test or \
    "save_record_single(4u" not in test or \
    "save_record_sprint(4u" not in test or \
    "save_record_elimination(4u" not in test or \
