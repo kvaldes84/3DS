@@ -104,15 +104,12 @@ def cluster_mesh(vertices, indices, parts):
             accumulator["count"] += 1
             old_to_new[old_index] = local_index
 
-        vertex_first.append(len(lod_vertices))
-        vertex_count.append(len(accumulators))
-        base_vertex = len(lod_vertices)
-
+        cluster_vertices = []
         for accumulator in accumulators:
             count = accumulator["count"]
             normal = accumulator["n"]
             length = math.sqrt(sum(value * value for value in normal)) or 1.0
-            lod_vertices.append({
+            cluster_vertices.append({
                 "p": [value / count for value in accumulator["p"]],
                 "n": [value / length for value in normal],
                 "c": [
@@ -121,12 +118,14 @@ def cluster_mesh(vertices, indices, parts):
                 ],
             })
 
-        first_index = len(lod_indices)
+        local_triangles = []
         seen_triangles = set()
+        used_clusters = []
+        used_set = set()
         part_end = part["first"] + part["count"]
         for offset in range(part["first"], part_end, 3):
             triangle = [
-                base_vertex + old_to_new[indices[offset + corner]]
+                old_to_new[indices[offset + corner]]
                 for corner in range(3)
             ]
             if len(set(triangle)) != 3:
@@ -135,7 +134,27 @@ def cluster_mesh(vertices, indices, parts):
             if key in seen_triangles:
                 continue
             seen_triangles.add(key)
-            lod_indices.extend(triangle)
+            local_triangles.append(triangle)
+            for cluster_index in triangle:
+                if cluster_index not in used_set:
+                    used_set.add(cluster_index)
+                    used_clusters.append(cluster_index)
+
+        base_vertex = len(lod_vertices)
+        vertex_first.append(base_vertex)
+        vertex_count.append(len(used_clusters))
+        compact_index = {
+            old_index: new_index
+            for new_index, old_index in enumerate(used_clusters)
+        }
+        for cluster_index in used_clusters:
+            lod_vertices.append(cluster_vertices[cluster_index])
+
+        first_index = len(lod_indices)
+        for triangle in local_triangles:
+            lod_indices.extend(
+                base_vertex + compact_index[index] for index in triangle
+            )
 
         lod_parts.append({
             "first": first_index,
