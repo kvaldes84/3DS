@@ -313,7 +313,7 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Runtime handling, visual drift quality, stereo and physical performance remain for consolidated final verification.
 
 
-## Stage 3 collision system underway
+## Stage 3 collision system implemented; CI validation pending
 
 - Dedicated OBB/SAT collision subsystem added for player/opponent and opponent/opponent contacts.
 - Added closing-speed impulses, positional separation, one-shot collision event aggregation and collision audio forwarding.

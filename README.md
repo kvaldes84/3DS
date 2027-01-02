@@ -8,7 +8,7 @@ The active development stack contains three selectable circuits (North Ridge, Lo
 
 The implementation is being developed through stacked pull requests. The default `main` branch is not yet the integrated feature baseline; use the active roadmap branch and its successful CI artifacts when evaluating current work. Runtime appearance, stereo behaviour and New Nintendo 3DS XL performance remain subject to the final consolidated verification.
 
-The master plan is in `05-master-roadmap.md`; progress and verification status are in `06-roadmap-execution-log.md`.
+The master plan is in `05-master-roadmap.md`; progress and verification status are in `06-roadmap-execution-log.md`. Player/NPC and NPC/NPC contact now use a dedicated SAT collision system with impact response, shoulder recovery and an outer barrier envelope.
 
 ## Build
 

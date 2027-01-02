@@ -193,7 +193,7 @@ static void resolve_road_edge(float delta_time)
     const float heading_impulse = outward_speed > 0.0f
         ? -side * 0.045f : 0.0f;
     const float correction = fminf(
-        penetration + 0.06f, COLLISION_BARRIER_MAX_CORRECTION);
+        penetration + 0.12f, COLLISION_BARRIER_MAX_CORRECTION);
 
     vehicle_apply_collision(
         forward_impulse, lateral_impulse, heading_impulse,

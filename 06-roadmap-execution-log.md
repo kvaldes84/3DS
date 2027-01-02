@@ -104,5 +104,5 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 - Road shoulders apply gradual inward damping; the outer shoulder edge is a hard barrier envelope with speed loss, lateral rebound, heading response and a latched impact event.
 - Collision events are aggregated and consumed once by the game manager, which forwards them to the existing collision audio channel.
 - Removed the previous NPC-only audio contact detector to avoid duplicate collision ownership.
-- Added a host collision test harness and CI source audit. Validation is pending.
+- Added a host collision test harness and CI source audit. The first CI run is pending; fixes will be made from its first failure.
 - Visible wall/guardrail geometry will be aligned with the same barrier data during Stage 7 track production. Final runtime feel remains deferred to consolidated verification.
