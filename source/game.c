@@ -9,6 +9,7 @@
 #include "audio.h"
 #include "camera.h"
 #include "collision.h"
+#include "environment_state.h"
 #include "hud.h"
 #include "input.h"
 #include "menu.h"
@@ -97,6 +98,8 @@ static bool game_load_track(const char* track_id)
         return false;
     (void)snprintf(active_track_id, sizeof(active_track_id), "%s",
                    track_id);
+    if (!environment_state_init(ENVIRONMENT_PRESET_CLEAR))
+        return false;
 
     render_attempted = true;
     if (!render_init())
@@ -349,6 +352,7 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
             else if (race_restart())
             {
                 collision_init();
+                environment_state_reset();
                 simulation_accumulator = 0.0f;
                 hud_set_paused(false);
                 if (audio_ready)
@@ -368,6 +372,7 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
         game_state = pause ? GAME_STATE_PAUSED : GAME_STATE_RACING;
         if (audio_ready)
             audio_set_paused(pause);
+        environment_state_set_paused(pause);
         hud_set_paused(pause);
         simulation_accumulator = 0.0f;
     }
@@ -391,6 +396,7 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
             audio_play_collision(collision_intensity, collision_pan);
 
         race_update(GAME_FIXED_STEP);
+        environment_state_update(GAME_FIXED_STEP);
         simulation_accumulator -= GAME_FIXED_STEP;
         simulation_steps++;
 

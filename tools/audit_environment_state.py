@@ -4,6 +4,7 @@ header = Path("source/environment_state.h").read_text(encoding="utf-8")
 source = Path("source/environment_state.c").read_text(encoding="utf-8")
 test = Path("tests/environment_state_test.c").read_text(encoding="utf-8")
 workflow = Path(".github/workflows/build.yml").read_text(encoding="utf-8")
+game = Path("source/game.c").read_text(encoding="utf-8")
 
 for token in (
     "ENVIRONMENT_PRESET_CLEAR",
@@ -42,5 +43,14 @@ for token in (
 
 if "Test production environment state" not in workflow:
     raise SystemExit("Environment-state host test is not wired into CI")
+
+for token in (
+    'environment_state_init(ENVIRONMENT_PRESET_CLEAR)',
+    "environment_state_update(GAME_FIXED_STEP)",
+    "environment_state_set_paused(pause)",
+    "environment_state_reset()",
+):
+    if token not in game:
+        raise SystemExit(f"Environment state is not integrated into game flow: {token}")
 
 print("Environment-state audit passed.")
