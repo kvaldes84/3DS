@@ -12,7 +12,7 @@ This log records implementation progress against `05-master-roadmap.md`. The roa
 | Stage | Name | Status | Notes |
 |---:|---|---|---|
 | 0 | Integrated Baseline | AUDITED | Repository, main, 31 prior stacked draft PRs, CI, artifacts, source tree, build rules and current implementation inspected. Integration/merge review remains open. |
-| 1 | Architecture | IN PROGRESS | Existing subsystem modules retained. New game-state manager separates gameplay transitions and simulation from the libctru application loop. High-resolution frame/update/render timing diagnostics added. CI validation pending. |
+| 1 | Architecture | IMPLEMENTED + CI PASS | Game-state manager and high-resolution diagnostics implemented. Architecture/performance audits, all existing source audits, clean devkitPro build and all three artifacts passed in workflow #53257726963. Consolidated runtime verification remains pending. |
 | 2 | Vehicle Dynamics | NOT STARTED | Existing acceleration/steering is a prototype; independent heading, grip, braking model, controlled slide and elevation response remain to implement. |
 | 3 | Collisions | PARTIAL | Player/NPC contact detection exists for audio; physical impact response, barriers and recovery need a dedicated system. |
 | 4 | Race Framework | PARTIAL | Closed-loop lap distance and a starting formation exist; countdown, checkpoints, race timing, finish, standings/results and restart flow remain. |
@@ -59,4 +59,14 @@ This log records implementation progress against `05-master-roadmap.md`. The roa
 
 ## Next implementation target
 
-Finish Stage 1 CI and code review, then proceed to Stage 2: replace the prototype player motion model with an independently headed, grip-aware arcade vehicle dynamics system. Preserve the existing track geometry, camera, rendering, NPC code and input interface while introducing a stable vehicle dynamics API.
+Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design in `docs/vehicle-dynamics-design.md`: replace the prototype player motion model with an independently headed, grip-aware arcade vehicle dynamics system. Preserve existing track geometry, camera, NPC behavior and shared interfaces while extending the vehicle state deliberately.
+
+
+## Stage 1 CI evidence
+
+- Workflow: [#53257726963](https://github.com/kvaldes84/3DS/actions/runs/53257726963)
+- Commit tested: `c6bdfa2d08930c1de100f6a9c26e3218cb17aade`
+- Result: both the complete source-audit job and the clean devkitPro build/package job passed.
+- Artifacts: `ArcadeRacer-build` ID `18448054640`; `ArcadeRacer-SD-Package` ID `18448244197`; `PICA200-ShadowMap-Probe` ID `18448638350`.
+- Artifact expiration: 2027-01-16.
+- This is build/CI evidence only. No emulator or physical hardware claim is made.
