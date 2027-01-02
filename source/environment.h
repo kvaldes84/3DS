@@ -22,6 +22,7 @@ bool environment_init(void);
 void environment_exit(void);
 const EnvironmentVertex* environment_get_vertices(void);
 size_t environment_get_vertex_count(void);
+size_t environment_get_ground_vertex_count(void);
 const EnvironmentShadowCaster* environment_get_shadow_casters(
     size_t* out_count);
 
