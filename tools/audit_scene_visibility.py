@@ -73,4 +73,5 @@ if "const float verge_inner = road_half + 3.5f;" not in environment:
     raise SystemExit("Grass verge still overlaps the paved shoulder")
 if "const float inner = road_half + 3.5f;" not in environment:
     raise SystemExit("Gravel runoff still overlaps the paved shoulder")
-\nprint("Scene visibility audit passed: fog is disabled before all scene draws and environment/player/NPC draw paths remain present.")
+
+print("Scene visibility audit passed: fog is disabled before all scene draws and environment/player/NPC draw paths remain present.")
