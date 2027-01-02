@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: visual/higher-resolution-road-lightmap-v2
-- Current PR: [#32 — Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/32)
+- Active implementation branch: visual/nsx-baked-clearcoat-v3
+- Current PR: [#33 — Add a subtle baked clearcoat highlight to NSX paint](https://github.com/kvaldes84/3DS/pull/33)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -43,6 +43,13 @@
 - Hardware fog is not included. The previous depth-fog experiment was closed and is not part of the current branch.
 - Full Shadow Maestro shadow mapping is not implemented. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
 - Shadow-map feasibility review: current Citro3D exposes a depth-texture render target and PICA200 shadow-comparison controls (`C3D_TexInitShadow`, `C3D_RenderTargetCreateFromTex`, `C3D_TexShadowParams`, `C3D_LightEnvShadowMode` and `C3D_LightShadowEnable`). A shadow map can be rendered once from the light and reused by both stereo eyes, but it adds a full caster pass each frame. The current Citro3D context tracks three bound textures, all used by the road for albedo, normal map and lightmap. A road shadow map would therefore require replacing/combining one of those resources or a lower-level texture-state path. Keep contact shadows and baked road lighting until full-scene GPU time is measured; do not assume Shadow Maestro is free.
+
+### NSX paint finish
+
+- Adds a restrained chase-camera-biased clearcoat highlight to body-panel vertex colours during initialization.
+- Applies the same highlight to player paint variants, all NPC paint variants and the far LOD, so the finish does not change at the LOD transition.
+- The highlight is limited to NSX body panels; glass, tyres, wheels and other parts retain their existing colour treatment.
+- This is a baked vertex-colour approximation, not dynamic reflections. It adds no per-frame transform work, texture memory, shader stage, draw call or GPU pass.
 
 ### Opponent LOD and performance
 
@@ -85,6 +92,7 @@ The active draft sequence is:
 14. PR #26 — [Add distance-based NSX LOD for opponent cars](https://github.com/kvaldes84/3DS/pull/26)
 15. PR #29 — [Improve rival pace and fade race audio on shutdown](https://github.com/kvaldes84/3DS/pull/29)
 16. PR #32 — [Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/32)
+17. PR #33 — [Add a subtle baked clearcoat highlight to NSX paint](https://github.com/kvaldes84/3DS/pull/33)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
@@ -100,7 +108,8 @@ The current feature stack has successful clean builds and geometry audits:
 - PR #26: [run #53230455098](https://github.com/kvaldes84/3DS/actions/runs/53230455098).
 - PR #29: [run #53231135093](https://github.com/kvaldes84/3DS/actions/runs/53231135093).
 - PR #30: [run #53231167842](https://github.com/kvaldes84/3DS/actions/runs/53231167842), successful before the state-document update.
-- PR #32 carries the same lightmap change with the corrected project-state document; its latest checks are tracked on the PR.
+- PR #32 carries the same lightmap change with the corrected project-state document; run #53231167842 passed the code build before that document update.
+- PR #33 adds the baked NSX clearcoat and current-state update; its clean build and geometry audits are required.
 
 Earlier PRs #9–#13 also passed their recorded CI builds.
 
