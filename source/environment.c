@@ -1801,6 +1801,40 @@ static bool terrain_cell_near_track(float x0, float z0,
     return false;
 }
 
+/* Refine only terrain cells touching the circuit exclusion corridor.
+   Coarse cells can otherwise remove an entire large parcel, leaving trees
+   and scenery with no visible ground beneath them. At the final 8 m scale,
+   the grass verge meets the terrain boundary without allowing a large
+   triangle to bridge across the road. */
+static void add_adaptive_laguna_terrain_cell(float x0, float z0,
+                                             float x1, float z1,
+                                             unsigned tint_seed)
+{
+    if (terrain_cell_near_track(x0, z0, x1, z1))
+    {
+        const float width = fmaxf(fabsf(x1 - x0), fabsf(z1 - z0));
+        if (width <= 8.0f)
+            return;
+
+        const float mx = (x0 + x1) * 0.5f;
+        const float mz = (z0 + z1) * 0.5f;
+        add_adaptive_laguna_terrain_cell(x0, z0, mx, mz, tint_seed);
+        add_adaptive_laguna_terrain_cell(mx, z0, x1, mz, tint_seed + 1u);
+        add_adaptive_laguna_terrain_cell(mx, mz, x1, z1, tint_seed + 2u);
+        add_adaptive_laguna_terrain_cell(x0, mz, mx, z1, tint_seed + 3u);
+        return;
+    }
+
+    float a[3] = { x0, track_ground_height(x0, z0) - 0.08f, z0 };
+    float b[3] = { x1, track_ground_height(x1, z0) - 0.08f, z0 };
+    float c[3] = { x1, track_ground_height(x1, z1) - 0.08f, z1 };
+    float d[3] = { x0, track_ground_height(x0, z1) - 0.08f, z1 };
+    const float patch = (float)((tint_seed * 7u) % 7u);
+    const float tint = 0.94f + patch * 0.012f;
+    add_quad(a, b, c, d,
+             0.56f * tint, 0.43f * tint, 0.25f * tint);
+}
+
 static void build_laguna_terrain(void)
 {
     const unsigned columns = 37u;
@@ -1823,20 +1857,8 @@ static void build_laguna_terrain(void)
             const float z1 = min_z + (max_z - min_z) *
                 (float)(row + 1u) / (float)(rows - 1u);
 
-            /* Keep coarse terrain cells clear of the road, shoulders and
-               immediate runoff. This prevents a large terrain triangle from
-               crossing over the asphalt between its widely spaced corners. */
-            if (terrain_cell_near_track(x0, z0, x1, z1))
-                continue;
-
-            float a[3] = { x0, track_ground_height(x0, z0), z0 };
-            float b[3] = { x1, track_ground_height(x1, z0), z0 };
-            float c[3] = { x1, track_ground_height(x1, z1), z1 };
-            float d[3] = { x0, track_ground_height(x0, z1), z1 };
-            const float patch = (float)((row * 11u + column * 7u) % 7u);
-            const float tint = 0.94f + patch * 0.012f;
-            add_quad(a, b, c, d,
-                     0.56f * tint, 0.43f * tint, 0.25f * tint);
+            add_adaptive_laguna_terrain_cell(
+                x0, z0, x1, z1, row * 37u + column);
         }
     }
 
