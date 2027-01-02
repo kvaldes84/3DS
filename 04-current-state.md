@@ -224,3 +224,8 @@ Research checked: official devkitPro Citro3D texture allocator/source, PICA200 h
 The PC report that an old game build loaded alongside new rendering changes is not yet explained. Artifact identity and the exact installed .3dsx need to be verified against the next workflow's commit and package contents before another test.
 
 These changes are not yet CI-validated and are not visually/runtime verified. No new test request is made at this point.
+
+
+- Workflow #53252732749 passed completely on commit 8b366e1757c60ebe7c75b6b6c43c257a03456339, including the adaptive terrain, cached Laguna ground probes, and 512x512 static shadow map. Artifacts from that intermediate commit: ArcadeRacer-SD-Package 18447511384 and ArcadeRacer-build 18447950594. These are superseded by the current shoulder-clearance patch and should not be used for the next runtime test.
+- Further source review identified a direct shoulder overlap: Laguna road/shoulder geometry extends to 9 m from the centreline, but grass began at 7.5 m and gravel runoff began at 7.7 m, both above the road surface. Both now begin at 9.5 m, outside the paved shoulder. The audit checks this clearance. Workflow for latest commit 899d712361b6bcfd849f5390463cab8f4363e84f is pending; use only its artifacts after it passes.
+- Offline geometry estimate for the adaptive Laguna terrain patch: approximately 9,756 terrain vertices for the refined grid cells, below the 81,920-vertex environment ceiling before other scenery is counted. This is a geometric estimate, not a runtime measurement.
