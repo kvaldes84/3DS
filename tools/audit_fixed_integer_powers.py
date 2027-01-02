@@ -30,4 +30,10 @@ for function in (
     if "pow3_nonnegative(" not in body and "pow6_nonnegative(" not in body:
         raise SystemExit(f"{function} does not use the fixed-power helpers")
 
+shadow_raster = source[source.find("static bool build_static_scene_shadow_map("):source.find("static void add_vertex(")]
+if "inverse_radius_x" not in shadow_raster or "inverse_radius_y" not in shadow_raster:
+    raise SystemExit("Static shadow caster radii are not precomputed")
+if "/ (float)radius_x" in shadow_raster or "/ (float)radius_y" in shadow_raster:
+    raise SystemExit("Static shadow rasterizer still divides for each covered pixel")
+
 print("Fixed integer-power audit passed: renderer geometry and vehicle lighting no longer call generic powf.")
