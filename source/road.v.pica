@@ -39,8 +39,7 @@
     dp4 outpos.z, projection[2], r1
     dp4 outpos.w, projection[3], r1
 
-    mov outtc0, zeros
-    mov outtc0.xy, inshadow.xy
+    mov outtc0, inshadow
     mov texw, inshadow.zzzz
     mov outtc1, intex
     mov outtc2, intex
