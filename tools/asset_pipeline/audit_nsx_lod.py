@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 import pathlib
 import re
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ASSET_DIR = ROOT / "assets" / "source" / "vehicles" / "nsx"
@@ -141,11 +140,7 @@ def validate_mesh(label: str, vertex_count: int, index_count: int,
 
     if index_cursor != index_count:
         fail(f"{label} part ranges do not cover the index buffer")
-    # The full-resolution source mesh must use every vertex. The clustered
-    # LOD may retain a small number of now-unreferenced cluster vertices when
-    # degenerate/duplicate triangles are removed; those entries remain inside
-    # their owning part range and are harmless to the fixed-size transform.
-    if vertex_first is None and len(used_vertices) != vertex_count:
+    if len(used_vertices) != vertex_count:
         fail(f"{label} contains unreferenced vertices")
 
     for index, vertex in enumerate(vertices):
