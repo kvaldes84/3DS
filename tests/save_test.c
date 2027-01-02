@@ -192,6 +192,7 @@ int main(void)
     assert(save_record_endless(2u, 15000u, 240000u));
     assert(save_record_sprint(4u, 85000u, 1u));
     assert(!save_record_sprint(SAVE_TRACK_COUNT, 85000u, 1u));
+    assert(save_record_elimination(4u, 110000u, 1u, true));
     assert(!save_record_sprint(4u, 85000u, 9u));
     assert(save_unlock_vehicle(2u));
     assert(save_unlock_paint(1u, 4u));
