@@ -2,104 +2,130 @@
 
 > Last updated: 2027-01-02
 
-## Repository
+## Repository and target
 
 - Repository: https://github.com/kvaldes84/3DS
-- Default branch: `main`
-- Active implementation branch: `audio/race-shutdown-fade-v2`
+- Default branch: main
+- Active implementation branch: audio/race-shutdown-fade-v2
 - Current PR: [#29 — Improve rival pace and fade race audio on shutdown](https://github.com/kvaldes84/3DS/pull/29)
-- PR #29 is draft and unmerged. It is stacked on the validated opponent-LOD branch and includes the current visual, gameplay and audio changes.
-- Build outputs are uploaded as Actions artifacts; they are not committed to the repository.
+- Target hardware: New Nintendo 3DS XL.
+- Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
+- Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
+- All feature PRs remain draft/unmerged. The default branch has not been changed.
 
-## Technical baseline
+## Current implementation
 
-- C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
-- New Nintendo 3DS XL is the target device.
-- Primary output: `.3dsx`.
-- CI uses `devkitpro/devkitarm:latest`, runs a clean build, verifies `.3dsx`, `.smdh` and `.elf`, and uploads the build and SD-card package.
-- The application uses a fixed 60 Hz simulation step, reverse-Z depth mapping, separate stereo eye targets, and skips the second eye when the 3D slider is zero.
-- Player, NPC and shadow geometry transforms are computed once per frame and reused by both stereo eyes.
-- The 60 FPS target with stereo enabled is not yet measured or claimed.
+### Application and gameplay
 
-## Implemented systems in the current PR stack
-
-### Application, tracks and player
-
-- libctru application lifecycle, Home Menu loop, controller input, Circle Pad steering, fixed-step vehicle simulation and chase camera.
-- Selectable permanent inland circuit, provisional Long Beach street circuit and 1987 Laguna Seca route.
-- Player NSX with paint selection, animated wheels, pop-up headlight pods, brake lights, world-space headlight beams and contact shadow.
+- libctru application lifecycle, Home Menu-aware loop, controller input, fixed 60 Hz vehicle/NPC simulation and stereo-aware chase camera.
+- Selectable inland permanent circuit, provisional Long Beach street circuit and 1987 Laguna Seca route.
+- Player NSX with paint selection, animated wheels, pop-up headlight pods, brake lights and contact shadow.
 - Seven NSX opponents, giving eight racers including the player.
+- Opponents use individual pace profiles, lane selection, passing attempts, collision-aware following and restrained defensive line choices.
+- Deterministic corner errors give each opponent a short speed lift and small line deviation. The target lane is checked against the player and nearby opponents before the deviation is applied. The lateral controller returns the rival to its normal line.
+- No rubberband speed boosts or changes to player handling.
 
 ### Terrain and scene integration
 
 - Shared ground-height authority for terrain and ground-conformed scenery.
-- Adaptive terrain-cell subdivision near the circuit instead of deleting broad ground parcels; far terrain remains coarse.
+- Terrain near the route is adaptively subdivided rather than deleting large parcels. Route samples are cached for corridor checks; far terrain remains coarse.
 - Long Beach ground parcels are refined near the road corridor to reduce overlapping brown ground planes and large terrain gaps.
-- Player and opponent contact shadows conform to the sampled track up-vector.
-- The original ground-overlap issue and floating scenery still require visual confirmation in Azahar; these are code-side corrections, not a verified visual fix.
+- Player and opponent contact shadows conform to the sampled track up-vector and are transformed once per frame for reuse across stereo eyes.
+- The original ground-overlap and floating-scenery reports have code-side corrections, but their visual success remains unverified.
 
-### Road and lighting
+### Road materials and lighting
 
-- Procedural RGB565 asphalt albedo and a seamless 128×128 RGB8 tangent-space normal map.
-- Dedicated PICA200 road vertex shader and hardware bump mapping.
-- A track-aligned 128×128 L8 lightmap generated once from road curvature and lateral position.
-- PICA200 depth fog blends distant geometry toward the sky colour without a full-screen pass.
-- Road normals, lightmap and fog data are reused between stereo eyes. The road remains one draw per eye.
-- The road shader and fog compile in CI; their visual appearance and GPU cost have not yet been measured on hardware.
+- Procedural RGB565 asphalt albedo.
+- Seamless 128×128 RGB8 tangent-space normal map using the PICA200 bump/normal-mapping unit.
+- Track normals are calculated once at initialization; the road remains one draw call per eye.
+- Track-aligned 128×128 L8 lightmap adds edge and curvature shading. Its UVs follow lateral road position and cumulative distance, including the closed-loop endpoint.
+- Road rendering uses four texture-environment stages and three texture units.
+- Hardware fog is not included. The previous depth-fog experiment was closed and is not part of the current branch.
+- Full Shadow Maestro shadow mapping is not implemented. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
 
-### Opponents and performance
+### Opponent LOD and performance
 
-- Seven fixed-size NPC states with distinct pace profiles, preferred lanes, passing attempts, following limits and restrained defensive line choices.
-- Rare, deterministic corner errors vary by driver: a short speed lift and small outward line error. A mistake is cancelled if the target lane is occupied by another rival or the player.
-- The fastest rival is more consistent; midfield and rear drivers make more frequent/larger errors.
-- No rubberband speed boosts. Player speed and handling are unchanged.
-- Generated far-distance NSX LOD preserves the ten animated parts and pivots:
-  - Full mesh: 10,010 vertices / 6,949 triangles.
-  - Far LOD: 3,499 vertices / 4,377 triangles.
-  - Opponents switch to LOD beyond 105 m and return to full detail below 85 m; the player always uses the full mesh.
-- LOD generation is deterministic and checked in CI. The audit verifies geometry ranges, per-part isolation, finite data and normals.
-- LOD reduces distant opponent vertex transforms and triangles. Actual full-scene frame time remains unmeasured.
+- Full NSX mesh: 10,010 vertices / 6,949 triangles.
+- Far NSX LOD: 3,499 vertices / 3,591 triangles (about 65% fewer vertices and 48% fewer triangles).
+- LOD preserves the ten animated parts and pivots, paint variants, wheel rotation, steering, brake-light brightness and pop-up pod animation.
+- Opponents switch to LOD beyond 105 m and return to full detail below 85 m. The hysteresis band avoids rapid switching. The player always uses the full mesh.
+- LOD generation is deterministic and CI-checked for reproducibility, index/vertex ranges, part isolation and valid normals.
+- The application enables the New 3DS CPU/cache speedup through libctru's osSetSpeedupEnable(true).
+- Static world geometry is batched, NPC transforms are reused for both eyes, off-camera opponents are culled, and distant opponents use LOD.
+- The 60 FPS target with eight cars and stereo enabled is not claimed; full-scene frame pacing has not been measured.
 
 ### Audio and pause
 
-- Procedural PCM16 loops for player engine, opponent engine, road/wind ambience, tire scrub and crowd murmur.
-- Engine pitch and volume follow speed; opponent engine volume is distance-attenuated and panned.
-- Road/wind ambience and tire-scrub pitch respond to vehicle speed; tire-scrub volume responds to steering demand and speed.
-- The tire loop uses phase-aligned harmonics so the 200 ms buffer does not jump at the loop boundary.
-- Audio buffers are allocated at initialization, flushed for DSP visibility, looped on NDSP channels and released after NDSP shutdown.
-- Select pauses/resumes simulation and audio channels.
-- Race shutdown fades master volume briefly before clearing audio buffers, including when paused. Master volume is restored after the race channels are cleared.
-- Sounds are original procedural placeholders, not recorded vehicle or venue samples. No separate collision event sound is wired because the current player/NPC systems do not yet expose a collision event.
+- Procedural PCM16 loops for player engine, opponent engines, road/wind ambience, tire scrub and crowd murmur.
+- Engine pitch/volume follow speed; opponent engine volume is distance-attenuated and panned.
+- Road/wind ambience and tire-scrub pitch respond to speed; tire-scrub volume responds to steering demand and speed.
+- Audio uses NDSP channels and explicitly owned wave buffers/PCM allocations.
+- Select pauses/resumes vehicle/NPC simulation and race audio channels.
+- Race shutdown briefly fades master volume before clearing race buffers, including when paused, then restores master volume for menu/UI sounds.
+- Sounds are original procedural audio, not recorded vehicle or venue samples. A separate collision-event sound is not yet wired because the current player/NPC systems do not expose a distinct collision event.
 
-## CI status
+## Current stacked pull-request chain
 
-- PR #24 road lightmap: successful audit and clean build.
-- PR #25 PICA200 depth fog: successful audit and clean build.
-- PR #26 distant-opponent LOD: successful audit and clean build, run [#53230455098](https://github.com/kvaldes84/3DS/actions/runs/53230455098).
-- PR #27 opponent controlled corner errors: successful audit and clean build, run [#53230507993](https://github.com/kvaldes84/3DS/actions/runs/53230507993). Its work is now carried in PR #29.
-- The earlier combined PR #28 was superseded because it was based on an outdated LOD asset. PR #29 is based on the latest validated LOD branch.
-- PR #29 run [#53230858161](https://github.com/kvaldes84/3DS/actions/runs/53230858161) passed the NSX, LOD and track geometry audits and completed a clean devkitPro build. The later speed-responsive audio-pitch update requires a fresh CI run.
+The active draft sequence is:
+
+1. PR #6 — [Add selectable 1987-era Laguna Seca circuit](https://github.com/kvaldes84/3DS/pull/6)
+2. PR #7 — [Add eight-car arcade races with NSX opponents](https://github.com/kvaldes84/3DS/pull/7)
+3. PR #8 — [Add player NSX paint selection and race presentation polish](https://github.com/kvaldes84/3DS/pull/8)
+4. PR #9 — [Correct terrain overlap around racing circuits](https://github.com/kvaldes84/3DS/pull/9)
+5. PR #10 — [Balance opponent pace against player performance](https://github.com/kvaldes84/3DS/pull/10)
+6. PR #11 — [Add event-driven procedural race audio](https://github.com/kvaldes84/3DS/pull/11)
+7. PR #12 — [Keep city ground parcels clear of the racing surface](https://github.com/kvaldes84/3DS/pull/12)
+8. PR #13 — [Unify ground height and optimize race rendering](https://github.com/kvaldes84/3DS/pull/13)
+9. PR #16 — [Add race pause, crowd ambience and player contact shadow](https://github.com/kvaldes84/3DS/pull/16)
+10. PR #20 — [Refine terrain corridor edges and slope-conform contact shadows](https://github.com/kvaldes84/3DS/pull/20)
+11. PR #22 — [Add restrained defensive lines for closing rivals](https://github.com/kvaldes84/3DS/pull/22)
+12. PR #23 — [Add PICA200 bump mapping to the asphalt](https://github.com/kvaldes84/3DS/pull/23)
+13. PR #24 — [Add track-aligned road lightmap to the bump-mapped surface](https://github.com/kvaldes84/3DS/pull/24)
+14. PR #26 — [Add distance-based NSX LOD for opponent cars](https://github.com/kvaldes84/3DS/pull/26)
+15. PR #29 — [Improve rival pace and fade race audio on shutdown](https://github.com/kvaldes84/3DS/pull/29)
+
+PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
+
+## CI and artifacts
+
+The current feature stack has successful clean builds and geometry audits:
+
+- PR #16: [run #53228759852](https://github.com/kvaldes84/3DS/actions/runs/53228759852).
+- PR #20: [run #53229079620](https://github.com/kvaldes84/3DS/actions/runs/53229079620).
+- PR #22: [run #53229186577](https://github.com/kvaldes84/3DS/actions/runs/53229186577).
+- PR #23: [run #53229214851](https://github.com/kvaldes84/3DS/actions/runs/53229214851).
+- PR #24: [run #53229486339](https://github.com/kvaldes84/3DS/actions/runs/53229486339).
+- PR #26: [run #53230455098](https://github.com/kvaldes84/3DS/actions/runs/53230455098).
+- PR #29: [run #53230858161](https://github.com/kvaldes84/3DS/actions/runs/53230858161).
+
+Earlier PRs #9–#13 also passed their recorded CI builds.
+
+Latest PR #29 artifacts:
+- ArcadeRacer-build, artifact ID 18438351625.
+- ArcadeRacer-SD-Package, artifact ID 18437737985.
+- Both expire 2027-01-16.
+
+CI confirms compilation, shader assembly, linking, geometry checks and package creation. It does not confirm visual correctness, audio quality or frame rate.
 
 ## Runtime and hardware verification
 
-The owner has asked to defer visual testing until the feature and visual-enhancement updates are complete. No new emulator or physical-hardware verification has been requested during this implementation sequence.
+The owner has asked to defer all visual/runtime testing until the planned feature and visual updates are complete. No new Azahar or physical-hardware verification has been requested during this implementation sequence.
 
 Still unverified:
-- Continuous terrain and road integration in all three environments.
-- Floating scenery and brown-plane removal in actual gameplay.
-- Road bump mapping, lightmap and fog appearance.
+- Continuous terrain/road integration and floating scenery in gameplay.
+- Asphalt bump mapping, road lightmap appearance and stereo depth.
 - LOD transition silhouette and animation continuity at 85–105 m.
 - Opponent balance and controlled corner errors over a complete race.
 - Audio quality, pause/resume and shutdown fade.
 - Frame pacing with eight cars and stereoscopic 3D enabled.
-- Physical New Nintendo 3DS XL stereo depth and performance.
+- Physical New Nintendo 3DS XL performance.
 
-A successful CI build proves compilation, linking, asset audits and packaging. It does not prove visual correctness, audio quality or 60 FPS on hardware.
+A successful CI build does not prove correct runtime appearance or the 60 FPS target.
 
 ## Next work
 
-1. Finish the latest combined CI run and inspect its artifact outputs.
-2. Complete code review of terrain, rendering, NPC and audio lifecycle changes.
-3. Continue remaining visual and performance work without requesting interim user verification.
-4. Prepare one consolidated `.3dsx` build for the owner's eventual Azahar and New Nintendo 3DS XL test.
-5. Record visual/runtime findings only after that consolidated test.
+1. Complete the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
+2. Finish the Shadow Maestro shadow-map feasibility review without assuming the additional pass is free. Keep hardware fog disabled.
+3. Continue the remaining feature/visual work, then produce one consolidated .3dsx and SD package.
+4. Only after that, request one consolidated Azahar and New Nintendo 3DS XL test.
+5. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured.
