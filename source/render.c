@@ -20,7 +20,7 @@
 #define MAX_EFFECT_VERTICES 128
 #define ROAD_SHADOW_WIDTH 128u
 #define ROAD_SHADOW_HEIGHT 512u
-#define ROAD_SHADOW_BIAS 0.0015f
+#define ROAD_SHADOW_BIAS 0.00025f
 #define ROAD_LIGHT_DIR_X -0.36f
 #define ROAD_LIGHT_DIR_Y 0.86f
 #define ROAD_LIGHT_DIR_Z 0.36f
@@ -1308,34 +1308,35 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_FrameDrawOn(target);
 
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
-    C3D_TexEnv* road_lighting = C3D_GetTexEnv(1);
-    C3D_TexEnv* road_specular = C3D_GetTexEnv(2);
-    C3D_TexEnv* road_lightmap = C3D_GetTexEnv(3);
+    C3D_TexEnv* road_albedo = C3D_GetTexEnv(1);
+    C3D_TexEnv* road_lighting = C3D_GetTexEnv(2);
+    C3D_TexEnv* road_specular = C3D_GetTexEnv(3);
 
-    /* PICA200's dedicated bump unit perturbs the asphalt normal using the
-       second texture unit. The road is still one draw call per eye. */
+    /* Texture unit 0 performs the PICA200 shadow comparison. Unit 1 remains
+       dedicated to bump mapping; unit 2 supplies the asphalt albedo. */
     C3D_BindProgram(&road_shader_program);
     C3D_SetAttrInfo(&road_attributes);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, road_projection_location,
                      &projection);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, road_model_view_location, &view);
-    C3D_TexBind(0, &asphalt_texture);
+    C3D_TexBind(0, &road_shadow_texture);
     C3D_TexBind(1, &asphalt_normal_texture);
-    C3D_TexBind(2, &road_lightmap_texture);
+    C3D_TexBind(2, &asphalt_texture);
+    C3D_TexShadowParams(false, ROAD_SHADOW_BIAS);
     C3D_LightEnvBind(&road_light_env);
 
     C3D_TexEnvSrc(environment, C3D_Both,
                   GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_MODULATE);
+    C3D_TexEnvSrc(road_albedo, C3D_Both,
+                  GPU_PREVIOUS, GPU_TEXTURE2, 0);
+    C3D_TexEnvFunc(road_albedo, C3D_Both, GPU_MODULATE);
     C3D_TexEnvSrc(road_lighting, C3D_Both,
                   GPU_PREVIOUS, GPU_FRAGMENT_PRIMARY_COLOR, 0);
     C3D_TexEnvFunc(road_lighting, C3D_Both, GPU_MODULATE);
     C3D_TexEnvSrc(road_specular, C3D_Both,
                   GPU_PREVIOUS, GPU_FRAGMENT_SECONDARY_COLOR, 0);
     C3D_TexEnvFunc(road_specular, C3D_Both, GPU_ADD);
-    C3D_TexEnvSrc(road_lightmap, C3D_Both,
-                  GPU_PREVIOUS, GPU_TEXTURE2, 0);
-    C3D_TexEnvFunc(road_lightmap, C3D_Both, GPU_MODULATE);
 
     BufInfo_Init(&render_buffers);
     BufInfo_Add(&render_buffers, track_vertex_buffer,
@@ -1345,9 +1346,10 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
 
     /* Restore the lightweight vertex-colour path for the world and cars. */
     C3D_LightEnvBind(NULL);
+    C3D_TexShadowParams(false, 0.0f);
+    C3D_TexEnvInit(road_albedo);
     C3D_TexEnvInit(road_lighting);
     C3D_TexEnvInit(road_specular);
-    C3D_TexEnvInit(road_lightmap);
     C3D_BindProgram(&shader_program);
     C3D_SetAttrInfo(&render_attributes);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location,
