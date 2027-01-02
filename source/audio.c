@@ -10,6 +10,7 @@
 #define AUDIO_OPPONENT_CHANNEL 1
 #define AUDIO_AMBIENCE_CHANNEL 2
 #define AUDIO_TIRE_CHANNEL 3
+#define AUDIO_CROWD_CHANNEL 4
 
 typedef enum
 {
@@ -17,6 +18,7 @@ typedef enum
     AUDIO_BUFFER_OPPONENT,
     AUDIO_BUFFER_AMBIENCE,
     AUDIO_BUFFER_TIRE,
+    AUDIO_BUFFER_CROWD,
     AUDIO_BUFFER_COUNT
 } AudioBufferId;
 
@@ -44,19 +46,26 @@ static s16 sample_from_float(float value)
 
 static void generate_engine_loop(s16* output)
 {
-    /* 4410 samples contain exactly eleven cycles at 55 Hz, so the loop
-       joins without a phase discontinuity. Harmonics make a compact,
-       original arcade-engine tone without external copyrighted samples. */
+    /* Sixteen 80 Hz cycles fit exactly in the 200 ms loop. Harmonics make
+       a compact, original arcade-engine tone without external samples. */
     for (u32 i = 0; i < AUDIO_LOOP_SAMPLES; i++)
     {
-        const float phase = 6.28318530718f * 11.0f *
+        /* Sixteen 80 Hz cycles fit exactly in the 200 ms loop. A clipped
+           harmonic pulse plus upper harmonics gives the motor a stronger
+           exhaust character than a single smooth oscillator. */
+        const float phase = 6.28318530718f * 16.0f *
             (float)i / (float)AUDIO_LOOP_SAMPLES;
-        const float value =
-            0.48f * sinf(phase) +
-            0.25f * sinf(phase * 2.0f) +
+        const float cycle = (float)i * 16.0f /
+                            (float)AUDIO_LOOP_SAMPLES;
+        const float saw = 2.0f * (cycle - floorf(cycle)) - 1.0f;
+        const float combustion = 0.88f + 0.12f * sinf(phase * 0.5f);
+        const float value = combustion * (
+            0.38f * sinf(phase) +
+            0.24f * sinf(phase * 2.0f) +
             0.15f * sinf(phase * 3.0f) +
-            0.08f * sinf(phase * 4.0f) +
-            0.04f * sinf(phase * 6.0f);
+            0.10f * sinf(phase * 4.0f) +
+            0.07f * sinf(phase * 6.0f) +
+            0.04f * saw);
         output[i] = sample_from_float(value * 0.58f);
     }
 }
@@ -87,6 +96,35 @@ static void generate_tire_loop(s16* output)
                            sinf(phase * 1.5f) * 0.22f +
                            sinf(phase * 2.0f) * 0.12f;
         output[i] = sample_from_float(rasp * 0.42f);
+    }
+}
+
+static void generate_crowd_loop(s16* output)
+{
+    /* A quiet, original stadium murmur built from several softly modulated
+       tonal groups. All carriers and envelopes complete whole cycles in the
+       200 ms buffer, avoiding a hard phase jump at the loop boundary. */
+    static const float frequencies[] = {
+        140.0f, 185.0f, 225.0f, 270.0f, 310.0f, 365.0f
+    };
+    static const float phases[] = {
+        0.2f, 1.1f, 2.0f, 2.8f, 3.7f, 4.5f
+    };
+    for (u32 i = 0; i < AUDIO_LOOP_SAMPLES; i++)
+    {
+        const float time = (float)i / AUDIO_SAMPLE_RATE;
+        float murmur = 0.0f;
+        for (unsigned voice = 0;
+             voice < sizeof(frequencies) / sizeof(frequencies[0]); voice++)
+        {
+            const float envelope = 0.45f + 0.55f * sinf(
+                6.28318530718f * 5.0f * time + phases[voice]);
+            const float syllable = sinf(
+                6.28318530718f * frequencies[voice] * time +
+                0.12f * sinf(6.28318530718f * 5.0f * time + phases[voice]));
+            murmur += envelope * syllable;
+        }
+        output[i] = sample_from_float(murmur * 0.055f);
     }
 }
 
@@ -135,11 +173,13 @@ bool audio_init(void)
     if (R_FAILED(ndspInit()))
         return false;
     ndsp_started = true;
+    ndspSetOutputMode(NDSP_OUTPUT_STEREO);
 
     if (!allocate_audio_buffer(AUDIO_BUFFER_ENGINE) ||
         !allocate_audio_buffer(AUDIO_BUFFER_OPPONENT) ||
         !allocate_audio_buffer(AUDIO_BUFFER_AMBIENCE) ||
-        !allocate_audio_buffer(AUDIO_BUFFER_TIRE))
+        !allocate_audio_buffer(AUDIO_BUFFER_TIRE) ||
+        !allocate_audio_buffer(AUDIO_BUFFER_CROWD))
     {
         audio_exit();
         return false;
@@ -149,6 +189,7 @@ bool audio_init(void)
     generate_engine_loop(audio_samples[AUDIO_BUFFER_OPPONENT]);
     generate_ambience_loop(audio_samples[AUDIO_BUFFER_AMBIENCE]);
     generate_tire_loop(audio_samples[AUDIO_BUFFER_TIRE]);
+    generate_crowd_loop(audio_samples[AUDIO_BUFFER_CROWD]);
 
     for (unsigned i = 0; i < AUDIO_BUFFER_COUNT; i++)
         DSP_FlushDataCache(audio_samples[i],
@@ -168,12 +209,14 @@ void audio_start_race(void)
     audio_paused = false;
     configure_channel(AUDIO_ENGINE_CHANNEL, AUDIO_BUFFER_ENGINE,
                       0.22f, AUDIO_SAMPLE_RATE);
-    configure_channel(AUDIO_OPPONENT_CHANNEL, AUDIO_BUFFER_ENGINE,
+    configure_channel(AUDIO_OPPONENT_CHANNEL, AUDIO_BUFFER_OPPONENT,
                       0.0f, AUDIO_SAMPLE_RATE);
     configure_channel(AUDIO_AMBIENCE_CHANNEL, AUDIO_BUFFER_AMBIENCE,
                       0.075f, AUDIO_SAMPLE_RATE);
     configure_channel(AUDIO_TIRE_CHANNEL, AUDIO_BUFFER_TIRE,
                       0.0f, AUDIO_SAMPLE_RATE);
+    configure_channel(AUDIO_CROWD_CHANNEL, AUDIO_BUFFER_CROWD,
+                      0.045f, AUDIO_SAMPLE_RATE);
 }
 
 void audio_update(const VehicleState* player,
@@ -188,12 +231,8 @@ void audio_update(const VehicleState* player,
     ndspChnSetRate(AUDIO_ENGINE_CHANNEL, engine_rate);
     set_channel_volume(AUDIO_ENGINE_CHANNEL,
                        0.16f + speed_ratio * 0.13f);
-
-    /* Wind/road wash rises with vehicle speed instead of masking the idle. */
-    ndspChnSetRate(AUDIO_AMBIENCE_CHANNEL,
-                   AUDIO_SAMPLE_RATE * (0.78f + speed_ratio * 0.48f));
     set_channel_volume(AUDIO_AMBIENCE_CHANNEL,
-                       0.018f + speed_ratio * 0.060f);
+                       0.025f + speed_ratio * 0.075f);
 
     float nearest_distance = 100000.0f;
     float nearest_speed = 0.0f;
@@ -226,6 +265,10 @@ void audio_update(const VehicleState* player,
     const float scrub = clampf((steering_demand - 0.58f) * 2.2f, 0.0f, 1.0f) *
                         clampf((player->speed - 18.0f) / 20.0f, 0.0f, 1.0f);
     set_channel_volume(AUDIO_TIRE_CHANNEL, scrub * 0.19f);
+
+    /* A low stadium bed is audible during a race and is ducked with the
+       other channels when the player pauses or exits the event. */
+    set_channel_volume(AUDIO_CROWD_CHANNEL, 0.045f);
 }
 
 void audio_set_paused(bool paused)
@@ -236,7 +279,7 @@ void audio_set_paused(bool paused)
     audio_paused = paused;
     const int channels[] = {
         AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
-        AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL
+        AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL
     };
     for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
         ndspChnSetPaused(channels[i], paused);
@@ -253,17 +296,26 @@ void audio_stop_race(void)
     ndspChnWaveBufClear(AUDIO_OPPONENT_CHANNEL);
     ndspChnWaveBufClear(AUDIO_AMBIENCE_CHANNEL);
     ndspChnWaveBufClear(AUDIO_TIRE_CHANNEL);
+    ndspChnWaveBufClear(AUDIO_CROWD_CHANNEL);
 }
 
 void audio_exit(void)
 {
     if (!ndsp_started && audio_samples[0] == NULL &&
         audio_samples[1] == NULL && audio_samples[2] == NULL &&
-        audio_samples[3] == NULL)
+        audio_samples[3] == NULL && audio_samples[4] == NULL)
         return;
 
     if (audio_ready)
         audio_stop_race();
+
+    /* Stop the DSP service before releasing PCM memory. The official
+       devkitPro streaming example follows this same shutdown order. */
+    if (ndsp_started)
+    {
+        ndspExit();
+        ndsp_started = false;
+    }
 
     for (unsigned i = 0; i < AUDIO_BUFFER_COUNT; i++)
     {
@@ -278,9 +330,4 @@ void audio_exit(void)
     audio_ready = false;
     race_active = false;
     audio_paused = false;
-    if (ndsp_started)
-    {
-        ndspExit();
-        ndsp_started = false;
-    }
 }
