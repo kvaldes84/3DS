@@ -160,7 +160,7 @@ static void add_adaptive_inland_cell(float x0, float z0,
         return;
     }
 
-    if (fmaxf(fabsf(x1 - x0), fabsf(z1 - z0)) <= 16.0f)
+    if (fmaxf(fabsf(x1 - x0), fabsf(z1 - z0)) <= 24.0f)
         return;
 
     const float mx = (x0 + x1) * 0.5f;
@@ -1151,17 +1151,20 @@ static void add_city_asset_at_distance_side(
 
 static void build_long_beach_asset_buildings(void)
 {
+    /* The skyline hero remains full detail; distant tower masses use the
+       matching low-detail meshes to keep the city within the environment
+       vertex budget without removing its architectural silhouette. */
     add_city_asset_at_distance(
-        lb_asset_building_a, LB_ASSET_BUILDING_A_VERTEX_COUNT,
+        lb_asset_low_building_a, LB_ASSET_LOW_BUILDING_A_VERTEX_COUNT,
         1510.0f, 105.0f, 24.0f);
     add_city_asset_at_distance(
-        lb_asset_building_f, LB_ASSET_BUILDING_F_VERTEX_COUNT,
+        lb_asset_low_building_f, LB_ASSET_LOW_BUILDING_F_VERTEX_COUNT,
         1760.0f, 112.0f, 26.0f);
     add_city_asset_at_distance(
         lb_asset_skyscraper_a, LB_ASSET_SKYSCRAPER_A_VERTEX_COUNT,
         2200.0f, 145.0f, 20.0f);
 
-    for (unsigned i = 0; i < 10u; i++)
+    for (unsigned i = 0; i < 7u; i++)
     {
         const float distance = 180.0f + (float)i * 292.0f;
         const float scale = 17.0f + (float)(i % 3u);
@@ -1182,7 +1185,7 @@ static void build_long_beach_asset_buildings(void)
     /* Fill both sides of the downtown street grid with additional CC0
        low-detail architecture. These are distant block masses, not trackside
        hero buildings, so the low-triangle variants are used deliberately. */
-    for (unsigned i = 0; i < 8u; i++)
+    for (unsigned i = 0; i < 5u; i++)
     {
         const float distance = 420.0f + (float)i * 365.0f;
         const float lateral = 112.0f + (float)(i % 3u) * 18.0f;
@@ -1193,7 +1196,7 @@ static void build_long_beach_asset_buildings(void)
     }
 
     /* Period street furniture is reused at a modest density along the course. */
-    for (unsigned i = 0; i < 6u; i++)
+    for (unsigned i = 0; i < 4u; i++)
     {
         const float distance = 320.0f + (float)i * 510.0f;
         add_city_asset_at_distance(
