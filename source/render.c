@@ -74,6 +74,9 @@ static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
 static RenderVertex npc_lod_local_vertices[NPC_COLOR_COUNT][NSX_LOD_VERTEX_COUNT];
 static uint8_t npc_lod_vertex_part[NSX_LOD_VERTEX_COUNT];
 static bool npc_lod_active[NPC_OPPONENT_COUNT];
+/* One track pose per opponent is shared by the car and contact-shadow updates. */
+static TrackPose npc_render_poses[NPC_OPPONENT_COUNT];
+static bool npc_render_pose_valid[NPC_OPPONENT_COUNT];
 static RenderVertex* npc_vertex_buffer = NULL;
 static RenderVertex* npc_lod_vertex_buffer = NULL;
 static RenderVertex* player_shadow_lod_buffer = NULL;
@@ -854,16 +857,15 @@ static void update_npc_contact_shadows(void)
         if (!npc_is_visible(&states[i]))
             continue;
 
-        TrackPose pose;
-        if (!track_sample(states[i].distance,
-                          states[i].lateral_offset, &pose))
+        if (!npc_render_pose_valid[i])
             continue;
 
+        const TrackPose* pose = &npc_render_poses[i];
         /* Two opaque, nested contact-shadow bands avoid alpha sorting and
            shadow-map render passes while grounding every visible rival. */
-        npc_shadow_quad(&pose, 1.08f, 2.18f, 0.78f, 1.75f,
+        npc_shadow_quad(pose, 1.08f, 2.18f, 0.78f, 1.75f,
                         0.018f, 0.022f, 0.030f);
-        npc_shadow_quad(&pose, 0.78f, 1.75f, 0.48f, 1.30f,
+        npc_shadow_quad(pose, 0.78f, 1.75f, 0.48f, 1.30f,
                         0.010f, 0.014f, 0.022f);
     }
 
@@ -875,24 +877,25 @@ static void update_npc_contact_shadows(void)
     }
 }
 
+typedef struct
+{
+    float wheel_cos;
+    float wheel_sin;
+    float steer_cos;
+    float steer_sin;
+    float pod_cos;
+    float pod_sin;
+} NpcMeshTransform;
+
 static void transform_npc_mesh(const NpcState* npc,
                                const TrackPose* pose,
+                               const NpcMeshTransform* animation,
                                const RenderVertex* local_vertices,
                                RenderVertex* output_vertices,
                                const uint8_t* vertex_parts,
                                const NsxPart* parts,
                                size_t vertex_count)
 {
-    const float wheel_spin = fmodf(
-        npc->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
-    const float steering = npc->steering * 0.436332313f;
-    const float wheel_cos = cosf(wheel_spin);
-    const float wheel_sin = sinf(wheel_spin);
-    const float steer_cos = cosf(steering);
-    const float steer_sin = sinf(steering);
-    const float pod_cos = cosf(NSX_POD_DOWN_RAD);
-    const float pod_sin = sinf(NSX_POD_DOWN_RAD);
-
     for (size_t i = 0; i < vertex_count; i++)
     {
         const size_t part_index = vertex_parts[i];
@@ -917,8 +920,8 @@ static void transform_npc_mesh(const NpcState* npc,
 
         if (is_wheel || is_pod)
         {
-            const float rotation_cos = is_wheel ? wheel_cos : pod_cos;
-            const float rotation_sin = is_wheel ? wheel_sin : pod_sin;
+            const float rotation_cos = is_wheel ? animation->wheel_cos : animation->pod_cos;
+            const float rotation_sin = is_wheel ? animation->wheel_sin : animation->pod_sin;
             const float rotated_y = y * rotation_cos - z * rotation_sin;
             const float rotated_z = y * rotation_sin + z * rotation_cos;
             y = rotated_y;
@@ -927,8 +930,8 @@ static void transform_npc_mesh(const NpcState* npc,
 
         if (is_front_wheel)
         {
-            const float rotated_x = x * steer_cos + z * steer_sin;
-            const float rotated_z = -x * steer_sin + z * steer_cos;
+            const float rotated_x = x * animation->steer_cos + z * animation->steer_sin;
+            const float rotated_z = -x * animation->steer_sin + z * animation->steer_cos;
             x = rotated_x;
             z = rotated_z;
         }
@@ -970,13 +973,15 @@ static void update_npc_car_transforms(void)
 
     for (size_t npc_index = 0; npc_index < npc_get_count(); npc_index++)
     {
+        npc_render_pose_valid[npc_index] = false;
         const NpcState* npc = &states[npc_index];
         if (!npc_is_visible(npc))
             continue;
 
-        TrackPose pose;
-        if (!track_sample(npc->distance, npc->lateral_offset, &pose))
+        TrackPose* pose = &npc_render_poses[npc_index];
+        if (!track_sample(npc->distance, npc->lateral_offset, pose))
             continue;
+        npc_render_pose_valid[npc_index] = true;
 
         const VehicleState* player = vehicle_get_state();
         if (player == NULL)
@@ -991,6 +996,15 @@ static void update_npc_car_transforms(void)
             npc_lod_active[npc_index] = false;
 
         const bool use_lod = npc_lod_active[npc_index];
+        const float wheel_spin = fmodf(
+            npc->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
+        const float steering = npc->steering * 0.436332313f;
+        const NpcMeshTransform animation =
+        {
+            cosf(wheel_spin), sinf(wheel_spin),
+            cosf(steering), sinf(steering),
+            cosf(NSX_POD_DOWN_RAD), sinf(NSX_POD_DOWN_RAD)
+        };
         RenderVertex* output_vertices;
         const RenderVertex* local_vertices;
         const uint8_t* vertex_parts;
@@ -1016,20 +1030,20 @@ static void update_npc_car_transforms(void)
             vertex_count = NSX_VERTEX_COUNT;
         }
 
-        transform_npc_mesh(npc, &pose, local_vertices, output_vertices,
+        transform_npc_mesh(npc, pose, &animation, local_vertices, output_vertices,
                            vertex_parts, parts, vertex_count);
         GSPGPU_FlushDataCache(
             output_vertices,
             (u32)(vertex_count * sizeof(RenderVertex)));
 
-        /* Keep a low-detail caster mesh current even when the full NPC
-           model is selected for the main stereo render. */
-        if (!use_lod)
+        /* Keep a low-detail caster mesh current only while this opponent
+           is close enough to contribute to the dynamic car-shadow map. */
+        if (!use_lod && distance_from_player <= SHADOW_CAR_RANGE)
         {
             RenderVertex* shadow_lod = npc_lod_vertex_buffer +
                 npc_index * NSX_LOD_VERTEX_COUNT;
             transform_npc_mesh(
-                npc, &pose, npc_lod_local_vertices[npc->color], shadow_lod,
+                npc, pose, &animation, npc_lod_local_vertices[npc->color], shadow_lod,
                 npc_lod_vertex_part, nsx_lod_parts, NSX_LOD_VERTEX_COUNT);
             GSPGPU_FlushDataCache(
                 shadow_lod,
@@ -1039,13 +1053,9 @@ static void update_npc_car_transforms(void)
     update_npc_contact_shadows();
 }
 
-static void update_player_car_transform(void)
+static void update_player_car_transform(const TrackPose* pose)
 {
-    if (vertex_buffer == NULL || player_car_vertex_count == 0)
-        return;
-
-    TrackPose pose;
-    if (!vehicle_get_track_pose(&pose))
+    if (vertex_buffer == NULL || player_car_vertex_count == 0 || pose == NULL)
         return;
 
     /* Anchor the player's nested contact shadow to the same track frame as
@@ -1056,18 +1066,18 @@ static void update_player_car_transform(void)
             &scene_vertices[player_shadow_vertex_start + i];
         RenderVertex* world =
             &vertex_buffer[player_shadow_vertex_start + i];
-        world->position[0] = pose.position[0] +
-            pose.right[0] * local->position[0] +
-            pose.up[0] * (local->position[1] + 0.025f) +
-            pose.forward[0] * local->position[2];
-        world->position[1] = pose.position[1] +
-            pose.right[1] * local->position[0] +
-            pose.up[1] * (local->position[1] + 0.025f) +
-            pose.forward[1] * local->position[2];
-        world->position[2] = pose.position[2] +
-            pose.right[2] * local->position[0] +
-            pose.up[2] * (local->position[1] + 0.025f) +
-            pose.forward[2] * local->position[2];
+        world->position[0] = pose->position[0] +
+            pose->right[0] * local->position[0] +
+            pose->up[0] * (local->position[1] + 0.025f) +
+            pose->forward[0] * local->position[2];
+        world->position[1] = pose->position[1] +
+            pose->right[1] * local->position[0] +
+            pose->up[1] * (local->position[1] + 0.025f) +
+            pose->forward[1] * local->position[2];
+        world->position[2] = pose->position[2] +
+            pose->right[2] * local->position[0] +
+            pose->up[2] * (local->position[1] + 0.025f) +
+            pose->forward[2] * local->position[2];
     }
     if (player_shadow_vertex_count > 0u)
         GSPGPU_FlushDataCache(
@@ -1135,12 +1145,12 @@ static void update_player_car_transform(void)
         y += part->pivot[1];
         z += part->pivot[2];
 
-        world->position[0] = pose.position[0] +
-            pose.right[0] * x + pose.up[0] * y + pose.forward[0] * z;
-        world->position[1] = pose.position[1] +
-            pose.right[1] * x + pose.up[1] * y + pose.forward[1] * z;
-        world->position[2] = pose.position[2] +
-            pose.right[2] * x + pose.up[2] * y + pose.forward[2] * z;
+        world->position[0] = pose->position[0] +
+            pose->right[0] * x + pose->up[0] * y + pose->forward[0] * z;
+        world->position[1] = pose->position[1] +
+            pose->right[1] * x + pose->up[1] * y + pose->forward[1] * z;
+        world->position[2] = pose->position[2] +
+            pose->right[2] * x + pose->up[2] * y + pose->forward[2] * z;
 
         float brightness = 1.0f;
         if (part_index == NSX_TAILLAMP)
@@ -1171,18 +1181,18 @@ static void update_player_car_transform(void)
         {
             const RenderVertex* source = &local[i];
             RenderVertex* world = &player_shadow_lod_buffer[i];
-            world->position[0] = pose.position[0] +
-                pose.right[0] * source->position[0] +
-                pose.up[0] * source->position[1] +
-                pose.forward[0] * source->position[2];
-            world->position[1] = pose.position[1] +
-                pose.right[1] * source->position[0] +
-                pose.up[1] * source->position[1] +
-                pose.forward[1] * source->position[2];
-            world->position[2] = pose.position[2] +
-                pose.right[2] * source->position[0] +
-                pose.up[2] * source->position[1] +
-                pose.forward[2] * source->position[2];
+            world->position[0] = pose->position[0] +
+                pose->right[0] * source->position[0] +
+                pose->up[0] * source->position[1] +
+                pose->forward[0] * source->position[2];
+            world->position[1] = pose->position[1] +
+                pose->right[1] * source->position[0] +
+                pose->up[1] * source->position[1] +
+                pose->forward[1] * source->position[2];
+            world->position[2] = pose->position[2] +
+                pose->right[2] * source->position[0] +
+                pose->up[2] * source->position[1] +
+                pose->forward[2] * source->position[2];
             memcpy(world->color, source->color, sizeof(world->color));
             memcpy(world->texcoord, source->texcoord, sizeof(world->texcoord));
         }
@@ -1474,7 +1484,8 @@ static void update_car_shadow_map(const TrackPose* player_pose)
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 }
 
-static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
+static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
+                            const TrackPose* player_pose)
 {
     C3D_Mtx view_projection;
     C3D_Mtx view;
@@ -1486,8 +1497,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
-    TrackPose player_pose;
-    if (!vehicle_get_track_pose(&player_pose))
+    if (player_pose == NULL)
         return;
 
     camera_build_follow_matrices(
@@ -1495,8 +1505,8 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
         &view,
         eye_offset,
         C3D_AspectRatioTop,
-        player_pose.position,
-        player_pose.forward
+        player_pose->position,
+        player_pose->forward
     );
     Mtx_Multiply(&view_projection, &projection, &view);
 
@@ -1576,6 +1586,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
 
     /* Restore the lightweight vertex-colour path for the world and cars. */
     C3D_LightEnvBind(NULL);
+    C3D_TexShadowParams(false, 0.0f);
     C3D_TexEnvInit(road_lighting);
     C3D_TexEnvInit(road_specular);
     C3D_TexEnvInit(road_lightmap);
@@ -2199,20 +2210,23 @@ void render_set_player_color(NpcColor color)
 void render_draw(float slider)
 {
     const float iod = slider / 3.0f;
-    update_player_car_transform();
+    TrackPose player_pose;
+    const bool player_pose_valid = vehicle_get_track_pose(&player_pose);
+    update_player_car_transform(player_pose_valid ? &player_pose : NULL);
     update_npc_car_transforms();
-    TrackPose pose;
-    if (vehicle_get_track_pose(&pose))
+    if (player_pose_valid)
     {
-        update_speed_effects(&pose, vehicle_get_state());
-        update_car_shadow_map(&pose);
+        update_speed_effects(&player_pose, vehicle_get_state());
+        update_car_shadow_map(&player_pose);
     }
 
-    render_draw_eye(target_left, -iod);
+    render_draw_eye(target_left, -iod,
+                    player_pose_valid ? &player_pose : NULL);
 
     /* At zero slider, the left-eye image is also the correct 2D image. */
     if (iod > 0.0f)
-        render_draw_eye(target_right, iod);
+        render_draw_eye(target_right, iod,
+                        player_pose_valid ? &player_pose : NULL);
 
     /* Keep Citro2D's HUD outside the 3D distance-fog state. */
     C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
@@ -2224,6 +2238,7 @@ void render_exit(void)
 {
     C3D_FragOpMode(GPU_FRAGOPMODE_GL);
     C3D_LightEnvBind(NULL);
+    C3D_TexShadowParams(false, 0.0f);
     environment_exit();
     track_exit();
 

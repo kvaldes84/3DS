@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: audio/road-collision-on-shadow-stack
-- Current PR: [#50 — Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
+- Active implementation branch: performance/cache-npc-render-poses
+- Current PR: [#52 — Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -50,7 +50,7 @@
 - Verified in official citro3d: `C3D_TexInitShadow` creates a VRAM-backed `GPU_TEX_SHADOW_2D` texture; `C3D_RenderTargetCreateFromTex` can attach that texture to a render target with a separate depth buffer; and `C3D_TexShadowParams` configures shadow comparison on texture unit 0.
 - The PICA200 shadow path also exposes `C3D_FragOpMode(GPU_FRAGOPMODE_SHADOW)` and `C3D_FragOpShadow(scale, bias)` for writing the packed depth/shadow representation, plus `C3D_LightEnvShadowMode` and `C3D_LightEnvShadowSel` to apply the comparison to lighting. This is a real hardware path, not a CPU-generated fake.
 - The road's former lightmap contribution is now baked into road vertex colours. Texture unit 0 is reserved for the dynamic shadow map, unit 1 retains the bump normal map, and unit 2 supplies asphalt albedo. The road shader uses the compact `texcoord0w`/`outtc0.p` output alias so shadow depth does not displace the normal-quaternion or view-vector outputs.
-- The dynamic car shadow map is rendered once per frame and reused by both stereo eyes. It adds one low-resolution caster pass, low-detail car draws, a 256×256 shadow texture and a separate depth buffer. Static environment shadows are baked during initialization and do not add runtime passes or texture samples.
+- The dynamic car shadow map is rendered once per frame and reused by both stereo eyes. It adds one low-resolution caster pass, low-detail car draws, a 256×256 shadow texture and a separate depth buffer. Static environment shadows are baked during initialization and do not add runtime passes or texture samples. PICA shadow-comparison state is explicitly reset after road rendering and during renderer shutdown so it cannot leak into later world/HUD draws or teardown.
 - An isolated diagnostic homebrew now lives in `tests/shadowmap/`. It creates a shadow texture render target, writes a caster triangle using the PICA shadow fragment operation, then samples the texture at two receiver depths. CI builds this probe as a separate artifact; its rendered result still requires emulator/hardware observation.
 - A first in-game implementation now uses a 256×256 shadow map generated once per frame and reused by both stereo eyes. The player and nearby opponents cast from low-detail NSX meshes; the road receives the shadow through texture unit 0 and the PICA lighting environment. Existing contact shadows remain as close-range grounding.
 - The road's former lightmap contribution is baked into its vertex colours so texture unit 0 can be reserved for the shadow map while unit 1 remains the bump-map input and unit 2 carries asphalt albedo. The lightmap texture is removed, reducing texture memory.
@@ -68,6 +68,8 @@
 - This is a baked vertex-colour approximation, not dynamic reflections. It adds no per-frame transform work, texture memory, shader stage, draw call or GPU pass.
 
 ### Opponent LOD and performance
+
+- Each visible opponent's interpolated track pose is calculated once per rendered frame and shared by its animated car mesh and contact-shadow geometry. The player's track pose is also sampled once and shared by car transformation, speed effects, shadow generation and both stereo-eye camera builds. This removes repeated binary-search track lookups and vector normalization without changing simulation, model geometry, shadow geometry or stereo separation. Full-detail opponents outside the dynamic shadow radius also skip the otherwise-unused low-detail shadow-mesh transform and cache flush. When a nearby full-detail opponent needs both meshes, wheel, steering and headlight-pod trigonometry is calculated once and shared by the full and shadow LOD transforms.
 
 - Full NSX mesh: 10,010 vertices / 6,949 triangles.
 - Far NSX LOD: 3,499 vertices / 3,591 triangles (about 65% fewer vertices and 48% fewer triangles).
@@ -116,9 +118,10 @@ The active draft sequence is:
 21. PR #41 — [Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
 22. PR #42 — [Add an isolated PICA200 shadow-map probe](https://github.com/kvaldes84/3DS/pull/42)
 23. PR #45 — [Add low-resolution dynamic car shadows to the road](https://github.com/kvaldes84/3DS/pull/45)
-24. PR #47 — [Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
-25. PR #50 — [Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
 24. PR #46 — [Bake static environment shadows into terrain and road](https://github.com/kvaldes84/3DS/pull/46)
+25. PR #47 — [Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
+26. PR #50 — [Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
+27. PR #52 — [Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
@@ -133,6 +136,7 @@ The current feature stack has successful clean builds and geometry audits:
 - PR #24: [run #53229486339](https://github.com/kvaldes84/3DS/actions/runs/53229486339).
 - PR #26: [run #53230455098](https://github.com/kvaldes84/3DS/actions/runs/53230455098).
 - PR #29: [run #53230858161](https://github.com/kvaldes84/3DS/actions/runs/53230858161).
+- PR #52: [run #53238380351](https://github.com/kvaldes84/3DS/actions/runs/53238380351), including the shared-pose audit, clean devkitPro build and shadow-probe package.
 
 Earlier PRs #9–#13 also passed their recorded CI builds.
 
@@ -160,8 +164,8 @@ A successful CI build does not prove correct runtime appearance or the 60 FPS ta
 
 ## Next work
 
-1. Complete the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
-2. Build and validate the isolated 128×128 Shadow Maestro depth-map prototype, including depth encoding, comparison bias and texture-unit allocation. Keep contact shadows as the fallback.
-3. Continue the remaining feature/visual work, then produce one consolidated .3dsx and SD package.
-4. Only after that, request one consolidated Azahar and New Nintendo 3DS XL test.
+1. Finish the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
+2. Continue the remaining visual integration and remove only demonstrated per-frame waste; avoid speculative rendering complexity before a measured baseline.
+3. Produce one consolidated `.3dsx` and SD package after the implementation stack is complete.
+4. Request one consolidated Azahar and New Nintendo 3DS XL visual/audio test after feature work is finished.
 5. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured.
