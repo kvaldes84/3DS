@@ -1588,6 +1588,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
 
     /* Restore the lightweight vertex-colour path for the world and cars. */
     C3D_LightEnvBind(NULL);
+    C3D_TexShadowParams(false, 0.0f);
     C3D_TexEnvInit(road_lighting);
     C3D_TexEnvInit(road_specular);
     C3D_TexEnvInit(road_lightmap);
@@ -2251,6 +2252,12 @@ void render_exit(void)
     environment_exit();
     track_exit();
 
+    if (road_shadow_texture_ready)
+    {
+        C3D_TexDelete(&road_shadow_texture);
+        road_shadow_texture_ready = false;
+        road_shadow_projection.ready = false;
+    }
     if (shadow_target != NULL)
     {
         C3D_RenderTargetDelete(shadow_target);
