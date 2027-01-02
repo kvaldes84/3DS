@@ -752,6 +752,42 @@ static void add_world_quad(float x0, float z0, float x1, float z1,
     add_quad(a, b, c, d, red, green, blue);
 }
 
+/* Large city-street strips are divided into short parcels and omitted only
+   where they approach the actual circuit corridor. This prevents the
+   decorative 2D street planes from being drawn over the 3D racing surface. */
+static void add_world_quad_avoiding_track(
+    float x0, float z0, float x1, float z1,
+    float y, float red, float green, float blue)
+{
+    const float span_x = fabsf(x1 - x0);
+    const float span_z = fabsf(z1 - z0);
+    const float span = span_x > span_z ? span_x : span_z;
+    const unsigned segments = (unsigned)ceilf(span / 42.0f);
+    if (segments == 0u)
+        return;
+
+    for (unsigned i = 0; i < segments; i++)
+    {
+        float ax = x0, az = z0, bx = x1, bz = z1;
+        const float t0 = (float)i / (float)segments;
+        const float t1 = (float)(i + 1u) / (float)segments;
+        if (span_x >= span_z)
+        {
+            ax = x0 + (x1 - x0) * t0;
+            bx = x0 + (x1 - x0) * t1;
+        }
+        else
+        {
+            az = z0 + (z1 - z0) * t0;
+            bz = z0 + (z1 - z0) * t1;
+        }
+
+        if (terrain_cell_near_track(ax, az, bx, bz))
+            continue;
+        add_world_quad(ax, az, bx, bz, y, red, green, blue);
+    }
+}
+
 static void add_world_box(float x0, float y0, float z0,
                            float x1, float y1, float z1,
                            float red, float green, float blue);
@@ -799,22 +835,22 @@ static void build_long_beach_ground(void)
     for (unsigned road = 0; road < 9u; road++)
     {
         const float x = -1500.0f + (float)road * 300.0f;
-        add_world_quad(x - 9.0f, min_z, x + 9.0f, max_z,
+        add_world_quad_avoiding_track(x - 9.0f, min_z, x + 9.0f, max_z,
                        -0.005f, 0.24f, 0.25f, 0.25f);
-        add_world_quad(x - 13.0f, min_z, x - 9.0f, max_z,
+        add_world_quad_avoiding_track(x - 13.0f, min_z, x - 9.0f, max_z,
                        0.002f, 0.63f, 0.61f, 0.56f);
-        add_world_quad(x + 9.0f, min_z, x + 13.0f, max_z,
+        add_world_quad_avoiding_track(x + 9.0f, min_z, x + 13.0f, max_z,
                        0.002f, 0.63f, 0.61f, 0.56f);
     }
 
     for (unsigned road = 0; road < 6u; road++)
     {
         const float z = -250.0f + (float)road * 250.0f;
-        add_world_quad(min_x, z - 8.0f, max_x, z + 8.0f,
+        add_world_quad_avoiding_track(min_x, z - 8.0f, max_x, z + 8.0f,
                        -0.004f, 0.25f, 0.26f, 0.26f);
-        add_world_quad(min_x, z - 12.0f, max_x, z - 8.0f,
+        add_world_quad_avoiding_track(min_x, z - 12.0f, max_x, z - 8.0f,
                        0.003f, 0.65f, 0.63f, 0.58f);
-        add_world_quad(min_x, z + 8.0f, max_x, z + 12.0f,
+        add_world_quad_avoiding_track(min_x, z + 8.0f, max_x, z + 12.0f,
                        0.003f, 0.65f, 0.63f, 0.58f);
     }
 
@@ -1605,26 +1641,35 @@ static float laguna_terrain_height(float x, float z)
 static bool terrain_cell_near_track(float x0, float z0,
                                            float x1, float z1)
 {
-    const float probe_x[5] = { x0, x1, x1, x0, (x0 + x1) * 0.5f };
-    const float probe_z[5] = { z0, z0, z1, z1, (z0 + z1) * 0.5f };
-    const float clearance_squared = 27.0f * 27.0f;
-    const unsigned probes = 144u;
+    const float minimum_x = fminf(x0, x1);
+    const float maximum_x = fmaxf(x0, x1);
+    const float minimum_z = fminf(z0, z1);
+    const float maximum_z = fmaxf(z0, z1);
+    const float clearance_squared = 32.0f * 32.0f;
+    const float track_length = track_get_length();
+    if (track_length <= 0.0f)
+        return false;
 
-    for (unsigned probe = 0; probe < 5u; probe++)
+    /* Test the distance from each route sample to the rectangle itself,
+       not just its corners/centre. Six-metre spacing prevents a narrow
+       circuit crossing from slipping between the old 144 sparse probes. */
+    const unsigned samples = (unsigned)ceilf(track_length / 6.0f);
+    for (unsigned i = 0; i < samples; i++)
     {
-        for (unsigned i = 0; i < probes; i++)
-        {
-            TrackPose pose;
-            const float distance = track_get_length() *
-                (float)i / (float)probes;
-            if (!track_sample(distance, 0.0f, &pose))
-                continue;
+        TrackPose pose;
+        const float distance = track_length *
+            (float)i / (float)samples;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
 
-            const float dx = probe_x[probe] - pose.position[0];
-            const float dz = probe_z[probe] - pose.position[2];
-            if (dx * dx + dz * dz < clearance_squared)
-                return true;
-        }
+        const float closest_x = fmaxf(minimum_x,
+            fminf(pose.position[0], maximum_x));
+        const float closest_z = fmaxf(minimum_z,
+            fminf(pose.position[2], maximum_z));
+        const float dx = pose.position[0] - closest_x;
+        const float dz = pose.position[2] - closest_z;
+        if (dx * dx + dz * dz <= clearance_squared)
+            return true;
     }
 
     return false;
