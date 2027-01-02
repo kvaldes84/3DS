@@ -6,16 +6,19 @@ Target hardware: New Nintendo 3DS XL. This design extends the existing fixed-ste
 
 | Mode | Opponents | Race length | Finish condition | Primary record |
 |---|---:|---:|---|---|
-| Single Race | 7 | 3 laps | Finish line after lap 3 | Best finish time and best position per circuit |
-| Sprint | 7 | 1 lap | Finish line after lap 1 | Best finish time, best position and wins per circuit |
-| Time Trial | 0 | 1 lap | Finish line after lap 1 | Best lap and best total time per circuit/vehicle |
+| Single Race | 7 | 3 laps | Finish line after lap 3 | Best finish/lap time, position and wins per circuit |
+| Sprint | 7 | 1 lap | Finish line after lap 1 | Best finish time, position and wins per circuit |
+| Time Trial | 0 | 1 lap | Finish line after lap 1 | Best lap and total time per circuit/vehicle |
 | Championship | 7 | 3 laps per round | Five rounds, one per circuit | Total points and championship wins |
-| Elimination | 7 initially | Up to 7 laps | Last-place racer removed after each player lap; race ends when one racer remains or player is eliminated | Best finishing position, best winning time and wins per circuit |
+| Elimination | 7 initially | Up to 7 laps | Last-place racer removed after each player lap; race ends when one racer remains or player is eliminated | Best finishing position, winning time and wins per circuit |
+| Drift Challenge | 0 | 1 lap | Finish line after lap 1 | Best score, best combo and run count per circuit |
 | Endless | 7 | No lap limit | No finish; player exits manually | Maximum distance and elapsed time |
 
 The selected circuit is the first Championship round. The remaining circuits follow in the fixed roster order, wrapping once, so every championship uses all five circuits exactly once. Championship points are 10, 8, 6, 5, 4, 3, 2 and 1 for positions 1–8.
 
 Elimination uses stable racer IDs independent of the compact active-opponent array. The lowest-placed racer is removed after each completed player lap; the player's removal ends the race immediately. NPC tuning profiles and behaviour state move with the racer when the active array is compacted. Restart restores all seven rivals.
+
+Drift Challenge uses the normal vehicle, track, camera and collision pipeline without NPC opponents. Sustained controlled drift earns score and a bounded combo multiplier. Collision contact immediately penalizes score and breaks the combo; spinout and off-road events apply penalties. The hazard penalty latch prevents repeated deductions during one continuous incident and resets when controlled drift is re-established.
 
 Endless uses the selected closed circuit as a continuous loop, with distance accumulating across repeated laps. It has no countdown reset, lap finish, checkpoint requirement or automatic results state; the HUD reports distance and elapsed time. Opponents remain present so the mode retains the existing competitive driving systems.
 
@@ -23,28 +26,34 @@ Endless uses the selected closed circuit as a continuous loop, with distance acc
 
 - A shared `GameMode` enum is passed from menu selection to game and race managers.
 - `race_init_mode()` configures lap count and opponent count; the existing `race_init()` remains a Single Race compatibility wrapper.
-- NPC storage remains statically sized for seven rivals, but the active count is configurable. Time Trial uses zero active opponents without a second AI implementation.
+- NPC storage remains statically sized for seven rivals, but the active count is configurable. Time Trial and Drift Challenge use zero active opponents without a second AI implementation.
 - Fixed-step vehicle, collision, camera and render systems remain shared. Race-specific completion/checkpoint logic is mode-aware.
 - Championship heat transitions are owned by `game.c`, not by the renderer or HUD. A heat transition tears down track-dependent renderer/HUD resources before selecting and initializing the next track.
 - Persistent records are owned by a separate save module. Gameplay systems report completed results; they do not write files directly.
 
 ## Persistent data
 
-Save data is versioned and checksummed. It stores:
-- per-circuit Single Race best finish time, best position and best lap;
+Save format v7 is versioned and CRC-32 checksummed. It stores:
+- per-circuit Single Race best finish time, best position, best lap and wins;
 - per-circuit/per-vehicle Time Trial best lap and total time;
-- best Sprint finish time, position and wins per circuit;
-- best Elimination finishing position, winning time and wins per circuit;
-- best Championship points and championship wins;
-- Endless maximum distance and corresponding elapsed time;
-- unlocked vehicle and paint flags.
+- per-circuit Sprint best finish time, position and wins;
+- per-circuit Elimination best finishing position, winning time and wins;
+- per-circuit Drift Challenge best score, best combo and run count;
+- Championship best cumulative points and championship wins;
+- per-circuit Endless maximum distance and corresponding elapsed time;
+- selected vehicle and each vehicle's selected paint;
+- vehicle and paint unlock masks.
 
-Writes occur on result/record changes, not per frame. Save writes use a temporary file followed by rename so an interrupted write does not replace the previous valid save. Invalid, missing or unsupported save data loads safe defaults. Save failures must not block starting or completing a race.
+Writes occur on result/record changes, not per frame. Save writes use a temporary file followed by rename so an interrupted write does not replace the previous valid save. Invalid, missing or unsupported save data loads safe defaults. Save failures must not block starting or completing a race. Versions 2–6 migrate to v7 while preserving compatible records and selection data.
+
+## Progression status
+
+The save format and unlock APIs exist, and all current vehicles and paints remain unlocked by default to preserve the existing selection roster. No achievement or record-based unlock rules are currently active. This is intentionally listed as unfinished progression work rather than treating persisted unlock masks as a completed progression system.
 
 ## Acceptance
 
 - Single Race remains the default and preserves its current three-lap/eight-racer behaviour.
-- Time Trial has no NPC opponents and completes after one valid lap.
+- Time Trial and Drift Challenge have no NPC opponents and complete after one valid lap.
 - Championship runs all five circuits once, carries points across heats and produces a final championship result.
 - Sprint runs one lap with the full seven-opponent field and stores records separately from Single Race.
 - Elimination removes one last-place racer per completed player lap, preserves stable racer identities and ends immediately if the player is eliminated.
@@ -52,3 +61,4 @@ Writes occur on result/record changes, not per frame. Save writes use a temporar
 - Records survive application restart and corrupted/older save files fail safely.
 - CI host tests cover mode configuration, race completion, points, record comparison, checksum and save serialization.
 - Runtime verification remains consolidated at the end of the roadmap.
+- Progression unlock rules must be defined, implemented and host-tested before Stage 10 can be marked fully complete.
