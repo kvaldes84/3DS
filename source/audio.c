@@ -14,6 +14,7 @@
 typedef enum
 {
     AUDIO_BUFFER_ENGINE = 0,
+    AUDIO_BUFFER_OPPONENT,
     AUDIO_BUFFER_AMBIENCE,
     AUDIO_BUFFER_TIRE,
     AUDIO_BUFFER_COUNT
@@ -136,6 +137,7 @@ bool audio_init(void)
     ndsp_started = true;
 
     if (!allocate_audio_buffer(AUDIO_BUFFER_ENGINE) ||
+        !allocate_audio_buffer(AUDIO_BUFFER_OPPONENT) ||
         !allocate_audio_buffer(AUDIO_BUFFER_AMBIENCE) ||
         !allocate_audio_buffer(AUDIO_BUFFER_TIRE))
     {
@@ -144,6 +146,7 @@ bool audio_init(void)
     }
 
     generate_engine_loop(audio_samples[AUDIO_BUFFER_ENGINE]);
+    generate_engine_loop(audio_samples[AUDIO_BUFFER_OPPONENT]);
     generate_ambience_loop(audio_samples[AUDIO_BUFFER_AMBIENCE]);
     generate_tire_loop(audio_samples[AUDIO_BUFFER_TIRE]);
 
@@ -249,7 +252,8 @@ void audio_stop_race(void)
 void audio_exit(void)
 {
     if (!ndsp_started && audio_samples[0] == NULL &&
-        audio_samples[1] == NULL && audio_samples[2] == NULL)
+        audio_samples[1] == NULL && audio_samples[2] == NULL &&
+        audio_samples[3] == NULL)
         return;
 
     if (audio_ready)
