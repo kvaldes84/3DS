@@ -1,89 +1,91 @@
-# ArcadeRacer (Nintendo 3DS)
+# ArcadeRacer — Nintendo 3DS
 
-A 3D arcade racing game for the New Nintendo 3DS family, built in C with devkitPro/devkitARM, libctru, citro3d, and citro2d.
+A 3D arcade racing game for the New Nintendo 3DS family, written in C with devkitPro/devkitARM, libctru, citro3d and citro2d.
 
 ## Current development state
 
-The active development stack contains four selectable circuits (North Ridge, Long Beach 1983, Laguna Seca 1987 and Mesa Run), four selectable vehicles (NSX, Aero GT, Rally Compact and V8 Grand Tourer) with six paint finishes, and four modes: Single Race, solo Time Trial, a four-round Championship and Endless. It includes seven AI opponents, fixed-step simulation, a stereo-aware chase camera, a two-screen HUD/menu with a live circuit minimap, original procedural menu/race music and effects audio, road normal mapping, static/dynamic shadows, and distance-based opponent LOD. Race records and selected vehicle/paint are saved to the SD card. Five weather/time presets provide clear, overcast, rain, dusk and night conditions, with wet-weather handling and rain ambience. Vehicle assets are authored in Blender and converted automatically into Citro3D-ready vertex data during CI.
+The active development branch is `roadmap/full-game-development`. It contains the integrated Stage 1–11 implementation and current Stage 12 release-readiness work. The default `main` branch has not yet received this full integration.
 
-The implementation is being developed through stacked pull requests. The default `main` branch is not yet the integrated feature baseline; use the active roadmap branch and its successful CI artifacts when evaluating current work. Runtime appearance, stereo behaviour and New Nintendo 3DS XL performance remain subject to the final consolidated verification.
+**Current content**
+- **Five circuits:** North Ridge Circuit, Long Beach 1983, Laguna Seca 1987, Mesa Run Desert Circuit and Silverpine Mountain Pass.
+- **Four selectable vehicles:** NSX, Aero GT, Rally Compact and V8 Grand Tourer.
+- **Six paint finishes**, saved with the selected vehicle.
+- **Seven modes:** Single Race, Sprint, Time Trial, Championship, Elimination, Drift Challenge and Endless.
+- **Seven AI opponents** in conventional race modes, with distinct pace/handling profiles, passing, defensive lines and recovery.
+- **Five weather/time presets:** Clear, Overcast, Rain, Dusk and Night.
+- Stereoscopic chase-camera rendering, road normal mapping, sky palettes, baked environment shadows, dynamic car shadows, opponent LOD and a two-screen HUD/menu.
+- Procedural music and effects, rain ambience, circuit minimap, race records and save-v7 persistence.
 
-The master plan is in `05-master-roadmap.md`; progress and verification status are in `06-roadmap-execution-log.md`. Player/NPC and NPC/NPC contact now use a dedicated SAT collision system with impact response, shoulder recovery and an outer barrier envelope.
+Automated source audits, host tests and the clean devkitPro build/package pass. The current build is ready for consolidated emulator testing. This does **not** mean that emulator gameplay, stereoscopic comfort, visual quality or physical New Nintendo 3DS XL performance have been verified.
+
+## Modes
+
+- **Single Race:** three laps, seven rivals, checkpoints, standings and results.
+- **Sprint:** one lap, seven rivals, with separate records.
+- **Time Trial:** one lap without opponents.
+- **Championship:** five rounds, visiting all five circuits once, with cumulative points.
+- **Elimination:** the last-place racer is removed at each completed-lap boundary; the run ends when the player is eliminated or wins.
+- **Drift Challenge:** solo one-lap score attack. Controlled sustained drift builds score/combo; collision, spinout and off-road events apply penalties.
+- **Endless:** no lap or checkpoint finish; distance and elapsed time are tracked.
+
+Records are saved per mode and circuit where applicable. Save format v7 uses CRC-32 validation and safe temporary-file/rename writes, and migrates older v2–v6 saves while preserving compatible records and unlock data.
 
 ## Build
 
-Build with the devkitPro devkitARM environment and 3DS development packages. Blender and its Python NumPy dependency are required when regenerating the vehicle mesh locally; GitHub Actions installs both and generates it automatically:
+Build with the devkitPro devkitARM environment and 3DS development packages:
 
 ```sh
 make
-make clean
 ```
 
-The build produces `ArcadeRacer.3dsx`, `ArcadeRacer.smdh`, and `ArcadeRacer.elf`.
+The build produces:
+- `ArcadeRacer.3dsx`
+- `ArcadeRacer.smdh`
+- `ArcadeRacer.elf`
+
+Blender and its Python NumPy dependency are required when regenerating vehicle meshes locally. GitHub Actions installs the required asset-generation dependencies and builds in `devkitpro/devkitarm:latest`.
 
 ## Homebrew Launcher SD layout
 
-The CI workflow creates an `ArcadeRacer-SD-Package` artifact. Extract its contents to the root of the console SD card. The artifact preserves the top-level `3ds` directory. The expected application folder is:
+Download the latest successful `ArcadeRacer-SD-Package` artifact from the [GitHub Actions runs](https://github.com/kvaldes84/3DS/actions). Extract it to the root of the console SD card. The expected application files are:
 
 ```text
 SD:/3ds/ArcadeRacer/ArcadeRacer.3dsx
 SD:/3ds/ArcadeRacer/ArcadeRacer.smdh
+SD:/THIRD_PARTY_NOTICES.md
 ```
 
-Keep the `.3dsx` and matching `.smdh` together. Runtime assets will be packaged in RomFS as the game grows.
-
-## Race flow
-
-The current single-race format uses a staggered eight-car grid, a 3-2-1-GO countdown, three laps, three intermediate checkpoints per lap, live standings, lap/best-lap timing, a results screen, and an in-place restart. Seven opponents use individual pace, cornering, passing, defensive and recovery profiles. The player and seven opponents remain stationary until GO. The results screen uses A to restart and START to exit.
+Keep the `.3dsx` and matching `.smdh` together. Runtime assets are packaged through RomFS where required. The notices file records third-party dependency and source-asset provenance.
 
 ## Controls
 
-- Circle Pad / D-pad: steer.
-- A: accelerate.
-- B: brake.
+- Circle Pad / D-pad: steer and navigate menus.
+- A: accelerate / confirm.
+- B: brake / back.
 - Y: handbrake and initiate a controlled slide.
 - X: toggle headlights.
 - START: exit to the Homebrew Launcher.
 - SELECT: pause or resume a race.
 - 3D slider: adjust stereoscopic depth; at zero, only the left-eye view is rendered.
 
-## Development
+## Development and verification
 
-- C11, devkitARM, libctru, citro3d, and citro2d.
-- Vehicle source: `tools/blender/build_nsx.py` (Blender Python API).
-- Blender exports an editable `.blend` project and glTF 2.0 `.glb`; the same build step bakes smooth-normal mesh data into `source/nsx_asset.h` for the existing Citro3D vertex pipeline.
-- The CI asset job uploads the editable Blender project and GLB separately as `nsx-blender-assets`.
-- The generated C header is a build product. `make clean` removes it; the next local build regenerates it with Blender.
-- The main loop uses `aptMainLoop()`; gameplay states and simulation are owned by `source/game.c`.
-- `source/diagnostics.c` records frame, update and render-submission timing, render statistics, and current/minimum free-memory telemetry for performance analysis.
-- GitHub Actions builds inside `devkitpro/devkitarm:latest`.
-- Build artifacts are uploaded by CI and are not committed.
-- Emulator launch testing is required for each meaningful milestone. Stereo depth, performance, and final Homebrew Launcher compatibility also require testing on the target New Nintendo 3DS XL.
+- C11, devkitARM, libctru, citro3d and citro2d.
+- `source/`: game-state, race, vehicle, collision, renderer, HUD and supporting modules.
+- `include/`: shared project headers.
+- `romfs/`: runtime assets.
+- `data/tracks/*.json`: source-of-truth route definitions.
+- `tools/track_route_pipeline.py`: route validation and runtime-header generation.
+- `tools/asset_pipeline/`: vehicle/environment asset conversion.
+- `tests/`: host tests, source audits and the isolated PICA200 shadow-map probe.
+- `source/diagnostics.c`: frame/update/render timing, render statistics and current/minimum free-memory telemetry.
 
-## Project structure
+Useful project records:
+- `04-current-state.md` — verified implementation state and known limitations.
+- `05-master-roadmap.md` — roadmap and milestone status.
+- `06-roadmap-execution-log.md` — implementation history and CI evidence.
+- `docs/consolidated-emulator-test-plan.md` — one-pass runtime test checklist.
+- `docs/release-certification.md` — release gates and evidence.
+- `docs/release-asset-provenance.md` and `THIRD_PARTY_NOTICES.md` — asset/dependency licensing records.
 
-- `source/`: C implementation, including separate game-state, race, vehicle, collision, renderer and HUD modules
-- `include/`: shared project headers
-- `romfs/`: runtime assets
-- `.github/workflows/`: GitHub Actions build
-- `Makefile`: devkitPro build rules
-- `04-current-state.md`: verified project state and next work
-
-
-## Selectable vehicles
-
-The race-start flow now includes vehicle selection and paint selection. The initial roster is:
-
-- **NSX** — balanced mid-engine GT; retains the existing handling baseline.
-- **Aero GT** — original high-speed grand touring coupe.
-- **Rally Compact** — original agile hatchback with stronger acceleration and cornering.
-
-Each vehicle has a data-driven handling profile and matching collision dimensions. Five paint colours are available for each. The two new models are generated from the original, deterministic source script `tools/asset_pipeline/generate_original_vehicle_models.py`; generated headers are produced automatically by `make` and are not committed.
-
-
-## Circuits and route authoring
-
-The initial circuit roster contains North Ridge Circuit, Long Beach 1983, Laguna Seca 1987 and Mesa Run Desert Circuit. Their route control points are maintained in `data/tracks/*.json`; the build generates the C arrays consumed by the runtime. Route files use metres, X/elevation/Z coordinates, an explicit map winding direction and measured target length. Run `python3 tools/track_route_pipeline.py --generate` to validate and generate the runtime header.
-
-
-**Mesa Run Desert Circuit** is an original 3.58 km elevated desert course with broad high-speed sweepers, a long southern start straight, mesa ridges and desert rock formations. It uses the same JSON route authoring pipeline as the original three circuits.
+Emulator runtime and physical New Nintendo 3DS XL testing remain required. Emulator behaviour does not establish hardware frame pacing, memory headroom or stereoscopic comfort. Public source distribution also requires the owner to select a root project source-code license.
