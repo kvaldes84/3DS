@@ -23,6 +23,8 @@ typedef struct
     float maximum_render_ms;
     uint32_t application_free_bytes;
     uint32_t linear_free_bytes;
+    uint32_t application_min_free_bytes;
+    uint32_t linear_min_free_bytes;
     RenderStats render;
 } DiagnosticsSnapshot;
 

@@ -71,6 +71,8 @@ void diagnostics_reset(void)
     snapshot.application_free_bytes =
         osGetMemRegionFree(MEMREGION_APPLICATION);
     snapshot.linear_free_bytes = linearSpaceFree();
+    snapshot.application_min_free_bytes = snapshot.application_free_bytes;
+    snapshot.linear_min_free_bytes = snapshot.linear_free_bytes;
 }
 
 void diagnostics_frame_begin(void)
@@ -138,6 +140,12 @@ void diagnostics_frame_end(unsigned simulation_steps)
         snapshot.application_free_bytes =
             osGetMemRegionFree(MEMREGION_APPLICATION);
         snapshot.linear_free_bytes = linearSpaceFree();
+        if (snapshot.application_free_bytes <
+            snapshot.application_min_free_bytes)
+            snapshot.application_min_free_bytes =
+                snapshot.application_free_bytes;
+        if (snapshot.linear_free_bytes < snapshot.linear_min_free_bytes)
+            snapshot.linear_min_free_bytes = snapshot.linear_free_bytes;
     }
 }
 

@@ -41,3 +41,8 @@ NPC track poses are sampled once per frame and tested in a conservative chase-ca
 ## NPC transform metadata cache
 
 The NPC mesh transform now uses a one-time per-vertex metadata cache. Each entry stores its part pivot and wheel/front-wheel/pod/taillamp flags. These values are derived from the validated full-detail and LOD part maps during renderer initialization. The per-frame transform no longer looks up a part object or repeats part-index classification for every vertex. This is a CPU-side optimization with no intended visual or gameplay change; the build audit verifies that the hot loop consumes the cached metadata.
+
+
+## Memory high-water tracking
+
+The diagnostics snapshot retains both the latest free application/linear memory values and the lowest free values observed since diagnostics reset. The low-water marks begin at the post-initialization baseline and update during the 60-frame sampling interval. This exposes sustained memory pressure and gradual leaks without adding per-frame allocator queries.

@@ -22,8 +22,17 @@ for token in ("osGetMemRegionFree(MEMREGION_APPLICATION)", "linearSpaceFree()",
               "snapshot.frame_count % 60u"):
     if token not in diag:
         raise SystemExit(f"Memory telemetry missing: {token}")
-if "application_free_bytes" not in diag_h or "linear_free_bytes" not in diag_h:
-    raise SystemExit("Diagnostics snapshot lacks memory measurements")
+for field in ("application_free_bytes", "linear_free_bytes",
+              "application_min_free_bytes", "linear_min_free_bytes"):
+    if field not in diag_h:
+        raise SystemExit(f"Diagnostics snapshot lacks {field}")
+for token in ("snapshot.application_min_free_bytes = snapshot.application_free_bytes",
+              "snapshot.linear_min_free_bytes = snapshot.linear_free_bytes",
+              "if (snapshot.application_free_bytes <", 
+              "snapshot.application_min_free_bytes)",
+              "snapshot.linear_free_bytes < snapshot.linear_min_free_bytes"):
+    if token not in diag:
+        raise SystemExit(f"Memory high-water telemetry missing: {token}")
 if "render_get_stats(void)" not in render_h:
     raise SystemExit("Renderer statistics accessor missing")
 print("Render and memory telemetry audit passed.")
