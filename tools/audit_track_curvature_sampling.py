@@ -33,9 +33,17 @@ for required in ("while (low + 1u < high)", "a->curvature", "b->curvature"):
         raise SystemExit(f"Curvature-only query is missing {required}")
 
 npc_update = body(npc, "void npc_update(float delta_time)", "void npc_exit(void)")
-if "track_sample_curvature(opponents[i].distance, &curvature)" not in npc_update:
+if "track_sample_curvature(distance, &current_curvature)" not in npc_update:
     raise SystemExit("NPC update does not use curvature-only sampling")
-if "track_sample(" in npc_update or "TrackPose" in npc_update:
+profile = body(
+    npc,
+    "static NpcCornerProfile sample_corner_profile(",
+    "static float calculate_racing_line_bias(",
+)
+if "track_sample_curvature(" not in profile:
+    raise SystemExit("NPC lookahead profile does not use curvature-only sampling")
+if "track_sample(" in npc_update or "TrackPose" in npc_update or \
+   "track_sample(" in profile or "TrackPose" in profile:
     raise SystemExit("NPC update still constructs full track poses for curvature")
 
 for required in (
