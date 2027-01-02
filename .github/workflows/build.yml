@@ -120,6 +120,9 @@ jobs:
       - name: Validate scene visibility fallback
         run: python3 tools/audit_scene_visibility.py
 
+      - name: Validate world camera transform path
+        run: python3 tools/audit_world_camera_transform.py
+
   build:
     name: Build .3dsx and Homebrew Launcher package
     needs: audit-nsx
