@@ -43,7 +43,15 @@
 - PICA200 hardware distance fog uses a precomputed exponential fog LUT matched to the chase-camera near/far planes. Fog colour follows the selected circuit's horizon palette; the same LUT is reused for both stereo eyes and disabled before HUD rendering.
 - A lightweight screen-space sky gradient transitions from deep blue overhead to a pale horizon behind the trackside silhouette. North Ridge, Long Beach and Laguna Seca use distinct, environment-matched palettes. It uses 12 prebuilt vertices, one draw per eye, no texture and no additional render pass.
 - Hardware fog blends distant scenery and road into each palette's horizon colour without an additional render pass or texture unit.
-- Full Shadow Maestro shadow mapping is not implemented. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
+- Full Shadow Maestro shadow mapping is not yet integrated. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
+
+### Shadow Maestro feasibility
+
+- Verified in official citro3d: `C3D_TexInitShadow` creates a `GPU_TEX_SHADOW_2D` texture and `C3D_TexShadowParams` configures the shadow comparison on texture unit 0.
+- Citro3d's framebuffer API attaches a texture as a colour target and accepts a separate depth-buffer attachment. A shadow pass can therefore render light-space depth into the shadow texture while using a separate depth buffer for occluder visibility; the exact packed-depth encoding and comparison bias still need a small hardware-accurate prototype.
+- The current road uses texture units 0 (albedo), 1 (normal map/bump input) and 2 (lightmap). Since shadow comparison is restricted to unit 0, road reception requires a texture-unit redesign. A practical route is to bake the existing lightmap contribution into road vertex colour, keep the bump map on unit 1, move albedo to unit 2, and reserve unit 0 for the shadow map.
+- One shadow map can be generated once per frame and reused for both stereo eyes. It still adds a scene pass, caster draws, texture memory and receiver sampling; it is not a free lighting feature.
+- Next prototype: a 128×128 shadow texture, one occluder and one receiver, with reversed-Z, depth encoding and bias checked independently. Keep existing contact shadows as the fallback until that prototype is correct and full-scene frame cost is measured.
 
 ### NSX paint finish
 
@@ -141,7 +149,7 @@ A successful CI build does not prove correct runtime appearance or the 60 FPS ta
 ## Next work
 
 1. Complete the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
-2. Finish the Shadow Maestro shadow-map feasibility review without assuming the additional pass is free. Keep hardware fog disabled.
+2. Build and validate the isolated 128×128 Shadow Maestro depth-map prototype, including depth encoding, comparison bias and texture-unit allocation. Keep contact shadows as the fallback.
 3. Continue the remaining feature/visual work, then produce one consolidated .3dsx and SD package.
 4. Only after that, request one consolidated Azahar and New Nintendo 3DS XL test.
 5. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured.
