@@ -159,6 +159,35 @@ static float choose_target_lane(size_t index, float distance,
             *speed_limit = fmaxf(10.0f, other_speed - 1.5f);
     }
 
+    /* If a faster rival is close behind on the same line, hold the
+       driver's normal preferred lane instead of making a late, erratic
+       apex move. This is a restrained defensive line choice, not a block:
+       it never moves toward the following car or changes player physics. */
+    const VehicleState* player = vehicle_get_state();
+    const float player_closing_gap = distance - player->distance;
+    if (player_closing_gap > 0.5f && player_closing_gap < 11.0f &&
+        player->speed > opponents[index].speed + 1.0f &&
+        fabsf(player->lateral_offset - lateral) < 2.45f &&
+        fabsf(target - tuning->preferred_lane) < 1.2f)
+    {
+        target = tuning->preferred_lane;
+    }
+
+    for (size_t i = 0; i < NPC_OPPONENT_COUNT; i++)
+    {
+        if (i == index)
+            continue;
+        const float closing_gap = distance - opponents[i].distance;
+        if (closing_gap > 0.5f && closing_gap < 9.0f &&
+            opponents[i].speed > opponents[index].speed + 1.0f &&
+            fabsf(opponents[i].lateral_offset - lateral) < 2.45f &&
+            fabsf(target - tuning->preferred_lane) < 1.2f)
+        {
+            target = tuning->preferred_lane;
+            break;
+        }
+    }
+
     return clampf(target, -NPC_LATERAL_LIMIT, NPC_LATERAL_LIMIT);
 }
 
