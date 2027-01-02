@@ -1321,6 +1321,11 @@ void render_exit(void)
         C3D_TexDelete(&asphalt_texture);
         asphalt_texture_ready = false;
     }
+    if (asphalt_normal_texture_ready)
+    {
+        C3D_TexDelete(&asphalt_normal_texture);
+        asphalt_normal_texture_ready = false;
+    }
 
     if (npc_vertex_buffer != NULL)
     {
@@ -1351,6 +1356,20 @@ void render_exit(void)
     {
         linearFree(vertex_buffer);
         vertex_buffer = NULL;
+    }
+
+    C3D_LightEnvBind(NULL);
+    road_light_ready = false;
+
+    if (road_shader_ready)
+    {
+        shaderProgramFree(&road_shader_program);
+        road_shader_ready = false;
+    }
+    if (road_vertex_shader != NULL)
+    {
+        DVLB_Free(road_vertex_shader);
+        road_vertex_shader = NULL;
     }
 
     if (shader_ready)
