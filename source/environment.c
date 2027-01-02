@@ -9,6 +9,7 @@
 #define ENVIRONMENT_MAX_VERTICES 81920u
 static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
 static size_t environment_vertex_count;
+static size_t environment_ground_vertex_count;
 static bool environment_ready;
 static bool environment_vertex_overflow;
 #define TERRAIN_ROUTE_CACHE_MAX 1024u
