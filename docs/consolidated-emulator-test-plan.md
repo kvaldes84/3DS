@@ -1,7 +1,7 @@
 # Consolidated Emulator Test Plan
 
 > Purpose: one consolidated runtime pass after implementation and CI completion.
-> Build: latest successful `ArcadeRacer-build` artifact from workflow [#53329314555](https://github.com/kvaldes84/3DS/actions/runs/53329314555), artifact 18478376976.
+> Build: latest successful `ArcadeRacer-build` artifact from workflow [#53329605805](https://github.com/kvaldes84/3DS/actions/runs/53329605805), artifact 18477378937.
 > Emulator: Azahar or a compatible Citra-derived emulator.
 > This plan is for runtime verification; it does not replace physical New Nintendo 3DS XL testing.
 
