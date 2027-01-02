@@ -16,6 +16,9 @@
 #define CLEAR_COLOR 0x68B0D8FF
 #define MAX_SCENE_VERTICES 81920
 #define MAX_EFFECT_VERTICES 128
+#define NPC_SHADOW_SEGMENTS 16u
+#define NPC_SHADOW_RINGS 2u
+#define NPC_SHADOW_VERTICES_PER_CAR (NPC_SHADOW_SEGMENTS * NPC_SHADOW_RINGS * 6u)
 
 #define DISPLAY_TRANSFER_FLAGS \
     (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -37,6 +40,8 @@ static uint8_t player_car_vertex_part[NSX_VERTEX_COUNT];
 static uint16_t* nsx_index_buffer = NULL;
 static RenderVertex npc_local_vertices[NPC_COLOR_COUNT][NSX_VERTEX_COUNT];
 static RenderVertex* npc_vertex_buffer = NULL;
+static RenderVertex* npc_shadow_buffer = NULL;
+static size_t npc_shadow_vertex_count = 0;
 static bool headlights_on = false;
 static NpcColor player_car_color = NPC_COLOR_RED;
 static size_t player_shadow_vertex_start = 0;
@@ -269,6 +274,72 @@ static void build_npc_color_variants(void)
     }
 }
 
+static void write_npc_shadow_vertex(RenderVertex* vertex,
+                                      const TrackPose* pose,
+                                      float lateral, float forward,
+                                      float shade)
+{
+    vertex->position[0] = pose->position[0] +
+        pose->right[0] * lateral + pose->up[0] * 0.022f +
+        pose->forward[0] * forward;
+    vertex->position[1] = pose->position[1] +
+        pose->right[1] * lateral + pose->up[1] * 0.022f +
+        pose->forward[1] * forward;
+    vertex->position[2] = pose->position[2] +
+        pose->right[2] * lateral + pose->up[2] * 0.022f +
+        pose->forward[2] * forward;
+    vertex->color[0] = shade * 0.72f;
+    vertex->color[1] = shade * 0.82f;
+    vertex->color[2] = shade;
+    vertex->color[3] = 1.0f;
+    vertex->texcoord[0] = 0.0f;
+    vertex->texcoord[1] = 0.0f;
+}
+
+static void append_npc_contact_shadow(const TrackPose* pose)
+{
+    if (npc_shadow_buffer == NULL ||
+        npc_shadow_vertex_count + NPC_SHADOW_VERTICES_PER_CAR >
+            NPC_OPPONENT_COUNT * NPC_SHADOW_VERTICES_PER_CAR)
+        return;
+
+    RenderVertex* output = npc_shadow_buffer + npc_shadow_vertex_count;
+    static const float outer_x[NPC_SHADOW_RINGS] = { 1.17f, 0.91f };
+    static const float outer_z[NPC_SHADOW_RINGS] = { 2.28f, 1.91f };
+    static const float inner_x[NPC_SHADOW_RINGS] = { 0.91f, 0.67f };
+    static const float inner_z[NPC_SHADOW_RINGS] = { 1.91f, 1.54f };
+    static const float shades[NPC_SHADOW_RINGS] = { 0.026f, 0.043f };
+
+    for (unsigned ring = 0; ring < NPC_SHADOW_RINGS; ring++)
+    {
+        for (unsigned segment = 0; segment < NPC_SHADOW_SEGMENTS; segment++)
+        {
+            const float a0 = (float)segment * 6.28318530718f /
+                             (float)NPC_SHADOW_SEGMENTS;
+            const float a1 = (float)(segment + 1u) * 6.28318530718f /
+                             (float)NPC_SHADOW_SEGMENTS;
+            const float ox0 = cosf(a0) * outer_x[ring];
+            const float oz0 = sinf(a0) * outer_z[ring];
+            const float ox1 = cosf(a1) * outer_x[ring];
+            const float oz1 = sinf(a1) * outer_z[ring];
+            const float ix0 = cosf(a0) * inner_x[ring];
+            const float iz0 = sinf(a0) * inner_z[ring];
+            const float ix1 = cosf(a1) * inner_x[ring];
+            const float iz1 = sinf(a1) * inner_z[ring];
+            const float shade = shades[ring];
+
+            write_npc_shadow_vertex(&output[0], pose, ox0, oz0, shade);
+            write_npc_shadow_vertex(&output[1], pose, ox1, oz1, shade);
+            write_npc_shadow_vertex(&output[2], pose, ix1, iz1, shade);
+            write_npc_shadow_vertex(&output[3], pose, ox0, oz0, shade);
+            write_npc_shadow_vertex(&output[4], pose, ix1, iz1, shade);
+            write_npc_shadow_vertex(&output[5], pose, ix0, iz0, shade);
+            output += 6;
+        }
+    }
+    npc_shadow_vertex_count += NPC_SHADOW_VERTICES_PER_CAR;
+}
+
 static bool npc_is_visible(const NpcState* npc)
 {
     if (npc == NULL)
@@ -283,6 +354,7 @@ static bool npc_is_visible(const NpcState* npc)
 
 static void update_npc_car_transforms(void)
 {
+    npc_shadow_vertex_count = 0;
     if (npc_vertex_buffer == NULL)
         return;
 
@@ -298,6 +370,8 @@ static void update_npc_car_transforms(void)
         TrackPose pose;
         if (!track_sample(npc->distance, npc->lateral_offset, &pose))
             continue;
+
+        append_npc_contact_shadow(&pose);
 
         RenderVertex* output_vertices =
             npc_vertex_buffer + npc_index * NSX_VERTEX_COUNT;
@@ -383,6 +457,10 @@ static void update_npc_car_transforms(void)
             output_vertices,
             (u32)(NSX_VERTEX_COUNT * sizeof(RenderVertex)));
     }
+
+    if (npc_shadow_vertex_count > 0u)
+        GSPGPU_FlushDataCache(npc_shadow_buffer,
+            (u32)(npc_shadow_vertex_count * sizeof(RenderVertex)));
 }
 
 static void update_player_car_transform(void)
@@ -701,6 +779,18 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_SetBufInfo(&render_buffers);
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count);
 
+    /* Batch all nearby opponent contact shadows into one draw call. */
+    if (npc_shadow_buffer != NULL && npc_shadow_vertex_count > 0u)
+    {
+        C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+        C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
+        BufInfo_Init(&render_buffers);
+        BufInfo_Add(&render_buffers, npc_shadow_buffer,
+                    sizeof(RenderVertex), 3, 0x210);
+        C3D_SetBufInfo(&render_buffers);
+        C3D_DrawArrays(GPU_TRIANGLES, 0, (int)npc_shadow_vertex_count);
+    }
+
     /* Opponents share the indexed NSX source mesh. Their CPU-side
        transforms are built once per frame and reused by both stereo eyes. */
     if (npc_vertex_buffer != NULL)
@@ -904,6 +994,12 @@ bool render_init(void)
     if (npc_vertex_buffer == NULL)
         return false;
 
+    npc_shadow_buffer = (RenderVertex*)linearAlloc(
+        NPC_OPPONENT_COUNT * NPC_SHADOW_VERTICES_PER_CAR *
+        sizeof(RenderVertex));
+    if (npc_shadow_buffer == NULL)
+        return false;
+
     effect_buffer = (RenderVertex*)linearAlloc(
         MAX_EFFECT_VERTICES * sizeof(RenderVertex));
     if (effect_buffer == NULL)
@@ -996,6 +1092,13 @@ void render_exit(void)
     {
         linearFree(npc_vertex_buffer);
         npc_vertex_buffer = NULL;
+    }
+
+    if (npc_shadow_buffer != NULL)
+    {
+        linearFree(npc_shadow_buffer);
+        npc_shadow_buffer = NULL;
+        npc_shadow_vertex_count = 0;
     }
 
     if (effect_buffer != NULL)
