@@ -38,11 +38,11 @@ static const char* const color_names[NPC_COLOR_COUNT] =
 
 static const u32 color_values[NPC_COLOR_COUNT] =
 {
-    0xD71920FF,
-    0xE8AE14FF,
-    0x1246B0FF,
-    0x171A20FF,
-    0xE0E4E8FF
+    C2D_Color32(215, 25, 32, 255),
+    C2D_Color32(232, 174, 20, 255),
+    C2D_Color32(18, 70, 176, 255),
+    C2D_Color32(23, 26, 32, 255),
+    C2D_Color32(224, 228, 232, 255)
 };
 
 static void draw_rect(float x, float y, float width, float height, u32 color)
