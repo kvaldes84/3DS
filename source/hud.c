@@ -165,7 +165,7 @@ static void hud_draw_minimap(void)
     }
 }
 
-static static void hud_draw_championship_summary(void)
+static void hud_draw_championship_summary(void)
 {
     const u32 background = C2D_Color32(5, 10, 18, 255);
     const u32 panel = C2D_Color32(15, 25, 38, 255);
