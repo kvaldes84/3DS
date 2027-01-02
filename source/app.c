@@ -100,6 +100,13 @@ void app_run(void)
             {
                 vehicle_update(input_get_state(), VEHICLE_FIXED_STEP);
                 npc_update(VEHICLE_FIXED_STEP);
+
+                float collision_intensity = 0.0f;
+                float collision_pan = 0.0f;
+                if (npc_consume_player_collision_event(
+                        &collision_intensity, &collision_pan) && audio_started)
+                    audio_play_collision(collision_intensity, collision_pan);
+
                 simulation_accumulator -= VEHICLE_FIXED_STEP;
             }
 
