@@ -3,6 +3,9 @@ from pathlib import Path
 save = Path("source/save.c").read_text(encoding="utf-8")
 save_h = Path("source/save.h").read_text(encoding="utf-8")
 game = Path("source/game.c").read_text(encoding="utf-8")
+menu = Path("source/menu.c").read_text(encoding="utf-8")
+npc = Path("source/npc.h").read_text(encoding="utf-8")
+render = Path("source/render.c").read_text(encoding="utf-8")
 test = Path("tests/save_test.c").read_text(encoding="utf-8")
 
 for token in (
@@ -110,4 +113,21 @@ if "LegacySaveDataV2" not in test or \
    "save_is_paint_unlocked(2u, 5u)" not in test:
     raise SystemExit("Existing save migration for the sixth paint is not tested")
 
-print("Save-data audit passed: seven-mode records, five-track persistence, v2-v7 migrations and two progression paint rewards are integrated.")
+for token in (
+    "SAVE_PAINT_CHAMPIONSHIP_GOLD",
+    "SAVE_PAINT_DRIFT_CYAN",
+    "save_unlock_paint_all",
+):
+    if token not in game:
+        raise SystemExit(f"Progression reward integration is missing: {token}")
+if "menu_next_unlocked_paint" not in menu or \
+   "save_is_paint_unlocked(selected_vehicle, i)" not in menu or \
+   "WIN CHAMPIONSHIP" not in menu or "DRIFT COMBO X5" not in menu:
+    raise SystemExit("Paint selection does not display and enforce reward unlocks")
+if "NPC_COLOR_CHAMPIONSHIP_GOLD" not in npc or \
+   "NPC_COLOR_DRIFT_CYAN" not in npc or \
+   "NPC_TRAFFIC_COLOR_COUNT 6u" not in npc or \
+   "palette[NPC_COLOR_COUNT][3]" not in render:
+    raise SystemExit("Reward paints or NPC/player palette separation is missing")
+
+print("Save-data audit passed: seven-mode records, five-track persistence, v2-v7 migrations and achievement-based paint rewards are integrated.")
