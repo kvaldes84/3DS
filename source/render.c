@@ -2249,6 +2249,7 @@ void render_exit(void)
 {
     C3D_FragOpMode(GPU_FRAGOPMODE_GL);
     C3D_LightEnvBind(NULL);
+    C3D_TexShadowParams(false, 0.0f);
     environment_exit();
     track_exit();
 
