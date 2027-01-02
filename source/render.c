@@ -799,6 +799,32 @@ static void update_speed_effects(const TrackPose* pose,
     const bool scraping = fabsf(vehicle->lateral_offset) >
                           track_get_road_width() * 0.5f - 0.055f;
 
+    /* Headlight beams are small world-space road patches. They follow the
+       track frame, stay ahead of the car, and use the existing translucent
+       effect batch rather than adding a draw call or render target. */
+    if (headlights_on)
+    {
+        for (unsigned lamp = 0; lamp < 2u; lamp++)
+        {
+            const float side = lamp == 0u ? -0.52f : 0.52f;
+            const float near_width = 0.22f;
+            const float far_width = 0.78f;
+            const float near_forward = 1.35f;
+            const float far_forward = 9.0f;
+            float p0[3], p1[3], p2[3], p3[3];
+            effect_point(pose->position, pose->right, pose->forward,
+                         side - near_width, 0.075f, near_forward, p0);
+            effect_point(pose->position, pose->right, pose->forward,
+                         side + near_width, 0.075f, near_forward, p1);
+            effect_point(pose->position, pose->right, pose->forward,
+                         side + far_width, 0.035f, far_forward, p2);
+            effect_point(pose->position, pose->right, pose->forward,
+                         side - far_width, 0.035f, far_forward, p3);
+            effect_add_quad(p0, p1, p2, p3,
+                            1.0f, 0.91f, 0.68f, 0.075f);
+        }
+    }
+
     /* Short, isolated peripheral streak sprites sit in the world beside the
        road. There is deliberately no camera-plane border or full-screen quad. */
     if (speed_ratio > 0.58f)
