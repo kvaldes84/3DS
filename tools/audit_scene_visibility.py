@@ -51,4 +51,21 @@ if "#define STATIC_SHADOW_WIDTH 512u" not in source or \
    "#define STATIC_SHADOW_HEIGHT 512u" not in source:
     raise SystemExit("Static shadow bake is not using the 512x512 3DS-friendly map")
 
+
+track = (ROOT / "source/track.c").read_text(encoding="utf-8")
+for token in (
+    "#define TRACK_GROUND_PROBE_COUNT 96u",
+    "static bool ground_probe_cache_ready;",
+    "if (!ground_probe_cache_ready)",
+    "ground_probe_x[ground_probe_count] = pose.position[0];",
+    "ground_probe_y[ground_probe_count] = pose.position[1] - 0.50f;",
+    "ground_probe_z[ground_probe_count] = pose.position[2];",
+):
+    if token not in track:
+        raise SystemExit(f"Laguna ground-height cache is missing: {token}")
+if "for (unsigned i = 0; i < probes; i++)" in track:
+    raise SystemExit("Laguna ground height still resamples the track for every query")
+if "ground_probe_cache_ready = false;" not in track:
+    raise SystemExit("Laguna ground-height cache is not reset between track lifecycles")
+
 print("Scene visibility audit passed: fog is disabled before all scene draws and environment/player/NPC draw paths remain present.")
