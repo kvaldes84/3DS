@@ -1855,8 +1855,22 @@ void render_draw(float slider)
 
 void render_exit(void)
 {
+    C3D_FragOpMode(GPU_FRAGOPMODE_GL);
+    C3D_LightEnvBind(NULL);
     environment_exit();
     track_exit();
+
+    if (shadow_target != NULL)
+    {
+        C3D_RenderTargetDelete(shadow_target);
+        shadow_target = NULL;
+    }
+    if (shadow_texture_ready)
+    {
+        C3D_TexDelete(&shadow_texture);
+        shadow_texture_ready = false;
+    }
+    shadow_map_ready = false;
 
     if (environment_vertex_buffer != NULL)
     {
@@ -1891,6 +1905,11 @@ void render_exit(void)
     {
         linearFree(npc_lod_vertex_buffer);
         npc_lod_vertex_buffer = NULL;
+    }
+    if (player_shadow_lod_buffer != NULL)
+    {
+        linearFree(player_shadow_lod_buffer);
+        player_shadow_lod_buffer = NULL;
     }
     if (npc_shadow_buffer != NULL)
     {
@@ -1939,6 +1958,16 @@ void render_exit(void)
     {
         shaderProgramFree(&road_shader_program);
         road_shader_ready = false;
+    }
+    if (shadow_shader_ready)
+    {
+        shaderProgramFree(&shadow_shader_program);
+        shadow_shader_ready = false;
+    }
+    if (shadow_vertex_shader != NULL)
+    {
+        DVLB_Free(shadow_vertex_shader);
+        shadow_vertex_shader = NULL;
     }
     if (road_vertex_shader != NULL)
     {
