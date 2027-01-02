@@ -495,6 +495,18 @@ static void add_vertex(float x, float y, float z,
     vertex->texcoord[1] = z * 0.35f;
 }
 
+static float pow3_nonnegative(float value)
+{
+    const float squared = value * value;
+    return squared * value;
+}
+
+static float pow6_nonnegative(float value)
+{
+    const float squared = value * value;
+    return squared * squared * squared;
+}
+
 static void add_triangle(float ax, float ay, float az,
                          float bx, float by, float bz,
                          float cx, float cy, float cz,
@@ -523,8 +535,8 @@ static void add_triangle(float ax, float ay, float az,
     /* Warm key light, cool sky fill, and a restrained blue rim on
        grazing surfaces are baked once into the vertex colors. */
     const float intensity = 0.66f + 0.34f * diffuse;
-    const float rim = powf(fmaxf(0.0f, 1.0f - fabsf(
-        normal_length > 0.0001f ? ny / normal_length : 1.0f)), 3.0f);
+    const float rim = pow3_nonnegative(fmaxf(0.0f, 1.0f - fabsf(
+        normal_length > 0.0001f ? ny / normal_length : 1.0f)));
     const float lit_red = fminf(1.0f, red * intensity * 1.055f);
     const float lit_green = fminf(1.0f, green * intensity * 1.015f);
     const float lit_blue = fminf(1.0f, blue * intensity * 1.025f +
@@ -613,15 +625,14 @@ static bool build_player_car(void)
             source->normal[0] * -0.36f +
             source->normal[1] * 0.86f +
             source->normal[2] * 0.36f);
-        const float rim = powf(fmaxf(0.0f, 1.0f -
-            fabsf(source->normal[1])), 3.0f);
+        const float rim = pow3_nonnegative(fmaxf(0.0f, 1.0f -
+            fabsf(source->normal[1])));
         const float intensity = 0.66f + 0.34f * diffuse;
         const float clearcoat =
             player_car_vertex_part[i] == NSX_BODY
-            ? powf(fmaxf(0.0f,
+            ? pow6_nonnegative(fmaxf(0.0f,
                 source->normal[1] * NSX_CLEARCOAT_HALF_Y +
-                source->normal[2] * NSX_CLEARCOAT_HALF_Z),
-                NSX_CLEARCOAT_POWER) * NSX_CLEARCOAT_STRENGTH
+                source->normal[2] * NSX_CLEARCOAT_HALF_Z)) * NSX_CLEARCOAT_STRENGTH
             : 0.0f;
         const float red = source->rgba[0] * inverse_color *
                           intensity * 1.055f + clearcoat;
@@ -663,10 +674,9 @@ static void build_npc_color_variants(void)
 
             const float clearcoat =
                 player_car_vertex_part[i] == NSX_BODY
-                ? powf(fmaxf(0.0f,
+                ? pow6_nonnegative(fmaxf(0.0f,
                     source->normal[1] * NSX_CLEARCOAT_HALF_Y +
-                    source->normal[2] * NSX_CLEARCOAT_HALF_Z),
-                    NSX_CLEARCOAT_POWER) * NSX_CLEARCOAT_STRENGTH
+                    source->normal[2] * NSX_CLEARCOAT_HALF_Z)) * NSX_CLEARCOAT_STRENGTH
                 : 0.0f;
 
             /* Only the two red paint shades are recoloured. Silver, black,
@@ -683,8 +693,8 @@ static void build_npc_color_variants(void)
                     source->normal[0] * -0.36f +
                     source->normal[1] * 0.86f +
                     source->normal[2] * 0.36f);
-                const float rim = powf(fmaxf(
-                    0.0f, 1.0f - fabsf(source->normal[1])), 3.0f);
+                const float rim = pow3_nonnegative(fmaxf(
+                    0.0f, 1.0f - fabsf(source->normal[1])));
                 const float intensity = 0.66f + 0.34f * diffuse;
 
                 output->color[0] = fminf(1.0f,
@@ -734,15 +744,14 @@ static void build_npc_lod_color_variants(void)
                 source->normal[0] * -0.36f +
                 source->normal[1] * 0.86f +
                 source->normal[2] * 0.36f);
-            const float rim = powf(fmaxf(
-                0.0f, 1.0f - fabsf(source->normal[1])), 3.0f);
+            const float rim = pow3_nonnegative(fmaxf(
+                0.0f, 1.0f - fabsf(source->normal[1])));
             const float intensity = 0.66f + 0.34f * diffuse;
             const float clearcoat =
                 npc_lod_vertex_part[i] == NSX_BODY
-                ? powf(fmaxf(0.0f,
+                ? pow6_nonnegative(fmaxf(0.0f,
                     source->normal[1] * NSX_CLEARCOAT_HALF_Y +
-                    source->normal[2] * NSX_CLEARCOAT_HALF_Z),
-                    NSX_CLEARCOAT_POWER) * NSX_CLEARCOAT_STRENGTH
+                    source->normal[2] * NSX_CLEARCOAT_HALF_Z)) * NSX_CLEARCOAT_STRENGTH
                 : 0.0f;
 
             output->position[0] = source->pos[0];
