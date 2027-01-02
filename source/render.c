@@ -1043,13 +1043,9 @@ static void update_npc_car_transforms(void)
     update_npc_contact_shadows();
 }
 
-static void update_player_car_transform(void)
+static void update_player_car_transform(const TrackPose* pose)
 {
-    if (vertex_buffer == NULL || player_car_vertex_count == 0)
-        return;
-
-    TrackPose pose;
-    if (!vehicle_get_track_pose(&pose))
+    if (vertex_buffer == NULL || player_car_vertex_count == 0 || pose == NULL)
         return;
 
     /* Anchor the player's nested contact shadow to the same track frame as
@@ -1060,18 +1056,18 @@ static void update_player_car_transform(void)
             &scene_vertices[player_shadow_vertex_start + i];
         RenderVertex* world =
             &vertex_buffer[player_shadow_vertex_start + i];
-        world->position[0] = pose.position[0] +
-            pose.right[0] * local->position[0] +
-            pose.up[0] * (local->position[1] + 0.025f) +
-            pose.forward[0] * local->position[2];
-        world->position[1] = pose.position[1] +
-            pose.right[1] * local->position[0] +
-            pose.up[1] * (local->position[1] + 0.025f) +
-            pose.forward[1] * local->position[2];
-        world->position[2] = pose.position[2] +
-            pose.right[2] * local->position[0] +
-            pose.up[2] * (local->position[1] + 0.025f) +
-            pose.forward[2] * local->position[2];
+        world->position[0] = pose->position[0] +
+            pose->right[0] * local->position[0] +
+            pose->up[0] * (local->position[1] + 0.025f) +
+            pose->forward[0] * local->position[2];
+        world->position[1] = pose->position[1] +
+            pose->right[1] * local->position[0] +
+            pose->up[1] * (local->position[1] + 0.025f) +
+            pose->forward[1] * local->position[2];
+        world->position[2] = pose->position[2] +
+            pose->right[2] * local->position[0] +
+            pose->up[2] * (local->position[1] + 0.025f) +
+            pose->forward[2] * local->position[2];
     }
     if (player_shadow_vertex_count > 0u)
         GSPGPU_FlushDataCache(
@@ -1478,7 +1474,8 @@ static void update_car_shadow_map(const TrackPose* player_pose)
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 }
 
-static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
+static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
+                            const TrackPose* player_pose)
 {
     C3D_Mtx view_projection;
     C3D_Mtx view;
@@ -1490,8 +1487,7 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
-    TrackPose player_pose;
-    if (!vehicle_get_track_pose(&player_pose))
+    if (player_pose == NULL)
         return;
 
     camera_build_follow_matrices(
@@ -1499,8 +1495,8 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
         &view,
         eye_offset,
         C3D_AspectRatioTop,
-        player_pose.position,
-        player_pose.forward
+        player_pose->position,
+        player_pose->forward
     );
     Mtx_Multiply(&view_projection, &projection, &view);
 
@@ -2203,20 +2199,23 @@ void render_set_player_color(NpcColor color)
 void render_draw(float slider)
 {
     const float iod = slider / 3.0f;
-    update_player_car_transform();
+    TrackPose player_pose;
+    const bool player_pose_valid = vehicle_get_track_pose(&player_pose);
+    update_player_car_transform(player_pose_valid ? &player_pose : NULL);
     update_npc_car_transforms();
-    TrackPose pose;
-    if (vehicle_get_track_pose(&pose))
+    if (player_pose_valid)
     {
-        update_speed_effects(&pose, vehicle_get_state());
-        update_car_shadow_map(&pose);
+        update_speed_effects(&player_pose, vehicle_get_state());
+        update_car_shadow_map(&player_pose);
     }
 
-    render_draw_eye(target_left, -iod);
+    render_draw_eye(target_left, -iod,
+                    player_pose_valid ? &player_pose : NULL);
 
     /* At zero slider, the left-eye image is also the correct 2D image. */
     if (iod > 0.0f)
-        render_draw_eye(target_right, iod);
+        render_draw_eye(target_right, iod,
+                        player_pose_valid ? &player_pose : NULL);
 
     /* Keep Citro2D's HUD outside the 3D distance-fog state. */
     C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
