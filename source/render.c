@@ -1586,6 +1586,12 @@ bool render_init(void)
     if (track_vertex_buffer == NULL)
         return false;
 
+    float shadow_depth_scale = 1.0f;
+    float shadow_depth_bias = 0.0f;
+    if (!build_road_shadow_map(track_mesh, track_vertex_count,
+                               &shadow_depth_scale, &shadow_depth_bias))
+        return false;
+
     /* The track mesh is a triangle list. Build one stable, upward-facing
        world normal per triangle for the road light-environment shader. */
     for (size_t i = 0; i < track_vertex_count; i += 3u)
