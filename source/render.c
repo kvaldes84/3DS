@@ -1961,7 +1961,7 @@ static void render_restore_scene_state(void)
         C3D_TexEnvInit(C3D_GetTexEnv(stage));
 }
 
-static static u32 render_environment_tint_colour(void)
+static u32 render_environment_tint_colour(void)
 {
     const EnvironmentState* state = environment_state_get();
     const float brightness = state != NULL
@@ -1970,7 +1970,7 @@ static static u32 render_environment_tint_colour(void)
     return channel | (channel << 8u) | (channel << 16u) | 0xFF000000u;
 }
 
-void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
+static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
                             const TrackPose* player_pose)
 {
     C3D_Mtx view;
