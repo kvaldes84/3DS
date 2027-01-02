@@ -945,7 +945,8 @@ static void add_city_asset_world(const LongBeachAssetVertex* vertices,
                                   float center_x, float center_z,
                                   float scale, float yaw)
 {
-    if (vertices == NULL || (vertex_count % 3u) != 0u)
+    if (vertices == NULL || vertex_count < 3u ||
+        (vertex_count % 3u) != 0u)
         return;
 
     const float cosine = cosf(yaw);
@@ -970,19 +971,16 @@ static void add_city_asset_world(const LongBeachAssetVertex* vertices,
         (max_z - min_z) * (max_z - min_z)) * scale;
     if (object_height >= 4.0f && object_radius >= 2.0f)
     {
-        const float center_lateral =
-            lateral + (min_x + max_x) * 0.5f * scale;
-        const float center_forward = (min_z + max_z) * 0.5f * scale;
-        const float center_x = pose->position[0] +
-            pose->right[0] * center_lateral +
-            pose->forward[0] * center_forward;
-        const float center_z = pose->position[2] +
-            pose->right[2] * center_lateral +
-            pose->forward[2] * center_forward;
-        register_shadow_caster(center_x,
-            track_ground_height(center_x, center_z) +
+        const float local_center_x = (min_x + max_x) * 0.5f;
+        const float local_center_z = (min_z + max_z) * 0.5f;
+        const float caster_x = center_x +
+            (local_center_x * cosine + local_center_z * sine) * scale;
+        const float caster_z = center_z +
+            (-local_center_x * sine + local_center_z * cosine) * scale;
+        register_shadow_caster(caster_x,
+            track_ground_height(caster_x, caster_z) +
                 min_y * scale + 0.035f,
-            center_z, object_height, object_radius, 0.16f);
+            caster_z, object_height, object_radius, 0.16f);
     }
 
     for (size_t i = 0; i + 2u < vertex_count; i += 3u)
@@ -1056,6 +1054,40 @@ static void add_city_asset_mesh(const LongBeachAssetVertex* vertices,
     if (vertices == NULL || pose == NULL || vertex_count < 3u ||
         (vertex_count % 3u) != 0u)
         return;
+
+    float min_x = vertices[0].x, max_x = vertices[0].x;
+    float min_y = vertices[0].y, max_y = vertices[0].y;
+    float min_z = vertices[0].z, max_z = vertices[0].z;
+    for (size_t i = 1u; i < vertex_count; i++)
+    {
+        min_x = fminf(min_x, vertices[i].x);
+        max_x = fmaxf(max_x, vertices[i].x);
+        min_y = fminf(min_y, vertices[i].y);
+        max_y = fmaxf(max_y, vertices[i].y);
+        min_z = fminf(min_z, vertices[i].z);
+        max_z = fmaxf(max_z, vertices[i].z);
+    }
+
+    const float object_height = (max_y - min_y) * scale;
+    const float object_radius = 0.5f * sqrtf(
+        (max_x - min_x) * (max_x - min_x) +
+        (max_z - min_z) * (max_z - min_z)) * scale;
+    if (object_height >= 4.0f && object_radius >= 2.0f)
+    {
+        const float center_lateral =
+            lateral + (min_x + max_x) * 0.5f * scale;
+        const float center_forward = (min_z + max_z) * 0.5f * scale;
+        const float caster_x = pose->position[0] +
+            pose->right[0] * center_lateral +
+            pose->forward[0] * center_forward;
+        const float caster_z = pose->position[2] +
+            pose->right[2] * center_lateral +
+            pose->forward[2] * center_forward;
+        register_shadow_caster(caster_x,
+            track_ground_height(caster_x, caster_z) +
+                min_y * scale + 0.035f,
+            caster_z, object_height, object_radius, 0.16f);
+    }
 
     for (size_t i = 0; i + 2u < vertex_count; i += 3u)
     {
