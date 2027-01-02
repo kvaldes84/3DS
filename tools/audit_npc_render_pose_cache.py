@@ -61,6 +61,8 @@ draw = function_body("void render_draw(float slider)", "void render_exit(void)")
 
 if "vehicle_get_track_pose(" in player_transform:
     raise SystemExit("Player car transform still performs a duplicate track-pose lookup")
+if "pose." in player_transform:
+    raise SystemExit("Shared player TrackPose pointer contains a value-style member access")
 if "vehicle_get_track_pose(" in eye:
     raise SystemExit("Stereo eye rendering still performs a duplicate track-pose lookup")
 if draw.count("vehicle_get_track_pose(") != 1:
