@@ -83,4 +83,7 @@ Each vehicle has a data-driven handling profile and matching collision dimension
 
 ## Circuits and route authoring
 
-The initial circuit roster contains North Ridge Circuit, Long Beach 1983 and Laguna Seca 1987. Their route control points are maintained in `data/tracks/*.json`; the build generates the C arrays consumed by the runtime. Route files use metres, X/elevation/Z coordinates, an explicit map winding direction and measured target length. Run `python3 tools/track_route_pipeline.py --generate` to validate and generate the runtime header.
+The initial circuit roster contains North Ridge Circuit, Long Beach 1983, Laguna Seca 1987 and Mesa Run Desert Circuit. Their route control points are maintained in `data/tracks/*.json`; the build generates the C arrays consumed by the runtime. Route files use metres, X/elevation/Z coordinates, an explicit map winding direction and measured target length. Run `python3 tools/track_route_pipeline.py --generate` to validate and generate the runtime header.
+
+
+**Mesa Run Desert Circuit** is an original 3.58 km elevated desert course with broad high-speed sweepers, a long southern start straight, mesa ridges and desert rock formations. It uses the same JSON route authoring pipeline as the original three circuits.

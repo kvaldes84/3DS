@@ -44,3 +44,12 @@ Workflow #53262834443 passed the route generator, freshness check, all three rou
 - North Ridge: 3,969.3m centreline, 7.18m maximum sample gap, 69.9m minimum radius.
 - Long Beach 1983: 3,275.0m centreline, 2.24m maximum sample gap, 31.3m minimum radius.
 - Laguna Seca 1987: 3,058.0m centreline, 5.56m maximum sample gap, 26.4m minimum radius, 0.123 maximum grade.
+
+
+## Mesa Run Desert Circuit
+
+Mesa Run adds a fourth original route and a distinct desert environment. Its 20-point clockwise route is 3,576.9m long, has a 4.90m maximum runtime sample gap, a 171.1m minimum horizontal radius and a 0.099 maximum control-point grade. The conservative inside-line estimate remains above two miles.
+
+The environment adds a sand-coloured adaptive terrain grid, distant layered mesa silhouettes, rock formations, desert scrub, gravel runoff, safety barriers, pit/paddock, start/finish and marshal signage. The track's ground profile uses its own desert dune and mesa-ridge terms while sharing the elevated-course road-probe cache.
+
+CI now compiles and runs a host integration test against all four runtime track/environment combinations. It verifies successful track construction, environment generation, ground mesh presence, and shadow-caster registration. This does not replace emulator visual/performance verification.

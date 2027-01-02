@@ -18,15 +18,19 @@ static const char* const circuit_names[] =
 {
     "NORTH RIDGE CIRCUIT",
     "LONG BEACH 1983",
-    "LAGUNA SECA 1987"
+    "LAGUNA SECA 1987",
+    "MESA RUN DESERT"
 };
 
 static const char* const circuit_ids[] =
 {
     "north_ridge_circuit",
     "long_beach_1983",
-    "laguna_seca_1987"
+    "laguna_seca_1987",
+    "mesa_run_desert"
 };
+
+#define CIRCUIT_COUNT (sizeof(circuit_ids) / sizeof(circuit_ids[0]))
 
 static const char* const color_names[NPC_COLOR_COUNT] =
 {
@@ -98,15 +102,15 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
     {
         draw_text(buffer, "SELECT CIRCUIT", 31.0f, 105.0f,
                   0.48f, white);
-        for (unsigned i = 0; i < 3u; i++)
+        for (unsigned i = 0u; i < CIRCUIT_COUNT; i++)
         {
-            const float y = 139.0f + (float)i * 29.0f;
-            draw_rect(30.0f, y, 340.0f, 25.0f,
+            const float y = 133.0f + (float)i * 22.0f;
+            draw_rect(30.0f, y, 340.0f, 20.0f,
                       selected_circuit == i ? selected_panel : panel);
             if (selected_circuit == i)
                 draw_rect(30.0f, y, 4.0f, 25.0f, gold);
-            draw_text(buffer, circuit_names[i], 46.0f, y + 5.0f,
-                      0.37f, selected_circuit == i ? white : muted);
+            draw_text(buffer, circuit_names[i], 46.0f, y + 3.0f,
+                      0.34f, selected_circuit == i ? white : muted);
         }
         draw_text(buffer, "UP/DOWN SELECT   A CONTINUE   B BACK",
                   30.0f, 229.0f, 0.22f, gold);
@@ -238,7 +242,7 @@ bool menu_run(char* selected_track, size_t selected_track_size,
                 selected_circuit = selected_circuit == 0u
                     ? 2u : selected_circuit - 1u;
             if ((down & KEY_DOWN) != 0u)
-                selected_circuit = (selected_circuit + 1u) % 3u;
+                selected_circuit = (selected_circuit + 1u) % CIRCUIT_COUNT;
             if ((down & KEY_A) != 0u)
             {
                 const size_t id_length = strlen(circuit_ids[selected_circuit]) + 1u;

@@ -101,6 +101,17 @@ jobs:
           python3 tools/track_route_pipeline.py --generate
           python3 tools/track_route_pipeline.py --check
 
+      - name: Audit Mesa Run route acceptance
+        run: python3 tools/mesa_run_route_audit.py
+
+      - name: Audit Mesa Run environment integration
+        run: python3 tools/audit_desert_environment.py
+
+      - name: Test all track and environment integrations
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/track.c source/environment.c tests/track_environment_test.c -lm -o /tmp/track_environment_test
+          /tmp/track_environment_test
+
       - name: Validate permanent circuit geometry and lap length
         run: python3 tools/track_audit.py
 

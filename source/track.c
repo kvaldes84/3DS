@@ -107,8 +107,20 @@ static const TrackDefinition laguna_seca_circuit =
     TRACK_SAMPLES_PER_SPAN
 };
 
+static const TrackDefinition mesa_run_circuit =
+{
+    "mesa_run_desert",
+    "Mesa Run Desert Circuit",
+    mesa_run_control_points,
+    sizeof(mesa_run_control_points) / sizeof(mesa_run_control_points[0]),
+    12.0f,
+    2.0f,
+    TRACK_SAMPLES_PER_SPAN
+};
+
 static const TrackDefinition* active_track = &north_ridge_circuit;
 static bool active_track_is_long_beach = false;
+static bool active_track_is_desert = false;
 static bool active_track_has_elevation = false;
 
 static TrackVertex track_vertices[TRACK_MAX_VERTICES];
@@ -119,9 +131,9 @@ static size_t track_vertex_count;
 static bool track_ready;
 static float track_interior_side;
 
-/* Laguna's terrain height field needs only a coarse nearest-road profile.
-   Cache its 96 road probes once after track construction instead of calling
-   track_sample() 96 times for every generated terrain/scenery vertex. */
+/* Elevated-circuit terrain uses a coarse nearest-road profile. Cache its
+   96 road probes once after track construction instead of repeatedly
+   sampling the racing line for every generated terrain/scenery vertex. */
 #define TRACK_GROUND_PROBE_COUNT 96u
 static float ground_probe_x[TRACK_GROUND_PROBE_COUNT];
 static float ground_probe_y[TRACK_GROUND_PROBE_COUNT];
@@ -170,7 +182,7 @@ float track_ground_height(float x, float z)
 
     if (active_track_has_elevation)
     {
-        /* Laguna's bowl terrain is derived from the completed racing line.
+        /* Elevated-circuit terrain is derived from the completed racing line.
            During track construction track_ready is false, so the road
            centreline itself remains the zero-ground reference. */
         if (!track_ready)
@@ -210,6 +222,22 @@ float track_ground_height(float x, float z)
         }
 
         const float distance = sqrtf(nearest_distance_squared);
+        if (active_track_is_desert)
+        {
+            const float hill_rise = fminf(
+                fmaxf(distance - 8.0f, 0.0f) * 0.075f, 28.0f);
+            const float hill_blend = fminf(
+                fmaxf((distance - 8.0f) / 125.0f, 0.0f), 1.0f);
+            const float dunes = hill_blend *
+                (3.2f * sinf(x * 0.0044f) * cosf(z * 0.0058f) +
+                 2.1f * sinf((x + z) * 0.0072f) +
+                 1.4f * cosf((x - 1.7f * z) * 0.0041f));
+            const float mesa_ridge = hill_blend *
+                (4.0f * expf(-((x - 360.0f) * (x - 360.0f)) / 52000.0f) +
+                 3.0f * expf(-((x + 390.0f) * (x + 390.0f)) / 64000.0f));
+            return nearest_height + hill_rise + dunes + mesa_ridge;
+        }
+
         const float hill_rise = fminf(
             fmaxf(distance - 8.0f, 0.0f) * 0.05f, 20.0f);
         const float hill_blend = fminf(
@@ -544,11 +572,15 @@ bool track_select(const char* track_id)
         active_track = &long_beach_circuit;
     else if (strcmp(track_id, "laguna_seca_1987") == 0)
         active_track = &laguna_seca_circuit;
+    else if (strcmp(track_id, "mesa_run_desert") == 0)
+        active_track = &mesa_run_circuit;
     else
         return false;
 
     active_track_is_long_beach = active_track == &long_beach_circuit;
-    active_track_has_elevation = active_track == &laguna_seca_circuit;
+    active_track_is_desert = active_track == &mesa_run_circuit;
+    active_track_has_elevation = active_track == &laguna_seca_circuit ||
+                                 active_track_is_desert;
     return true;
 }
 
@@ -565,8 +597,8 @@ bool track_init(void)
 
     build_distance_table();
 
-    /* North Ridge retains its 2-mile-plus design requirement. Laguna Seca
-       deliberately uses the historic 1.9-mile pre-1988 configuration. */
+    /* North Ridge and street circuits retain the 2-mile-plus requirement.
+       The two elevation-profile circuits use their documented 1.9-mile floor. */
     const float minimum_length = active_track_has_elevation
         ? 2900.0f
         : TRACK_MINIMUM_RACING_LINE_METRES;

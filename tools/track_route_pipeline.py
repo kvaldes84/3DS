@@ -12,6 +12,7 @@ ROUTES = (
     ("data/tracks/north-ridge-circuit-route.json", "track_control_points"),
     ("data/tracks/long-beach-1983-route.json", "long_beach_control_points"),
     ("data/tracks/laguna-seca-1987-route.json", "laguna_seca_control_points"),
+    ("data/tracks/mesa-run-desert-route.json", "mesa_run_control_points"),
 )
 OUTPUT = ROOT / "source" / "generated_track_routes.h"
 SAMPLES_PER_SPAN_LIMIT = 8.0

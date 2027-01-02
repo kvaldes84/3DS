@@ -17,3 +17,11 @@ Do not rescale a route automatically to force its target length. Adjust the trac
 ## Build integration
 
 `tools/track_route_pipeline.py` validates the JSON and writes `source/generated_track_routes.h`. The generated header is ignored by Git and recreated by `make` and CI. The runtime keeps its existing Catmull-Rom sampling and track-definition interfaces.
+
+
+## Current routes
+
+- `north-ridge-circuit-route.json` — North Ridge Circuit.
+- `long-beach-1983-route.json` — Long Beach 1983 arcade approximation.
+- `laguna-seca-1987-route.json` — pre-1988 Laguna Seca reconstruction.
+- `mesa-run-desert-route.json` — original elevated desert circuit.

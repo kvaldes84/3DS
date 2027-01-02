@@ -2159,6 +2159,145 @@ static void build_laguna_event_signage(void)
     }
 }
 
+static void add_adaptive_desert_terrain_cell(float x0, float z0,
+                                              float x1, float z1,
+                                              unsigned tint_seed)
+{
+    if (terrain_cell_near_track(x0, z0, x1, z1))
+    {
+        const float width = fmaxf(fabsf(x1 - x0), fabsf(z1 - z0));
+        if (width <= 12.0f)
+            return;
+        const float mx = (x0 + x1) * 0.5f;
+        const float mz = (z0 + z1) * 0.5f;
+        add_adaptive_desert_terrain_cell(x0, z0, mx, mz, tint_seed);
+        add_adaptive_desert_terrain_cell(mx, z0, x1, mz, tint_seed + 1u);
+        add_adaptive_desert_terrain_cell(mx, mz, x1, z1, tint_seed + 2u);
+        add_adaptive_desert_terrain_cell(x0, mz, mx, z1, tint_seed + 3u);
+        return;
+    }
+
+    float a[3] = { x0, track_ground_height(x0, z0) - 0.10f, z0 };
+    float b[3] = { x1, track_ground_height(x1, z0) - 0.10f, z0 };
+    float c[3] = { x1, track_ground_height(x1, z1) - 0.10f, z1 };
+    float d[3] = { x0, track_ground_height(x0, z1) - 0.10f, z1 };
+    const float variation = (float)((tint_seed * 11u) % 9u) * 0.009f;
+    const float sand = 0.94f + variation;
+    add_quad(a, b, c, d, 0.66f * sand, 0.49f * sand, 0.30f * sand);
+}
+
+static void build_desert_terrain(void)
+{
+    const unsigned columns = 39u;
+    const unsigned rows = 37u;
+    const float min_x = -760.0f;
+    const float max_x = 760.0f;
+    const float min_z = -690.0f;
+    const float max_z = 690.0f;
+
+    for (unsigned row = 0u; row + 1u < rows; row++)
+    {
+        for (unsigned column = 0u; column + 1u < columns; column++)
+        {
+            const float x0 = min_x + (max_x - min_x) *
+                (float)column / (float)(columns - 1u);
+            const float x1 = min_x + (max_x - min_x) *
+                (float)(column + 1u) / (float)(columns - 1u);
+            const float z0 = min_z + (max_z - min_z) *
+                (float)row / (float)(rows - 1u);
+            const float z1 = min_z + (max_z - min_z) *
+                (float)(row + 1u) / (float)(rows - 1u);
+            add_adaptive_desert_terrain_cell(
+                x0, z0, x1, z1, row * 39u + column);
+        }
+    }
+
+    /* Distant layered mesas frame the circuit without intersecting the road. */
+    for (unsigned ridge = 0u; ridge < 2u; ridge++)
+    {
+        const float z = ridge == 0u ? -660.0f : 660.0f;
+        for (unsigned segment = 0u; segment < 20u; segment++)
+        {
+            const float x0 = -730.0f + (float)segment * 73.0f;
+            const float x1 = x0 + 73.0f;
+            const float peak_x = (x0 + x1) * 0.5f;
+            const float peak_z = z + (ridge == 0u ? -1.0f : 1.0f) *
+                (26.0f + (float)((segment + ridge) % 5u) * 10.0f);
+            float a[3] = { x0, track_ground_height(x0, z), z };
+            float b[3] = { x1, track_ground_height(x1, z), z };
+            float c[3] = { peak_x, track_ground_height(peak_x, peak_z) + 32.0f,
+                           peak_z };
+            add_triangle(a, b, c, 0.56f, 0.37f, 0.23f);
+        }
+    }
+}
+
+static void build_desert_rock_formations(void)
+{
+    const float road_half = track_get_road_width() * 0.5f;
+    const unsigned count = 22u;
+    for (unsigned i = 0u; i < count; i++)
+    {
+        TrackPose pose;
+        const float distance = track_get_length() *
+            ((float)i + 0.35f) / (float)count;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            const float lateral = side *
+                (road_half + 62.0f + (float)(i % 4u) * 13.0f);
+            const float half_width = 5.0f + (float)(i % 3u) * 2.2f;
+            const float half_length = 7.0f + (float)((i + 1u) % 4u) * 2.5f;
+            const float height = 8.0f + (float)((i + 2u) % 5u) * 4.0f;
+            const unsigned palette = (i + (unsigned)(side_index + 1)) % 3u;
+            const float red[3] = { 0.47f, 0.55f, 0.39f };
+            const float green[3] = { 0.30f, 0.35f, 0.25f };
+            const float blue[3] = { 0.19f, 0.22f, 0.17f };
+            add_box(&pose, lateral, 0.0f, half_width, half_length,
+                    height, red[palette], green[palette], blue[palette]);
+            if ((i % 3u) == 0u)
+                add_box(&pose, lateral + side * half_width * 1.2f,
+                        half_length * 0.25f, half_width * 0.45f,
+                        half_length * 0.55f, height * 0.48f,
+                        red[palette] * 1.08f, green[palette] * 1.08f,
+                        blue[palette] * 1.08f);
+        }
+    }
+}
+
+static void build_desert_scrub(void)
+{
+    const float road_half = track_get_road_width() * 0.5f;
+    const unsigned count = (unsigned)(track_get_length() / 31.0f);
+    for (unsigned i = 0u; i < count; i++)
+    {
+        TrackPose pose;
+        const float distance = track_get_length() *
+            (float)i / (float)count;
+        if (!track_sample(distance, 0.0f, &pose))
+            continue;
+        for (int side_index = -1; side_index <= 1; side_index += 2)
+        {
+            const float side = (float)side_index;
+            TrackPose scrub;
+            if (!track_sample(distance,
+                              side * (road_half + 13.0f + (float)(i % 4u) * 2.0f),
+                              &scrub))
+                continue;
+            const float size = 0.35f + (float)(i % 3u) * 0.12f;
+            add_box(&scrub, 0.0f, 0.0f, size, size * 1.3f,
+                    0.42f, 0.31f, 0.39f, 0.19f);
+            if ((i % 4u) == 0u)
+                add_box(&scrub, side * 0.35f, 0.0f,
+                        0.12f, 0.14f, 1.45f,
+                        0.20f, 0.34f, 0.16f);
+        }
+    }
+}
+
 bool environment_init(void)
 {
     environment_ready = false;
@@ -2175,8 +2314,22 @@ bool environment_init(void)
 
     const bool laguna_seca =
         strcmp(track_get_id(), "laguna_seca_1987") == 0;
+    const bool mesa_run_desert =
+        strcmp(track_get_id(), "mesa_run_desert") == 0;
 
-    if (laguna_seca)
+    if (mesa_run_desert)
+    {
+        build_desert_terrain();
+        build_gravel_runoff();
+        environment_ground_vertex_count = environment_vertex_count;
+        build_safety_barriers();
+        build_desert_rock_formations();
+        build_desert_scrub();
+        build_pit_lane_and_paddock();
+        build_start_finish();
+        build_marshal_posts_and_signage();
+    }
+    else if (laguna_seca)
     {
         build_laguna_terrain();
         build_grass_verges();

@@ -31,7 +31,7 @@ The hardware determines implementation strategy, not the game's ambition.
 6. **Vehicle Platform** — Generalize vehicle systems, introduce the initial three selectable vehicles, customization and reusable model integration.
    - **Current status:** Implemented; host tests, audits and clean devkitPro build passed. Emulator model appearance and handling verification remain.
 7. **Tracks and Environments** — Refine existing circuits, validate geometry and scenery, establish track-production tools and expand content.
-   - **Current status:** JSON route source-of-truth, deterministic C generation, unified geometry validation and clean CI build passed for all three existing circuits. Existing-circuit runtime regression and a new desert circuit/environment remain.
+   - **Current status:** JSON route source-of-truth, deterministic C generation, unified geometry validation and clean CI build passed for all three existing circuits. Added Mesa Run Desert Circuit and its original desert environment; all four runtime track/environment combinations now have a host integration test. Route and environment CI validation pending; emulator verification remains.
 8. **Rendering** — Refine vehicles, roads, terrain, lighting, shadows, atmosphere, scenery and effects within measured hardware budgets.
 9. **Audio and Presentation** — Improve engine and racing audio, music, HUD, minimap, two-screen presentation, menus and results.
 10. **Modes and Progression** — Complete single races, championships, time trials, endless mode, records, unlocks and persistent saves.

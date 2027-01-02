@@ -413,3 +413,12 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Clean devkitPro build and package: passed.
 - Artifacts: `ArcadeRacer-build` 18451172718; `ArcadeRacer-SD-Package` 18451801168; `PICA200-ShadowMap-Probe` 18451686543 (expire 2027-01-16).
 - Existing circuit runtime regression and the planned new desert circuit/environment remain.
+
+
+### Mesa Run expansion
+
+- Added the original 20-point Mesa Run Desert Circuit route (3,576.9m centreline, 12m road, 2m shoulders, elevated profile).
+- Added menu selection and runtime track definition.
+- Added a distinct desert ground profile, adaptive sand terrain, distant mesa silhouettes, rock formations and desert scrub, while retaining shared gravel runoff, safety barriers, pit/paddock and race signage.
+- Added Mesa-specific route acceptance and static environment integration audits.
+- Added a host integration test that builds track and environment meshes for all four circuits and checks ground geometry and shadow-caster registration. CI validation is pending.

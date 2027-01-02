@@ -211,4 +211,11 @@ The first CI attempt exposed a Makefile recipe-placement error: the nested build
 - PASSED: clean devkitPro .3dsx and Homebrew Launcher package build.
 - Workflow: [#53262834443](https://github.com/kvaldes84/3DS/actions/runs/53262834443), tested commit `9d3b8968a9f02998937d4d6111628d5a6d2906f3`.
 - Artifacts: `ArcadeRacer-build` 18451172718; `ArcadeRacer-SD-Package` 18451801168; `PICA200-ShadowMap-Probe` 18451686543.
-- REMAINING: expand the roster with an original desert course and matching environment; validate scenery extents, road-edge clearances, camera framing and environment mesh budgets; preserve all three existing circuits through regression tests.
+- IMPLEMENTED: added Mesa Run Desert Circuit (3,576.9m, 20 control points, elevated profile) and its desert terrain, mesa silhouettes, rock formations and scrub.
+- IMPLEMENTED: added Mesa route acceptance audit, desert integration audit and a host test that builds all four track/environment combinations.
+- REMAINING: run the expanded route and environment host tests plus clean devkitPro build; inspect Mesa scenery clearances, camera framing, collision feel and full-scene performance in the final consolidated emulator pass.
+
+
+### Mesa Run implementation checkpoint
+
+Mesa Run is now exposed in the circuit-selection menu and registered as an elevated track. Its terrain uses a separate desert profile while retaining the shared track sampling and environment interfaces. The new host integration test exercises North Ridge, Long Beach, Laguna Seca and Mesa Run through track construction and environment mesh generation.
