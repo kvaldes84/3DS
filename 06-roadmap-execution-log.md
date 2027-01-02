@@ -2,7 +2,7 @@
 
 > Last updated: 2027-01-02
 > Active branch: `roadmap/full-game-development`
-> Base implementation commit: `102079c7ec83e23d5a38f27c294458bc7243b3db`
+> Latest implementation commit: `1af6d803ea874621b15729099c779e64671991a0`
 > Stacked pull request: [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
 
 This log records implementation progress against `05-master-roadmap.md`. The roadmap remains owner-directed and is not a feature ceiling.
@@ -11,18 +11,18 @@ This log records implementation progress against `05-master-roadmap.md`. The roa
 
 | Stage | Name | Status | Notes |
 |---:|---|---|---|
-| 0 | Integrated Baseline | AUDITED | Repository, main, 31 prior stacked draft PRs, CI, artifacts, source tree, build rules and current implementation inspected. Integration/merge review remains open. |
-| 1 | Architecture | IMPLEMENTED + CI PASS | Game-state manager and high-resolution diagnostics implemented. Architecture/performance audits, all existing source audits, clean devkitPro build and all three artifacts passed in workflow #53257726963. Consolidated runtime verification remains pending. |
-| 2 | Vehicle Dynamics | IMPLEMENTED + CI PASS | Grip-limited dynamic bicycle model, independent heading, slip angle, handbrake drift, surface grip and grade gravity implemented. Production vehicle.c host tests, all audits and clean devkitPro build passed in workflow #53258124314. Runtime tuning remains pending. |
-| 3 | Collisions | IMPLEMENTED + CI PASS | Dedicated SAT-based player/NPC and NPC/NPC collision response, mass-weighted impulses, one-shot events, shoulder recovery and outer barrier response implemented. Host tests, all audits and clean devkitPro build passed in workflow #53258748143. Visible barrier geometry/runtime feel remain pending. |
-| 4 | Race Framework | IMPLEMENTED + CI PASS | Three-lap race manager, staggered grid, 3-2-1-GO countdown, ordered checkpoints, lap/total timing, live standings, finish/results and restart implemented. Host tests, all audits and clean devkitPro build passed in workflow #53259349091. Runtime verification remains pending. |
-| 5 | Opponent AI | PARTIAL | Seven opponents, pace profiles, lane selection, passing, defensive line choices and collision-aware following exist; robust racing-line planning, braking and recovery remain. |
-| 6 | Vehicle Platform | PARTIAL | One selectable NSX with paint variants exists. Generalized vehicle definitions, three selectable vehicles and customization remain. |
-| 7 | Tracks and Environments | PARTIAL | Three circuits and environment geometry exist; production validation, tooling and content expansion remain. |
-| 8 | Rendering | PARTIAL | Stereo rendering, road materials, sky, shadows and LOD exist; runtime visual correctness, profiling and polish remain. |
-| 9 | Audio and Presentation | PARTIAL | Procedural engine/road/collision audio and two-screen HUD/menu exist; event mix, minimap, music, results and presentation remain. |
+| 0 | Integrated Baseline | AUDITED — INTEGRATION OPEN | Active implementation stack, repository history, CI, assets and artifacts inspected. The feature stack remains a chain of draft PRs; final integration into main is not complete. |
+| 1 | Architecture | IMPLEMENTED + CI PASS | Game-state ownership, fixed-step orchestration, safe subsystem shutdown and frame/update/render-submission diagnostics implemented. Current source audits and clean devkitPro builds pass. Runtime verification remains deferred. |
+| 2 | Vehicle Dynamics | IMPLEMENTED + CI PASS | Grip-limited dynamic bicycle model, independent heading, slip angle, handbrake drift, surface grip and grade gravity. Production vehicle.c host tests and clean devkitPro build passed. Runtime tuning remains pending. |
+| 3 | Collisions | IMPLEMENTED + CI PASS | SAT-based player/NPC and NPC/NPC response, mass-weighted impulses, one-shot events, shoulder recovery and outer barrier response. Host tests and clean devkitPro build passed. Barrier visuals/runtime feel remain pending. |
+| 4 | Race Framework | IMPLEMENTED + CI PASS | Eight-car grid, countdown, three-lap timing, ordered checkpoints, standings, finish/results and restart. Host tests and clean devkitPro build passed. Runtime verification remains pending. |
+| 5 | Opponent AI | IMPLEMENTED + CI PASS | Seven tuned rivals, distinct pace/cornering/personality profiles, curvature-aware racing lines and braking, passing, defending, time-to-collision following and collision recovery. Host tests and CI passed; runtime opponent quality remains pending. |
+| 6 | Vehicle Platform | IMPLEMENTED + CI PASS | Three selectable vehicles (NSX, Aero GT, Rally Compact), per-model handling/collision dimensions, original generated models, paint selection and full/shadow-LOD integration. Runtime appearance and balance remain pending. |
+| 7 | Tracks and Environments | IMPLEMENTED + CI PASS | Four circuits, JSON route source-of-truth, deterministic generation/validation, desert environment and all-track host mesh integration. Runtime scenery, barrier visuals and loading remain pending. |
+| 8 | Rendering | ACTIVE — CI PASS, RUNTIME PENDING | Stereo renderer, road normal mapping/lightmap, sky atmosphere, static/dynamic shadows, NPC frustum culling/LOD and pose reuse. Draw/triangle/visible-NPC/stereo/shadow counters, current/minimum free-memory telemetry and cached NPC animation metadata pass CI. Runtime visual correctness and New 3DS performance are unverified. |
+| 9 | Audio and Presentation | ACTIVE — CI PASS, RUNTIME PENDING | Procedural engine/opponent/ambience/tire/road/collision audio plus original synth race music; live circuit minimap and circuit-selection wraparound fix. Menu music, broader soundtrack variation and presentation polish remain. |
 | 10 | Modes and Progression | NOT STARTED | Persistent records, championships, time trials, endless mode, unlocks and save data remain. |
-| 11 | Advanced Expansion | RESEARCH | Weather, day/night, additional content and multiplayer have not yet been assessed against the integrated game. |
+| 11 | Advanced Expansion | RESEARCH | Weather, day/night, additional content and multiplayer require integrated-game feasibility research and subsequent implementation. |
 | 12 | Release Certification | NOT STARTED | Final CI, emulator, physical hardware, performance, memory, licensing and release checks remain. |
 
 ## Stage 0 — Baseline audit
@@ -57,9 +57,10 @@ This log records implementation progress against `05-master-roadmap.md`. The roa
 - Main-loop/game-state ownership boundaries are confirmed by source audit.
 - Future gameplay systems use the game-state manager rather than adding state transitions back into `app.c`.
 
-## Next implementation target
+## Current implementation target
 
-Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design in `docs/vehicle-dynamics-design.md`: replace the prototype player motion model with an independently headed, grip-aware arcade vehicle dynamics system. Preserve existing track geometry, camera, NPC behavior and shared interfaces while extending the vehicle state deliberately.
+Stage 10 — Modes and Progression is the next major feature group after the current Stage 8/9 implementation work. Existing single-race, three-lap flow is stable and must remain the baseline. Add modes through explicit configuration and isolated mode rules rather than duplicating the game loop or changing default race behaviour. Persistent records and save ownership must be designed against official libctru filesystem APIs before implementation.
+
 
 
 ## Stage 1 CI evidence
@@ -225,3 +226,29 @@ The first CI attempt exposed a Makefile recipe-placement error: the nested build
 ### Mesa Run implementation checkpoint
 
 Mesa Run is now exposed in the circuit-selection menu and registered as an elevated track. Its terrain uses a separate desert profile while retaining the shared track sampling and environment interfaces. The new host integration test exercises North Ridge, Long Beach, Laguna Seca and Mesa Run through track construction and environment mesh generation.
+
+
+## Stage 8 — Rendering and performance instrumentation
+
+- Added `RenderStats` counters for draw calls, submitted triangles, visible NPCs split by full-detail/LOD, environment/track/effect vertices, environment shadow casters, dynamic shadow-map updates and stereo eyes.
+- Wrapped every renderer `C3D_DrawArrays` and `C3D_DrawElements` submission so the draw-call and triangle counters cover all renderer submissions.
+- Diagnostics sample current free application memory and free linear allocator space every 60 frames, with an initial post-resource-load snapshot. Minimum free-memory values are retained as low-water marks.
+- Added conservative chase-camera frustum culling for NPC render poses. Simulation remains independent; cached visibility is reused for both stereo eyes and the dynamic shadow pass.
+- Added one-time per-vertex NPC animation metadata for full and LOD meshes. The cache stores part pivots and wheel/front-wheel/pod/taillamp flags. The hot transform loop now uses cached metadata rather than repeated part-index lookup and classification.
+- Added CI source audits for render/memory telemetry and the NPC animation metadata cache.
+- First telemetry CI attempt failed because the existing static-vehicle audit still searched for the old direct part-index lamp condition. Updated the audit to recognize the equivalent cached flag. This was an audit expectation mismatch, not a C compile failure.
+- PASSED: workflow [#53299572684](https://github.com/kvaldes84/3DS/actions/runs/53299572684), including complete source audits and clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18466761656; `ArcadeRacer-SD-Package` 18466358239; `PICA200-ShadowMap-Probe` 18466771538.
+- PASSED: follow-up memory low-water telemetry and visibility-boundary tests in workflow [#53300121814](https://github.com/kvaldes84/3DS/actions/runs/53300121814). The clean build/package job passed.
+- No emulator or physical New Nintendo 3DS XL performance results are claimed.
+
+## Stage 9 — Audio and presentation progress
+
+- Added an original eight-second, 22,050 Hz procedural synth cue using a repeating A-minor / F / C / G progression, lead, bass, chord tones and percussion accents. It is generated once at audio initialization and uses no third-party recording or copyrighted composition.
+- The music runs on a dedicated NDSP channel, starts at race start, pauses/resumes with race audio, and is cleared during race shutdown. Its linear PCM buffer is released only after NDSP shuts down.
+- Added a live bottom-screen minimap. A 40-point route outline is sampled once after track initialization; the player and opponent markers use current track positions. The minimap is skipped safely if route sampling fails and its state is reset during HUD shutdown.
+- Fixed circuit-menu up-navigation: wrapping from the first circuit now selects the final roster entry (Mesa Run), rather than hard-coding the third circuit.
+- Added CI source audits for music lifecycle, minimap integration and menu circuit wraparound.
+- PASSED: audio-only workflow [#53300676882](https://github.com/kvaldes84/3DS/actions/runs/53300676882), including clean devkitPro build/package.
+- PASSED: combined music + minimap + navigation workflow [#53300944580](https://github.com/kvaldes84/3DS/actions/runs/53300944580), including complete source audits and clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18466512993; `ArcadeRacer-SD-Package` 18467086538; `PICA200-ShadowMap-Probe` 18466159234.
+- No emulator or physical-hardware audio, minimap or visual-quality verification is claimed.
+

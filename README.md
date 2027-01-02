@@ -4,7 +4,7 @@ A 3D arcade racing game for the New Nintendo 3DS family, built in C with devkitP
 
 ## Current development state
 
-The active development stack contains three selectable circuits (North Ridge, Long Beach 1983 and Laguna Seca 1987), a player-driven animated NSX, seven AI opponents, fixed-step simulation, a stereo-aware chase camera, a two-screen HUD/menu, procedural racing audio, road normal mapping, static and dynamic shadow systems, and distance-based opponent LOD. Vehicle assets are authored in Blender and converted automatically into Citro3D-ready vertex data during CI.
+The active development stack contains four selectable circuits (North Ridge, Long Beach 1983, Laguna Seca 1987 and Mesa Run), three selectable vehicles, seven AI opponents, fixed-step simulation, a stereo-aware chase camera, a two-screen HUD/menu with a live circuit minimap, procedural engine and effects audio with original synth race music, road normal mapping, static and dynamic shadow systems, and distance-based opponent LOD. Vehicle assets are authored in Blender and converted automatically into Citro3D-ready vertex data during CI.
 
 The implementation is being developed through stacked pull requests. The default `main` branch is not yet the integrated feature baseline; use the active roadmap branch and its successful CI artifacts when evaluating current work. Runtime appearance, stereo behaviour and New Nintendo 3DS XL performance remain subject to the final consolidated verification.
 
@@ -55,7 +55,7 @@ The current single-race format uses a staggered eight-car grid, a 3-2-1-GO count
 - The CI asset job uploads the editable Blender project and GLB separately as `nsx-blender-assets`.
 - The generated C header is a build product. `make clean` removes it; the next local build regenerates it with Blender.
 - The main loop uses `aptMainLoop()`; gameplay states and simulation are owned by `source/game.c`.
-- `source/diagnostics.c` records frame, update and render-submission timing for performance analysis.
+- `source/diagnostics.c` records frame, update and render-submission timing, render statistics, and current/minimum free-memory telemetry for performance analysis.
 - GitHub Actions builds inside `devkitpro/devkitarm:latest`.
 - Build artifacts are uploaded by CI and are not committed.
 - Emulator launch testing is required for each meaningful milestone. Stereo depth, performance, and final Homebrew Launcher compatibility also require testing on the target New Nintendo 3DS XL.
