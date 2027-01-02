@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: audio/race-shutdown-fade-v2
-- Current PR: [#29 — Improve rival pace and fade race audio on shutdown](https://github.com/kvaldes84/3DS/pull/29)
+- Active implementation branch: visual/higher-resolution-road-lightmap-v3
+- Current PR: [#34 — Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/34)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -38,7 +38,7 @@
 - Procedural RGB565 asphalt albedo.
 - Seamless 128×128 RGB8 tangent-space normal map using the PICA200 bump/normal-mapping unit.
 - Track normals are calculated once at initialization; the road remains one draw call per eye.
-- Track-aligned 128×128 L8 lightmap adds edge and curvature shading. Its UVs follow lateral road position and cumulative distance, including the closed-loop endpoint.
+- Track-aligned 256×256 L8 lightmap adds edge and curvature shading. Its UVs follow lateral road position and cumulative distance, including the closed-loop endpoint. The 64 KiB texture is generated once during initialization; the higher resolution doubles road-distance sampling density.
 - Road rendering uses four texture-environment stages and three texture units.
 - Hardware fog is not included. The previous depth-fog experiment was closed and is not part of the current branch.
 - Full Shadow Maestro shadow mapping is not implemented. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
@@ -83,6 +83,7 @@ The active draft sequence is:
 13. PR #24 — [Add track-aligned road lightmap to the bump-mapped surface](https://github.com/kvaldes84/3DS/pull/24)
 14. PR #26 — [Add distance-based NSX LOD for opponent cars](https://github.com/kvaldes84/3DS/pull/26)
 15. PR #29 — [Improve rival pace and fade race audio on shutdown](https://github.com/kvaldes84/3DS/pull/29)
+16. PR #34 — [Increase road lightmap resolution for smoother lighting](https://github.com/kvaldes84/3DS/pull/34)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
