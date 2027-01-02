@@ -1164,7 +1164,7 @@ static void build_long_beach_asset_buildings(void)
         lb_asset_skyscraper_a, LB_ASSET_SKYSCRAPER_A_VERTEX_COUNT,
         2200.0f, 145.0f, 20.0f);
 
-    for (unsigned i = 0; i < 7u; i++)
+    for (unsigned i = 0; i < 3u; i++)
     {
         const float distance = 180.0f + (float)i * 292.0f;
         const float scale = 17.0f + (float)(i % 3u);
@@ -1196,7 +1196,7 @@ static void build_long_beach_asset_buildings(void)
     }
 
     /* Period street furniture is reused at a modest density along the course. */
-    for (unsigned i = 0; i < 4u; i++)
+    for (unsigned i = 0; i < 3u; i++)
     {
         const float distance = 320.0f + (float)i * 510.0f;
         add_city_asset_at_distance(
@@ -1646,23 +1646,23 @@ static void build_long_beach_street_markings(void)
 {
     /* Fine lane lines make the downtown grid read as paved streets rather
        than a collection of unmarked dark rectangles. */
-    for (unsigned road = 0; road < 9u; road++)
+    for (unsigned road = 0; road < 4u; road++)
     {
-        const float x = -1500.0f + (float)road * 300.0f;
-        for (unsigned dash = 0; dash < 28u; dash++)
+        const float x = -1500.0f + (float)road * 500.0f;
+        for (unsigned dash = 0; dash < 18u; dash++)
         {
-            const float z0 = -330.0f + (float)dash * 48.0f;
+            const float z0 = -330.0f + (float)dash * 78.0f;
             add_world_quad(x - 0.10f, z0, x + 0.10f, z0 + 18.0f,
                            0.006f, 0.78f, 0.75f, 0.66f);
         }
     }
 
-    for (unsigned road = 0; road < 6u; road++)
+    for (unsigned road = 0; road < 4u; road++)
     {
-        const float z = -250.0f + (float)road * 250.0f;
-        for (unsigned dash = 0; dash < 42u; dash++)
+        const float z = -250.0f + (float)road * 400.0f;
+        for (unsigned dash = 0; dash < 28u; dash++)
         {
-            const float x0 = -1630.0f + (float)dash * 64.0f;
+            const float x0 = -1630.0f + (float)dash * 95.0f;
             add_world_quad(x0, z - 0.10f, x0 + 24.0f, z + 0.10f,
                            0.006f, 0.78f, 0.75f, 0.66f);
         }
@@ -1673,9 +1673,9 @@ static void build_long_beach_street_markings(void)
     {
         const float x = -900.0f + (float)crossing * 900.0f;
         const float z = 0.0f;
-        for (unsigned stripe = 0; stripe < 7u; stripe++)
+        for (unsigned stripe = 0; stripe < 5u; stripe++)
         {
-            const float x0 = x - 12.0f + (float)stripe * 3.5f;
+            const float x0 = x - 12.0f + (float)stripe * 5.0f;
             add_world_quad(x0, z - 8.0f, x0 + 1.8f, z + 8.0f,
                            0.009f, 0.82f, 0.81f, 0.74f);
         }
@@ -1687,7 +1687,7 @@ static void build_long_beach_catch_fence_section(float start, float end,
 {
     const float lateral = side *
         (track_get_road_width() * 0.5f + 10.0f);
-    const unsigned segments = (unsigned)((end - start) / 24.0f);
+    const unsigned segments = (unsigned)((end - start) / 36.0f);
 
     for (unsigned i = 0; i < segments; i++)
     {
