@@ -2,8 +2,8 @@
 
 > Last updated: 2027-01-02
 > Active branch: `roadmap/full-game-development`
-> Latest code implementation commit: `7c9de9733f284d95f590134e9566021995530e02`
-> Latest branch HEAD: `718d6f2d7154c77594fa800e1651b782b5eb04e7`
+> Latest circuit implementation commit: `d8713a20cb5fe0891032fabc4ceaa8ac82b72ce8`
+> Latest branch HEAD: `3208618f87021acf005b039e2e09249b3dd23436`
 > Stacked pull request: [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
 
 This log records progress against `05-master-roadmap.md`. The roadmap remains owner-directed and is not a feature ceiling. CI success is not a substitute for the consolidated emulator and New Nintendo 3DS XL runtime verification reserved for the end.
@@ -22,8 +22,8 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 | 7 | Tracks and Environments | IMPLEMENTED + CI PASS | Five circuits, JSON route source-of-truth, deterministic generation/validation, Mesa Run desert and Silverpine mountain environments, all-track host mesh integration. Runtime visuals/handling remain. |
 | 8 | Rendering | ACTIVE — CI PASS, RUNTIME PENDING | Stereo rendering, road normal mapping/lightmap, sky atmosphere, static/dynamic shadows, NPC frustum culling/LOD, pose reuse and weather/time-of-day ambient tint. Draw/triangle/visible-NPC/stereo/shadow counters, current/minimum free-memory telemetry and cached NPC animation metadata pass CI. |
 | 9 | Audio and Presentation | ACTIVE — CI PASS, RUNTIME PENDING | Procedural effects, original menu/race synth cue, rain ambience, live circuit minimap and corrected circuit-selection wraparound. Multi-track soundtrack variation and presentation polish remain. |
-| 10 | Modes and Progression | IMPLEMENTED + CI PASS | Five modes including one-lap Sprint, five-round Championship, separate per-mode records, selected vehicle/paint persistence, save-v5 migration from v2/v3/v4 and record display in the mode menu. Unlock flags exist; progression-driven unlock rules remain. |
-| 11 | Advanced Expansion | ACTIVE — PARTIAL IMPLEMENTATION | Five weather/time presets, rain ambience and grip, day/night rendering, fourth vehicle, sixth paint, fifth circuit and Sprint. Elimination implementation is in progress; Drift Challenge remains; multiplayer is parked by owner direction. |
+| 10 | Modes and Progression | IMPLEMENTED + CI PASS | Six modes including Sprint and Elimination, five-round Championship, separate per-mode records, selected vehicle/paint persistence, save-v6 migration from v2/v3/v4/v5 and record display in the mode menu. Unlock flags exist; progression-driven unlock rules remain. |
+| 11 | Advanced Expansion | ACTIVE — PARTIAL IMPLEMENTATION | Five weather/time presets, rain ambience and grip, day/night rendering, fourth vehicle, sixth paint, fifth circuit, Sprint and Elimination. Drift Challenge remains; multiplayer is parked by owner direction. |
 | 12 | Release Certification | NOT STARTED | Final CI, emulator, physical hardware, performance, memory, licensing and release checks remain. |
 
 ## Stage 11 — Advanced expansion
@@ -57,18 +57,21 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 - Revised route audit passed: 3,304.6 m horizontal length, 94.4 m minimum radius, 14.4% maximum grade, 4.02 m maximum sample gap, six meaningful curvature-direction changes and no sampled self-intersection.
 - Added Silverpine-only nearest-segment interpolation across 96 cached route-ground probes and a bounded mountain slope profile. Added four 14-triangle ridge bands and irregular faceted low-poly rock outcrops; existing pine/billboard, barriers, pits, grandstands, marshal posts and signage are reused.
 - Expanded host integration tests for mountain-ground continuity and fixed-array headroom. Silverpine output: 3,315.5 m runtime length, 32,544 track vertices, 29,586 environment vertices and 197 shadow casters. Host tests passed without vertex overflow.
+- Follow-up initialization optimization precomputes the 96 ground-probe segment vectors and inverse squared lengths once, then reuses them for Silverpine terrain queries. Rock ring directions are constant data rather than repeated per-rock trigonometric calculations.
 - Workflow [#53313715284](https://github.com/kvaldes84/3DS/actions/runs/53313715284) passed all five route/environment host mesh tests, source audits and clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18471419690; `ArcadeRacer-SD-Package` 18471348525; `PICA200-ShadowMap-Probe` 18472461482.
 - Expanded Championship from four to five circuits and updated the five-round results display and maximum points from 40 to 50.
 - Added Sprint as a distinct one-lap race with seven opponents. Sprint has separate per-circuit best finish time, best position and win records, displayed in the mode-selection screen.
 - Save format v5 adds Sprint records and supports migration from v4, v3 and v2. V4 migration preserves all five circuit records and four-vehicle data; v3/v2 migrations preserve their existing four-circuit data, with v2 retaining the V8 Grand Tourer/Midnight Purple unlock migration. New Sprint records initialize empty after migration.
 - Host tests cover Sprint race configuration/restart, Sprint record persistence, invalid record inputs, and all three legacy save migrations.
+- Added Elimination as a sixth mode: one racer is removed at each completed lap until a single racer remains. Player elimination ends the player's race; NPC eliminations update the live standings. Save v6 adds independent per-circuit Elimination finish-time, position and win records, with v5/v4/v3/v2 migration support.
+- Host race tests cover Elimination setup, lap-end elimination, player elimination and restart; save tests cover Elimination record persistence and legacy migration. Workflow [#53317101332](https://github.com/kvaldes84/3DS/actions/runs/53317101332) passed these checks and the clean build/package.
 - Workflow [#53315423754](https://github.com/kvaldes84/3DS/actions/runs/53315423754) passed all source audits, host tests and clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472352284; `ArcadeRacer-SD-Package` 18471583899; `PICA200-ShadowMap-Probe` 18472032853.
 - Multiplayer is parked by owner direction. The isolated UDS/packet prototype remains disconnected from gameplay and is not part of active development or release acceptance.
 
 ### Stage 11 verification boundary
 
 - Latest code implementation commit: `177a050af9c0f08c0092cc448135902915581560`; later documentation updates are being recorded separately.
-- Latest complete branch workflow [#53316496865](https://github.com/kvaldes84/3DS/actions/runs/53316496865) passed route audits, all five track/environment host integrations, Silverpine ground-continuity/resource checks, all source audits and the clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18471659847; `ArcadeRacer-SD-Package` 18471928962; `PICA200-ShadowMap-Probe` 18473026996.
+- Latest complete branch workflow [#53317101332](https://github.com/kvaldes84/3DS/actions/runs/53317101332) passed route audits, all five track/environment host integrations, Silverpine ground-continuity/resource checks, save-v6 migration tests, all source audits and the clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472129535; `ArcadeRacer-SD-Package` 18473537695; `PICA200-ShadowMap-Probe` 18473461834.
 - Route, environment mesh, Sprint, save migration and source audits pass CI. The clean devkitPro build/package passes.
 - No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified.
 - Stage 11 remains active. Stage 12 Release Certification remains open.
@@ -128,4 +131,4 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 
 ## Current implementation target
 
-Stage 11 — Advanced Expansion. Continue with Elimination and Drift Challenge after the implemented weather/day-night systems, fourth vehicle, fifth circuit and Sprint mode. Multiplayer is parked by owner direction. Keep the existing Single Race baseline stable and isolate optional effects/modes where practical. Prioritize a feasible 3DS hardware architecture, memory and stereo costs, and testable progression rather than treating current content as the final feature ceiling.
+Stage 11 — Advanced Expansion. Continue with Drift Challenge after the implemented weather/day-night systems, fourth vehicle, fifth circuit, Sprint and Elimination mode. Multiplayer is parked by owner direction. Keep the existing Single Race baseline stable and isolate optional effects/modes where practical. Prioritize a feasible 3DS hardware architecture, memory and stereo costs, and testable progression rather than treating current content as the final feature ceiling.

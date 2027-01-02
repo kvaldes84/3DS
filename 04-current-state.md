@@ -27,9 +27,9 @@
 
 ### Modes and progression
 
-- Five selectable modes: Single Race (three laps, seven rivals), Sprint (one lap, seven rivals), Time Trial (one lap, no NPCs), Championship (five circuits once each, three laps per round, cumulative points) and Endless (no lap/checkpoint finish, distance/time score).
+- Six selectable modes: Single Race (three laps, seven rivals), Sprint (one lap, seven rivals), Time Trial (one lap, no NPCs), Championship (five circuits once each, three laps per round, cumulative points), Elimination (one rival removed at each lap end until one racer remains) and Endless (no lap/checkpoint finish, distance/time score).
 - Championship points use 10/8/6/5/4/3/2/1 for finishing positions 1–8. The five-round final screen displays total player points and each round's finishing position.
-- Version 5 save data uses CRC-32 validation and temporary-file/rename writes. It stores Single Race, Sprint, Time Trial, Championship and Endless records, unlock masks, and selected vehicle/paint. Version 2, 3 and 4 saves migrate while preserving compatible records and unlocks; version 2 migration also unlocks the V8 Grand Tourer and Midnight Purple paint.
+- Version 6 save data uses CRC-32 validation and temporary-file/rename writes. It stores Single Race, Sprint, Time Trial, Championship, Elimination and Endless records, unlock masks, and selected vehicle/paint. Version 2, 3, 4 and 5 saves migrate while preserving compatible records and unlocks; version 2 migration also unlocks the V8 Grand Tourer and Midnight Purple paint.
 - The mode menu displays saved records for the selected mode and circuit.
 
 ### Terrain and scene integration
@@ -136,14 +136,14 @@
 - Full mapping and scenery reuse analysis is recorded in `docs/silverpine-circuit-mapping-analysis.md`.
 - Expanded Championship from four to five rounds and updated the results screen and points ceiling to 50.
 - Added Sprint as a distinct one-lap, seven-opponent mode. Sprint records are separate per circuit (best finish time, best position and wins) and appear in the mode menu.
-- Save format v5 adds Sprint records. Version 4, 3 and 2 migration paths preserve their existing records; older formats receive zeroed Sprint records. Host tests cover all three migration paths and Sprint record persistence.
-- Multiplayer is parked by owner direction. The isolated protocol/UDS prototype is not connected to gameplay and is not part of active development or release acceptance.
+- Save format v5 added Sprint records. Save format v6 adds Elimination records. Version 5, 4, 3 and 2 migration paths preserve existing records; older formats receive zeroed newer-mode records. Host tests cover all four migration paths and Sprint/Elimination record persistence.
+- Elimination is implemented as a six-mode option with one rival eliminated at each completed lap until one racer remains; save v6 stores separate per-circuit finish/position/win records. Multiplayer is parked by owner direction. The isolated protocol/UDS prototype is not connected to gameplay and is not part of active development or release acceptance.
 
 ### Current verification boundary
 
 - Latest completed five-circuit build: workflow [#53314392436](https://github.com/kvaldes84/3DS/actions/runs/53314392436), all source audits and host environment integration passed; clean devkitPro build/package passed. Artifacts: ArcadeRacer-build 18471947541; ArcadeRacer-SD-Package 18472237338; PICA200-ShadowMap-Probe 18471619997.
 - Sprint and save-v5 workflow [#53315423754](https://github.com/kvaldes84/3DS/actions/runs/53315423754) passed all source audits, host tests and the clean devkitPro build/package. Artifacts: ArcadeRacer-build 18472352284; ArcadeRacer-SD-Package 18471583899; PICA200-ShadowMap-Probe 18472032853.
-- Latest complete branch workflow [#53316496865](https://github.com/kvaldes84/3DS/actions/runs/53316496865) passed all source audits, five-circuit route/environment host tests (including Silverpine continuity and headroom checks), and the clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18471659847; `ArcadeRacer-SD-Package` 18471928962; `PICA200-ShadowMap-Probe` 18473026996.
+- Latest complete branch workflow [#53317101332](https://github.com/kvaldes84/3DS/actions/runs/53317101332) passed all source audits, five-circuit route/environment host tests (including Silverpine continuity and headroom checks), save-v6 migration tests and the clean devkitPro build/package. Artifacts: `ArcadeRacer-build` 18472129535; `ArcadeRacer-SD-Package` 18473537695; `PICA200-ShadowMap-Probe` 18473461834.
 - No emulator visual test or physical New Nintendo 3DS XL performance test has been completed. The final consolidated runtime verification remains required.
 - Stage 11 remains active; Stage 12 Release Certification remains open.
 

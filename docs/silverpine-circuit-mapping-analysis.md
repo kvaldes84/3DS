@@ -2,9 +2,9 @@
 
 **Repository:** `kvaldes84/3DS`  
 **Implementation branch:** `roadmap/full-game-development`  
-**Mapping/environment implementation:** `b4446b729b69dcc46134dbc82cd94770589e53ca`  
+**Mapping/environment implementation:** `b4446b729b69dcc46134dbc82cd94770589e53ca` (follow-up initialization optimization: `d8713a20cb5fe0891032fabc4ceaa8ac82b72ce8`)  
 **Target:** New Nintendo 3DS XL  
-**Status:** Revised route and mountain environment implemented; host integration passed. Clean target build is being rerun with the current branch.
+**Status:** Revised route and mountain environment implemented; host integration and clean devkitPro build/package passed.
 
 ## 1. Existing circuit inventory
 
@@ -105,10 +105,10 @@ Pines, barriers, pits, grandstands, signs and ground markings remain shared impl
 
 ## 6. Environment mapping and implementation details
 
-1. **Mountain ground profile:** Silverpine now projects terrain queries onto the nearest cached route segment and interpolates route elevation along that segment. This avoids the abrupt height steps caused by choosing only the nearest one of 96 isolated probe points. The existing elevated-terrain behaviour for the other circuits remains on its previous path.
+1. **Mountain ground profile:** Silverpine now projects terrain queries onto the nearest cached route segment and interpolates route elevation along that segment. This avoids the abrupt height steps caused by choosing only the nearest one of 96 isolated probe points. Segment X/Z vectors and inverse squared lengths are precomputed once when the cache is built, avoiding repeated per-vertex divisions. The existing elevated-terrain behaviour for the other circuits remains on its previous path.
 2. **Mountain slopes:** The mountain-only ground profile rises away from the road with a bounded 58 m slope contribution and low-amplitude ridge variation. The road corridor remains aligned with the route elevation.
 3. **Backdrop:** Four layered ridge bands, each built from 14 low-polygon triangles, frame the course without textures or a new draw pass.
-4. **Rock outcrops:** Existing rock placement cadence is retained, but each box is replaced with an irregular faceted low-poly outcrop. The shared static shadow-caster path is reused.
+4. **Rock outcrops:** Existing rock placement cadence is retained, but each box is replaced with an irregular faceted low-poly outcrop. The shared static shadow-caster path is reused. Six ring directions are constant data, avoiding per-rock trigonometric setup.
 5. **Vegetation:** Existing pine trees and billboards are retained to frame the route; no dense per-cell vegetation generation is added.
 6. **Safety:** Existing outer-corner barriers and support posts remain in use. No second overlapping rail system is added.
 7. **Presentation:** Existing Silverpine sky palette and shared weather/day-night transitions remain active.
@@ -127,7 +127,7 @@ The host integration test passed for all five circuits. For Silverpine it verifi
 
 Latest Silverpine host output: 3,315.5 m runtime length, 32,544 track vertices, 29,586 environment vertices and 197 shadow casters.
 
-The clean devkitPro build and package must pass on the current full branch before this mapping change is considered CI-complete.
+The clean devkitPro build and package passed in workflow [#53317101332](https://github.com/kvaldes84/3DS/actions/runs/53317101332). Artifacts: `ArcadeRacer-build` 18472129535; `ArcadeRacer-SD-Package` 18473537695; `PICA200-ShadowMap-Probe` 18473461834.
 
 ## 8. Remaining verification boundary
 
