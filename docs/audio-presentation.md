@@ -4,11 +4,15 @@
 
 The game uses libctru NDSP with stereo output. Short PCM loops for engine, opponent engine, ambience, tire scrub, crowd and road noise are generated once during audio initialization and reused without per-frame allocation. Collision impacts use a separate non-looping PCM one-shot with stereo pan and a retrigger guard.
 
-## Original procedural race music
+## Original procedural soundtrack
 
-An original four-bar synth cue is generated as an eight-second, 22,050 Hz mono PCM loop during initialization. It uses a repeating A-minor / F / C / G progression, a lead arpeggio, bass, chord tones and simple kick/snare/hat accents. It uses no third-party or copyrighted composition or recording.
+Three original eight-second, 22,050 Hz mono synth cues are generated from original procedural note, bass, pad and percussion patterns. The three arrangements use distinct harmonic progressions and rhythmic emphasis; they are not copies or recordings of third-party music.
 
-The same original cue plays on a quieter dedicated NDSP channel while the title/menu is open, then fades out before track loading. A separate race channel starts the cue at race start, pauses/resumes with all race audio, and is cleared during race shutdown. Its PCM buffer is allocated through libctru's linear allocator and freed only after NDSP shuts down. A short end-to-start blend reduces loop-boundary clicks.
+- Cue 0 is used for the title/menu.
+- The race cue is selected from the current circuit and race mode when a track loads.
+- The selected cue is generated into the existing PCM buffer after menu music has faded and before the race countdown. The buffer is reused, so the soundtrack variation adds no second long-lived music allocation.
+- Championship heat transitions prepare the next circuit/mode cue while the next track loads. Race restarts reuse the already prepared cue.
+- The music buffer is cache-flushed before NDSP playback. The music channel pauses/resumes with the race mix and is cleared during race shutdown.
 
 ## Runtime behaviour and limits
 
@@ -18,7 +22,8 @@ The same original cue plays on a quieter dedicated NDSP channel while the title/
 - Tire scrub responds to steering demand and drift at speed.
 - Road noise responds to speed and off-road position.
 - Collision sound uses the collision system's one-shot intensity and pan.
+- Rain ambience follows the selected weather preset.
 - Pause/resume applies to the complete race mix, including music.
 - Race stop clears all channel buffers and restores the master volume.
 
-A single procedural cue now covers the menu and race. A more varied multi-track soundtrack and authored venue-specific themes remain presentation work. The procedural cue is an original functional soundtrack bed, not a substitute for final authored music production.
+The soundtrack now has three procedural variations. Authored venue-specific themes, final mix review and runtime audio-quality verification remain presentation work. The procedural cues are original functional soundtrack beds, not a claim of final authored music production.
