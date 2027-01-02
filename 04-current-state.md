@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: fix/restore-world-visibility
-- Current PR: [#54 — Restore visibility of the race scene](https://github.com/kvaldes84/3DS/pull/54)
+- Active implementation branch: performance/curvature-only-track-sampling
+- Current stacked PRs: [#54 — Restore visibility of the race scene](https://github.com/kvaldes84/3DS/pull/54), [#55 — Cache static vehicle vertex attributes](https://github.com/kvaldes84/3DS/pull/55), and [#56 — Avoid full track-pose work in NPC curvature queries](https://github.com/kvaldes84/3DS/pull/56)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -38,12 +38,11 @@
 - Procedural RGB565 asphalt albedo.
 - Seamless 128×128 RGB8 tangent-space normal map using the PICA200 bump/normal-mapping unit.
 - Track normals are calculated once at initialization; the road remains one draw call per eye.
-- Track-aligned 256×256 L8 lightmap adds edge and curvature shading. Its UVs follow lateral road position and cumulative distance, including the closed-loop endpoint. The 64 KiB texture is generated once during initialization; the higher resolution doubles road-distance sampling density.
+- The former 256×256 L8 road lightmap was removed; its edge/curvature contribution is baked into road vertex colours so texture unit 0 can serve the dynamic shadow map.
 - Road rendering uses four texture-environment stages and three texture units.
 - Hardware distance fog is currently disabled in the race scene. The prior global PICA200 fog LUT was not visually validated and is the leading candidate for the reported missing cars/environment; the sky gradient remains active. Fog will only be restored after target-side depth mapping is verified.
 - A lightweight screen-space sky gradient transitions from deep blue overhead to a pale horizon behind the trackside silhouette. North Ridge, Long Beach and Laguna Seca use distinct, environment-matched palettes. It uses 12 prebuilt vertices, one draw per eye, no texture and no additional render pass.
-- Hardware fog blends distant scenery and road into each palette's horizon colour without an additional render pass or texture unit.
-- Full Shadow Maestro shadow mapping is not yet integrated. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
+- Static environment shadows are baked into terrain/road vertex colours at initialization; dynamic car shadows use the low-resolution PICA shadow map and close-range contact shadows.
 
 ### Shadow Maestro integration
 
@@ -53,8 +52,7 @@
 - The dynamic car shadow map is rendered once per frame and reused by both stereo eyes. It adds one low-resolution caster pass, low-detail car draws, a 256×256 shadow texture and a separate depth buffer. Static environment shadows are baked during initialization and do not add runtime passes or texture samples. PICA shadow-comparison, fragment-operation, lighting and fog state are explicitly reset before each eye and again between road and world rendering, preventing experimental road/shadow state from leaking into cars, scenery or HUD.
 - An isolated diagnostic homebrew now lives in `tests/shadowmap/`. It creates a shadow texture render target, writes a caster triangle using the PICA shadow fragment operation, then samples the texture at two receiver depths. CI builds this probe as a separate artifact; its rendered result still requires emulator/hardware observation.
 - A first in-game implementation now uses a 256×256 shadow map generated once per frame and reused by both stereo eyes. The player and nearby opponents cast from low-detail NSX meshes; the road receives the shadow through texture unit 0 and the PICA lighting environment. Existing contact shadows remain as close-range grounding.
-- The road's former lightmap contribution is baked into its vertex colours so texture unit 0 can be reserved for the shadow map while unit 1 remains the bump-map input and unit 2 carries asphalt albedo. The lightmap texture is removed, reducing texture memory.
-- Static environment shadows are also baked once at initialization from registered tree, building, grandstand and large-structure bounds. A temporary 1024×1024 depth/strength map is sampled into terrain and road vertex colours, then freed before gameplay. It adds no runtime texture unit or draw pass.
+- Static environment shadows are also baked once at initialization from registered tree, building, grandstand and large-structure bounds. A temporary 512×512 RGBA8 depth/strength map (1 MiB) is sampled into terrain and road vertex colours, then freed before gameplay. It adds no runtime texture unit or draw pass.
 - Dynamic car shadows remain selective: the player and nearby opponents cast to the road; static buildings, trees and terrain do not enter the per-frame caster pass. That pass adds one shared shadow pass, a 256 KiB shadow texture, a 256 KiB depth buffer and low-detail caster draws.
 - No 60 FPS claim is made until full-scene stereo profiling. The static shadow bake uses approximate soft caster footprints rather than full-mesh silhouettes; the dynamic car map supplies actual low-detail car silhouettes.
 - The separate shadow probe remains in `tests/shadowmap/` and is built by CI. Its visual compare result and the integrated map's bias/orientation still require the final consolidated Azahar/New 3DS test.
@@ -75,6 +73,15 @@
 - Far NSX LOD: 3,499 vertices / 3,591 triangles (about 65% fewer vertices and 48% fewer triangles).
 - LOD preserves the ten animated parts and pivots, paint variants, wheel rotation, steering, brake-light brightness and pop-up pod animation.
 - Opponents switch to LOD beyond 105 m and return to full detail below 85 m. The hysteresis band avoids rapid switching. The player always uses the full mesh.
+
+### Additional performance review — 2027-01-02
+
+- Player and NPC car transforms now update vertex positions and animated lamp colours while reusing static paint colours and UVs. NPC full/LOD colour attributes are initialized once; player attributes are refreshed only when the selected paint changes. The player shadow LOD no longer recopies static attributes each frame.
+- The 24-segment NPC contact-shadow ring and fixed pop-up-headlight-down rotation are precomputed once during renderer initialization rather than recalculated for each car every frame.
+- Fixed cube and sixth-power lighting terms use direct multiplications instead of generic `powf` calls during geometry and paint setup. Static shadow caster rasterization also precomputes each caster's inverse footprint radii instead of dividing for every covered texel.
+- NPC steering now requests only interpolated track curvature. It preserves the same route segment lookup and curvature interpolation but avoids constructing unused position/basis vectors and normalizing the pose. Selected track profile flags are cached at track selection instead of repeatedly comparing track-name strings.
+- These are source-level reductions in CPU-side memory traffic and repeated math. CI audits and builds pass, but no FPS or startup-time improvement is claimed until measured on Azahar and a physical New Nintendo 3DS XL.
+
 - LOD generation is deterministic and CI-checked for reproducibility, index/vertex ranges, part isolation and valid normals.
 - The application enables the New 3DS CPU/cache speedup through libctru's osSetSpeedupEnable(true).
 - Static world geometry is batched, NPC transforms are reused for both eyes, off-camera opponents are culled, and distant opponents use LOD.
@@ -123,6 +130,9 @@ The active draft sequence is:
 26. PR #50 — [Add road rumble and spatialized collision audio](https://github.com/kvaldes84/3DS/pull/50)
 27. PR #52 — [Reuse opponent track poses across render passes](https://github.com/kvaldes84/3DS/pull/52)
 28. PR #53 — [Guard renderer cleanup after partial initialization failure](https://github.com/kvaldes84/3DS/pull/53)
+29. PR #54 — [Restore visibility of the race scene](https://github.com/kvaldes84/3DS/pull/54)
+30. PR #55 — [Cache static vehicle vertex attributes during rendering](https://github.com/kvaldes84/3DS/pull/55)
+31. PR #56 — [Avoid full track-pose work in NPC curvature queries](https://github.com/kvaldes84/3DS/pull/56)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
@@ -139,6 +149,9 @@ The current feature stack has successful clean builds and geometry audits:
 - PR #29: [run #53230858161](https://github.com/kvaldes84/3DS/actions/runs/53230858161).
 - PR #52: [run #53239018827](https://github.com/kvaldes84/3DS/actions/runs/53239018827), including shared-pose, shared-animation and shadow-state audits, clean devkitPro build and shadow-probe package.
 - PR #53: [run #53239253869](https://github.com/kvaldes84/3DS/actions/runs/53239253869), including partial-renderer-init cleanup audit, clean devkitPro build and all three artifacts.
+- PR #54: [run #53253085138](https://github.com/kvaldes84/3DS/actions/runs/53253085138), including adaptive terrain, cached Laguna probes, shoulder clearance, PICA state restoration and clean build.
+- PR #55: [run #53254291431](https://github.com/kvaldes84/3DS/actions/runs/53254291431), including static vehicle attribute, fixed-power math, shadow rasterization and cached-trigonometry audits, plus clean build.
+- PR #56: [run #53254337884](https://github.com/kvaldes84/3DS/actions/runs/53254337884), including curvature-only NPC sampling audit and clean build.
 
 Earlier PRs #9–#13 also passed their recorded CI builds.
 
@@ -151,11 +164,11 @@ CI confirms compilation, shader assembly, linking, geometry checks and package c
 
 ## Runtime and hardware verification
 
-The owner has asked to defer all visual/runtime testing until the planned feature and visual updates are complete. No new Azahar or physical-hardware verification has been requested during this implementation sequence.
+The owner asked to defer visual/runtime testing until the planned code-side changes were complete. The current optimization pass has now reached successful CI builds; one consolidated Azahar and physical-hardware verification remains pending.
 
 Still unverified:
 - Continuous terrain/road integration and floating scenery in gameplay.
-- Asphalt bump mapping, road lightmap appearance and stereo depth.
+- Asphalt bump mapping, baked road lighting, static/dynamic shadow appearance and stereo depth.
 - LOD transition silhouette and animation continuity at 85–105 m.
 - Opponent balance and controlled corner errors over a complete race.
 - Audio quality, pause/resume and shutdown fade.
@@ -166,7 +179,7 @@ A successful CI build does not prove correct runtime appearance or the 60 FPS ta
 
 ## Next work
 
-The planned terrain, opponent, audio, road-material, sky/fog, static/dynamic-shadow and first-pass rendering optimizations are implemented in the current stacked PR chain. Automated audits and clean builds pass.
+The terrain, opponent, audio, road-material, sky, static/dynamic-shadow and current source-level performance changes are implemented in the stacked PR chain. Automated audits and clean devkitPro builds pass; runtime visuals and frame pacing remain unverified.
 
 1. Run one consolidated Azahar test covering boot, circuit selection, player paint, eight-car race, terrain/road alignment, static and dynamic shadows, opponent LOD, collision/road audio, pause/resume and clean exit.
 2. Correct any visual or audible defects found in that consolidated test without broad unrelated changes.
@@ -234,3 +247,14 @@ These changes are not yet CI-validated and are not visually/runtime verified. No
 - Latest corrective build [workflow #53252936592](https://github.com/kvaldes84/3DS/actions/runs/53252936592) passed on commit ee6e9bd574cce58bb12f68070ad8d1a8ccd666eb. All geometry, NSX, audio, shadow, cached-ground, adaptive-terrain, shoulder-clearance, PICA state, and shader audits passed; clean devkitPro build and all three artifact uploads succeeded.
 - Current artifacts from that run: SD package 18446743853; standalone build 18447666686; PICA shadow probe 18446928327. Expires 2027-01-16.
 - This is the first build candidate containing all reported Laguna ground fixes and the startup-cost reductions. It has not yet been visually or physically verified. Next user runtime test should use this exact workflow artifact, replacing any older ArcadeRacer folder/package to avoid accidentally launching stale files.
+
+
+## Performance research checked — 2027-01-02
+
+- Official devkitPro graphics examples demonstrate indexed geometry, persistent linear vertex/index buffers and explicit attribute layouts. They are the primary reference for Citro3D buffer usage: https://github.com/devkitPro/3ds-examples/tree/master/graphics and https://github.com/devkitPro/3ds-examples/blob/master/graphics/gpu/loop_subdivision/source/main.c.
+- The Citro3D attribute-loader implementation and API define how attribute formats and register permutations are configured: https://github.com/devkitPro/citro3d/blob/master/source/attribs.c and https://github.com/devkitPro/citro3d/blob/master/include/c3d/attribs.h.
+- PICA200 hardware references document its limited programmable vertex/geometry stages and the importance of exact vertex alignment/stride. This is why packed-vertex or GPU-instancing redesigns were not introduced without a separate verified prototype: https://zitrus.gasinfinity.dev/docs/3ds/pica200/ and https://3dbrew.org/wiki/GPU/Pitfalls.
+- The official libctru header documents `osSetSpeedupEnable`; the project already enables New 3DS speedup. https://github.com/devkitPro/libctru/blob/master/libctru/include/3ds/os.h.
+- Community examples reviewed: CTR 3D racing port (New 3DS with stereoscopic 3D, reported 30 FPS) https://gbatemp.net/threads/release-ctr-3d-crash-team-racing-for-the-new-nintendo-3ds-family-of-systems.684475/; Mario Kart 64 3DS port (reported course-dependent frame rate and render-distance settings) https://gbatemp.net/threads/release-mario-kart-64-3ds-port-complete.685070/; RubyDung native port (reported 60 FPS on Old and New 3DS for a much simpler scene) https://gbatemp.net/threads/release-rd-132211-old-minecraft-ported-to-the-3ds.680316/.
+- GBAtemp's Unity-specific 3DS development thread discusses memory and shadow trade-offs, but those engine-specific recommendations are treated as anecdotal context, not native Citro3D rules: https://gbatemp.net/threads/first-attempt-at-3ds-unity-development-some-tips-and-tricks-ive-discovered.678859/.
+- Community frame-rate reports are not directly comparable benchmarks. They reinforce that full-scene complexity, render distance, stereo and hardware model must be measured on this game rather than inferred from another port.
