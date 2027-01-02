@@ -16,7 +16,7 @@ typedef struct
     float position[3];
     float color[4];
     float texcoord[2];
-    float shadow_texcoord[2];
+    float track_uv[2];
 } TrackVertex;
 
 typedef struct
@@ -49,7 +49,6 @@ const char* track_get_id(void);
 const char* track_get_name(void);
 float track_get_length(void);
 float track_get_road_width(void);
-float track_get_shoulder_width(void);
 float track_get_interior_side(void);
 float track_ground_height(float x, float z);
 bool track_sample(float distance, float lateral_offset, TrackPose* pose);
