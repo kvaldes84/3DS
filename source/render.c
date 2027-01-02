@@ -1135,6 +1135,66 @@ typedef struct
     float pod_sin;
 } NpcMeshTransform;
 
+typedef struct
+{
+    float pivot[3];
+    uint8_t flags;
+} NpcVertexAnimation;
+
+enum
+{
+    NPC_VERTEX_WHEEL = 1u << 0,
+    NPC_VERTEX_FRONT_WHEEL = 1u << 1,
+    NPC_VERTEX_POD = 1u << 2,
+    NPC_VERTEX_TAILLAMP = 1u << 3
+};
+
+static NpcVertexAnimation npc_vertex_animation[NSX_VERTEX_COUNT];
+static NpcVertexAnimation npc_lod_vertex_animation[NSX_LOD_VERTEX_COUNT];
+
+static bool build_npc_vertex_animation_map(
+    const uint8_t* vertex_parts, const NsxPart* parts, size_t part_count,
+    size_t vertex_count, NpcVertexAnimation* output)
+{
+    if (vertex_parts == NULL || parts == NULL || output == NULL ||
+        vertex_count == 0u || part_count == 0u)
+        return false;
+
+    for (size_t i = 0u; i < vertex_count; i++)
+    {
+        const size_t part_index = vertex_parts[i];
+        if (part_index >= part_count)
+            return false;
+
+        const NsxPart* part = &parts[part_index];
+        NpcVertexAnimation* animation = &output[i];
+        memcpy(animation->pivot, part->pivot, sizeof(animation->pivot));
+        animation->flags = 0u;
+
+        if (part_index >= NSX_WHEEL_FL && part_index <= NSX_WHEEL_RR)
+            animation->flags |= NPC_VERTEX_WHEEL;
+        if (part_index == NSX_WHEEL_FL || part_index == NSX_WHEEL_FR)
+            animation->flags |= NPC_VERTEX_FRONT_WHEEL;
+        if (part_index == NSX_POD_L || part_index == NSX_LENS_L ||
+            part_index == NSX_POD_R || part_index == NSX_LENS_R)
+            animation->flags |= NPC_VERTEX_POD;
+        if (part_index == NSX_TAILLAMP)
+            animation->flags |= NPC_VERTEX_TAILLAMP;
+    }
+    return true;
+}
+
+static bool build_npc_vertex_animation_maps(void)
+{
+    return build_npc_vertex_animation_map(
+               npc_vertex_part, nsx_parts, NSX_PART_COUNT,
+               NSX_VERTEX_COUNT, npc_vertex_animation) &&
+           build_npc_vertex_animation_map(
+               npc_lod_vertex_part, nsx_lod_parts, NSX_PART_COUNT,
+               NSX_LOD_VERTEX_COUNT, npc_lod_vertex_animation);
+}
+
+
 static bool nsx_is_lens_part(size_t part_index)
 {
     return part_index == NSX_LENS_L || part_index == NSX_LENS_R;
@@ -1195,22 +1255,17 @@ static void transform_npc_mesh(const NpcState* npc,
                                const NpcMeshTransform* animation,
                                const RenderVertex* local_vertices,
                                RenderVertex* output_vertices,
-                               const uint8_t* vertex_parts,
-                               const NsxPart* parts,
+                               const NpcVertexAnimation* vertex_animation,
                                size_t vertex_count)
 {
     for (size_t i = 0; i < vertex_count; i++)
     {
-        const size_t part_index = vertex_parts[i];
-        const NsxPart* part = &parts[part_index];
-        const bool is_wheel = part_index >= NSX_WHEEL_FL &&
-                              part_index <= NSX_WHEEL_RR;
-        const bool is_front_wheel = part_index == NSX_WHEEL_FL ||
-                                    part_index == NSX_WHEEL_FR;
-        const bool is_pod = part_index == NSX_POD_L ||
-                            part_index == NSX_LENS_L ||
-                            part_index == NSX_POD_R ||
-                            part_index == NSX_LENS_R;
+        const NpcVertexAnimation* part = &vertex_animation[i];
+        const uint8_t flags = part->flags;
+        const bool is_wheel = (flags & NPC_VERTEX_WHEEL) != 0u;
+        const bool is_front_wheel =
+            (flags & NPC_VERTEX_FRONT_WHEEL) != 0u;
+        const bool is_pod = (flags & NPC_VERTEX_POD) != 0u;
 
         const RenderVertex* local = &local_vertices[i];
         RenderVertex* world = &output_vertices[i];
@@ -1251,7 +1306,7 @@ static void transform_npc_mesh(const NpcState* npc,
         /* Paint and UVs are static after buffer initialization. Only the
            brake lamp changes while racing, so avoid rewriting six floats
            for every other vertex on every rendered frame. */
-        if (part_index == NSX_TAILLAMP)
+        if ((flags & NPC_VERTEX_TAILLAMP) != 0u)
         {
             const float brightness = npc->braking ? NSX_TAIL_BRAKE : 1.0f;
             world->color[0] = fminf(1.0f, local->color[0] * brightness);
@@ -1313,8 +1368,7 @@ static void update_npc_car_transforms(const TrackPose* player_pose)
         };
         RenderVertex* output_vertices;
         const RenderVertex* local_vertices;
-        const uint8_t* vertex_parts;
-        const NsxPart* parts;
+        const NpcVertexAnimation* vertex_animation;
         size_t vertex_count;
 
         if (use_lod)
@@ -1322,8 +1376,7 @@ static void update_npc_car_transforms(const TrackPose* player_pose)
             output_vertices = npc_lod_vertex_buffer +
                 npc_index * NSX_LOD_VERTEX_COUNT;
             local_vertices = npc_lod_local_vertices[npc->color];
-            vertex_parts = npc_lod_vertex_part;
-            parts = nsx_lod_parts;
+            vertex_animation = npc_lod_vertex_animation;
             vertex_count = NSX_LOD_VERTEX_COUNT;
         }
         else
@@ -1331,13 +1384,12 @@ static void update_npc_car_transforms(const TrackPose* player_pose)
             output_vertices = npc_vertex_buffer +
                 npc_index * NSX_VERTEX_COUNT;
             local_vertices = npc_local_vertices[npc->color];
-            vertex_parts = npc_vertex_part;
-            parts = nsx_parts;
+            vertex_animation = npc_vertex_animation;
             vertex_count = NSX_VERTEX_COUNT;
         }
 
         transform_npc_mesh(npc, pose, &animation, local_vertices, output_vertices,
-                           vertex_parts, parts, vertex_count);
+                           vertex_animation, vertex_count);
         GSPGPU_FlushDataCache(
             output_vertices,
             (u32)(vertex_count * sizeof(RenderVertex)));
@@ -1350,7 +1402,7 @@ static void update_npc_car_transforms(const TrackPose* player_pose)
                 npc_index * NSX_LOD_VERTEX_COUNT;
             transform_npc_mesh(
                 npc, pose, &animation, npc_lod_local_vertices[npc->color], shadow_lod,
-                npc_lod_vertex_part, nsx_lod_parts, NSX_LOD_VERTEX_COUNT);
+                npc_lod_vertex_animation, NSX_LOD_VERTEX_COUNT);
             GSPGPU_FlushDataCache(
                 shadow_lod,
                 (u32)(NSX_LOD_VERTEX_COUNT * sizeof(RenderVertex)));
@@ -2438,6 +2490,8 @@ bool render_init(void)
 
     build_npc_color_variants();
     build_npc_lod_color_variants();
+    if (!build_npc_vertex_animation_maps())
+        return false;
     memset(npc_lod_active, 0, sizeof(npc_lod_active));
 
     npc_vertex_buffer = (RenderVertex*)linearAlloc(

@@ -36,3 +36,8 @@ The counters are development telemetry, not player-facing HUD content. Emulator 
 ## NPC visibility optimization
 
 NPC track poses are sampled once per frame and tested in a conservative chase-camera frustum before their meshes and contact shadows are transformed. The cached visibility result is reused by both stereo eyes and the dynamic shadow pass. Race simulation, collision and opponent decision-making remain independent of render visibility.
+
+
+## NPC transform metadata cache
+
+The NPC mesh transform now uses a one-time per-vertex metadata cache. Each entry stores its part pivot and wheel/front-wheel/pod/taillamp flags. These values are derived from the validated full-detail and LOD part maps during renderer initialization. The per-frame transform no longer looks up a part object or repeats part-index classification for every vertex. This is a CPU-side optimization with no intended visual or gameplay change; the build audit verifies that the hot loop consumes the cached metadata.
