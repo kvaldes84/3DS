@@ -13,7 +13,7 @@ This log records implementation progress against `05-master-roadmap.md`. The roa
 |---:|---|---|---|
 | 0 | Integrated Baseline | AUDITED | Repository, main, 31 prior stacked draft PRs, CI, artifacts, source tree, build rules and current implementation inspected. Integration/merge review remains open. |
 | 1 | Architecture | IMPLEMENTED + CI PASS | Game-state manager and high-resolution diagnostics implemented. Architecture/performance audits, all existing source audits, clean devkitPro build and all three artifacts passed in workflow #53257726963. Consolidated runtime verification remains pending. |
-| 2 | Vehicle Dynamics | IN PROGRESS | Implementing a grip-limited dynamic bicycle model in track-relative coordinates, with independent heading, slip angle, handbrake drift, road/shoulder/off-road grip and grade gravity. Host tests are being added against production vehicle.c. |
+| 2 | Vehicle Dynamics | IMPLEMENTED + CI PASS | Grip-limited dynamic bicycle model, independent heading, slip angle, handbrake drift, surface grip and grade gravity implemented. Production vehicle.c host tests, all audits and clean devkitPro build passed in workflow #53258124314. Runtime tuning remains pending. |
 | 3 | Collisions | PARTIAL | Player/NPC contact detection exists for audio; physical impact response, barriers and recovery need a dedicated system. |
 | 4 | Race Framework | PARTIAL | Closed-loop lap distance and a starting formation exist; countdown, checkpoints, race timing, finish, standings/results and restart flow remain. |
 | 5 | Opponent AI | PARTIAL | Seven opponents, pace profiles, lane selection, passing, defensive line choices and collision-aware following exist; robust racing-line planning, braking and recovery remain. |
@@ -80,4 +80,16 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 - Adding Y-button handbrake while preserving A acceleration, B brake, X headlights, Circle Pad/D-pad steering, SELECT pause and START exit.
 - Track shoulder width is exposed through a read-only accessor so surface grip remains data-driven.
 - Adding a host-compiled C test harness that links the production `source/vehicle.c` against deterministic track stubs. It covers acceleration/braking, heading, curve tracking, grip limits, drift/recovery, grade response, lap rollover and long-run finite-state bounds.
-- Stage 2 CI and clean 3DS build are pending. Runtime tuning remains deferred until the final consolidated owner test.
+- PASSED: host tests compile and run against production `source/vehicle.c`.
+- PASSED: all source audits and clean devkitPro `.3dsx`/SD package build in workflow [#53258124314](https://github.com/kvaldes84/3DS/actions/runs/53258124314).
+- PENDING: runtime handling and physical performance verification, reserved for the final consolidated owner test.
+
+
+### Stage 2 CI evidence
+
+- Workflow: [#53258124314](https://github.com/kvaldes84/3DS/actions/runs/53258124314), tested commit `3f8352d1e33f52858cf795cbd1ed432c6ace31cd`.
+- Host C test output: `Vehicle dynamics tests passed.`
+- Clean devkitPro build, SD package and shadow-map probe: successful.
+- Artifacts: `ArcadeRacer-build` 18449343988; `ArcadeRacer-SD-Package` 18450205144; `PICA200-ShadowMap-Probe` 18449905723.
+- The build emitted two linker metadata warnings from the toolchain's `crtn.o`; no project C compilation errors were reported.
+- Stage 2 implementation/CI acceptance is complete; runtime tuning is still pending.

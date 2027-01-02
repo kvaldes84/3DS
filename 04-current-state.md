@@ -290,9 +290,24 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Stage 2 design is documented in `docs/vehicle-dynamics-design.md`; implementation is next.
 
 
-## Stage 2 implementation underway
+## Stage 2 vehicle dynamics — implementation and CI pass
 
-- Replacing the distance/lateral-only motion prototype with an independent-heading, grip-limited bicycle model.
-- Adding controllable Y-button handbrake drift, grade-aware longitudinal acceleration and road/shoulder/off-road grip.
-- Extending existing player rendering, tire audio and HUD/menu control hints to consume the new dynamics telemetry.
-- A host C test harness will exercise the production vehicle source in CI. No runtime or frame-rate claim is made.
+- Replaced the distance/lateral-only prototype with a grip-limited dynamic bicycle model in track-relative coordinates.
+- Added independent body heading, yaw rate, lateral velocity, steering angle, slip angle, grip and drift telemetry.
+- Added Y-button handbrake with reduced grip and controlled slip; A/B/X and steering controls remain intact.
+- Added road/shoulder/off-road grip selection and elevation-aware gravity acceleration.
+- Player model and chase camera now consume the independent body heading; front wheels use the calculated steering angle.
+- Tire scrub audio and rear-wheel smoke effects now respond to slip/drift telemetry.
+- Host C tests link the production vehicle source and passed in workflow #53258124314.
+- Clean devkitPro build and all existing audits passed in the same workflow. Runtime handling/tuning remains unverified until the final consolidated owner test.
+
+
+## Stage 2 CI evidence
+
+- Workflow: [#53258124314](https://github.com/kvaldes84/3DS/actions/runs/53258124314)
+- Tested commit: `3f8352d1e33f52858cf795cbd1ed432c6ace31cd`
+- Host dynamics tests: passed (acceleration/braking, independent heading, curve tracking, grip cap, handbrake drift/recovery, grade response, lap rollover and long-run finite-state bounds).
+- Clean devkitPro build and all source audits: passed.
+- Artifacts: `ArcadeRacer-build` 18449343988; `ArcadeRacer-SD-Package` 18450205144; `PICA200-ShadowMap-Probe` 18449905723 (expire 2027-01-16).
+- Linker emitted two existing devkitPro `crtn.o` executable-stack metadata warnings; no C compilation errors were reported.
+- Runtime handling, visual drift quality, stereo and physical performance remain for consolidated final verification.
