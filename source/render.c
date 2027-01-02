@@ -278,9 +278,11 @@ static bool build_road_shadow_map(const TrackVertex* track_mesh,
     *out_depth_scale = 1.0f / depth_range;
     *out_depth_bias = -minimum_depth * *out_depth_scale;
 
-    if (!C3D_TexInitWithParams(&road_shadow_texture,
-                               ROAD_SHADOW_WIDTH, ROAD_SHADOW_HEIGHT,
-                               GPU_RGBA8, GPU_TEX_SHADOW_2D, false))
+    if (!C3D_TexInitWithParams(&road_shadow_texture, NULL,
+            (C3D_TexInitParams){
+                ROAD_SHADOW_WIDTH, ROAD_SHADOW_HEIGHT, 0,
+                GPU_RGBA8, GPU_TEX_SHADOW_2D, false
+            }))
         return false;
     road_shadow_texture_ready = true;
     C3D_TexSetFilter(&road_shadow_texture, GPU_LINEAR, GPU_LINEAR);
