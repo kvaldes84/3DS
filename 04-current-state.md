@@ -204,3 +204,23 @@ The planned terrain, opponent, audio, road-material, sky/fog, static/dynamic-sha
 - The world shader's three vertex inputs now use Picasso's explicit `.in` declarations, matching official devkitPro examples; the automated camera-transform audit checks the declared inputs and full writes to position, colour and texture-coordinate outputs.
 - Final code-side validation for this investigation passed in workflow run [#53249465331](https://github.com/kvaldes84/3DS/actions/runs/53249465331), commit `8c02a95345f67b8b434343cf40eaf7a451eb6fcc`. Both the full geometry/render/audio audit job and clean devkitPro build/package job succeeded. Artifacts: SD package `18445694086`, build `18446326517`, shadow probe `18446705102` (all expire 2027-01-16).
 - This build is a candidate for the next consolidated Azahar test; it is not yet visually confirmed. The user has asked to defer verification until code-side changes are complete.
+
+
+## Owner runtime feedback and corrective work — 2027-01-02
+
+Owner tested the latest candidate on Azahar and a physical New Nintendo 3DS XL:
+- Azahar loaded a build that appeared to be an older game version with newer rendering changes. Startup from paint selection took a long time.
+- Laguna Seca still shows brown ground polygons overlapping portions of the road and large missing terrain parcels that leave trees/scenery apparently floating.
+- Physical New Nintendo 3DS XL reached the paint-selection flow but did not complete the transition into the race. Exact failure point is not yet known; synchronous initialization cost and linear-memory pressure are both candidates.
+
+Corrections now added to PR #54 branch:
+- source/environment.c: Laguna terrain now recursively refines only cells near the road exclusion corridor rather than discarding each entire 33–36 m parcel. At the final roughly 9 m cell scale, cells within the corridor are excluded while surrounding land remains continuous. The ground surface is placed 0.08 m below the shared ground-height field to avoid z-fighting/road overlap.
+- source/track.c: Laguna's 96 road probes used by track_ground_height are now cached once per track lifecycle. Previously each terrain/scenery height query called track_sample 96 times; the new path performs those track samples once and then uses cached coordinate comparisons.
+- source/render.c: static environment shadow bake resolution reduced from 1024x1024 (4 MiB RGBA8) to 512x512 (1 MiB), cutting the CPU pixel clear/raster workload and texture memory by 75% while retaining a useful ground-shadow map.
+- tools/audit_scene_visibility.py: expanded to assert adaptive terrain, cached ground probes, and the 512x512 static shadow target.
+
+Research checked: official devkitPro Citro3D texture allocator/source, PICA200 hardware notes, Homebrew Launcher entrypoint behavior, New 3DS CPU/memory references, and a recent clean-room New 3DS racing port's measured linear-heap constraints. These support treating linear-memory budget and synchronous CPU generation as separate concerns; neither has yet been proven to be the exact physical-console failure. The app already enables New 3DS speedup through osSetSpeedupEnable(true).
+
+The PC report that an old game build loaded alongside new rendering changes is not yet explained. Artifact identity and the exact installed .3dsx need to be verified against the next workflow's commit and package contents before another test.
+
+These changes are not yet CI-validated and are not visually/runtime verified. No new test request is made at this point.
