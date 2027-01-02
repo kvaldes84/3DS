@@ -48,7 +48,7 @@ def parse_vertices(source: str, name: str) -> list[dict]:
     )
     pattern = re.compile(
         r"\{\{([^{}]+)\}\s*,\s*\{([^{}]+)\}\s*,"
-        r"\s*\{([^{}]+)\}\}"
+        r"\s*\{([^{}]+)\}\s*\}"
     )
     result = []
     for position, normal, color in pattern.findall(body):
