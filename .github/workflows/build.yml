@@ -107,6 +107,9 @@ jobs:
       - name: Audit Mesa Run environment integration
         run: python3 tools/audit_desert_environment.py
 
+      - name: Generate Long Beach environment assets for host integration
+        run: python3 tools/asset_pipeline/convert_kenney_city.py --asset-root assets/source/environment --output source/long_beach_city_assets.h
+
       - name: Test all track and environment integrations
         run: |
           cc -std=c11 -Wall -Wextra -Werror -Isource source/track.c source/environment.c tests/track_environment_test.c -lm -o /tmp/track_environment_test
