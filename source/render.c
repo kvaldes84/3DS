@@ -148,7 +148,7 @@ typedef struct
     bool ready;
 } StaticShadowProjection;
 
-static StaticShadowProjection static_project_static_shadowion;
+static StaticShadowProjection static_shadow_projection;
 
 static float static_shadow_dot3(const float a[3], const float b[3])
 {
@@ -205,23 +205,23 @@ static void unpack_static_shadow_pixel(u32 packed, float* depth, float* strength
 static void project_static_shadow(const float position[3],
                            float* out_u, float* out_v, float* out_depth)
 {
-    const float raw_u = static_shadow_dot3(position, static_project_static_shadowion.right);
-    const float raw_v = static_shadow_dot3(position, static_project_static_shadowion.up);
-    const float raw_depth = static_shadow_dot3(position, static_project_static_shadowion.forward);
+    const float raw_u = static_shadow_dot3(position, static_shadow_projection.right);
+    const float raw_v = static_shadow_dot3(position, static_shadow_projection.up);
+    const float raw_depth = static_shadow_dot3(position, static_shadow_projection.forward);
     if (out_u != NULL)
-        *out_u = raw_u * static_project_static_shadowion.scale_u +
-                 static_project_static_shadowion.bias_u;
+        *out_u = raw_u * static_shadow_projection.scale_u +
+                 static_shadow_projection.bias_u;
     if (out_v != NULL)
-        *out_v = raw_v * static_project_static_shadowion.scale_v +
-                 static_project_static_shadowion.bias_v;
+        *out_v = raw_v * static_shadow_projection.scale_v +
+                 static_shadow_projection.bias_v;
     if (out_depth != NULL)
-        *out_depth = raw_depth * static_project_static_shadowion.scale_depth +
-                     static_project_static_shadowion.bias_depth;
+        *out_depth = raw_depth * static_shadow_projection.scale_depth +
+                     static_shadow_projection.bias_depth;
 }
 
 static float sample_static_shadow_strength(const float position[3])
 {
-    if (!static_project_static_shadowion.ready)
+    if (!static_shadow_projection.ready)
         return 0.0f;
 
     float u = 0.0f, v = 0.0f, depth = 0.0f;
@@ -267,7 +267,7 @@ static bool build_static_scene_shadow_map(const TrackVertex* track_mesh,
                                    const EnvironmentVertex* environment_mesh,
                                    size_t environment_vertex_count)
 {
-    static_project_static_shadowion.ready = false;
+    static_shadow_projection.ready = false;
     if (track_mesh == NULL || track_vertex_count == 0u ||
         environment_mesh == NULL || environment_vertex_count == 0u)
         return false;
@@ -281,51 +281,51 @@ static bool build_static_scene_shadow_map(const TrackVertex* track_mesh,
         -STATIC_SHADOW_LIGHT_DIR_X, -STATIC_SHADOW_LIGHT_DIR_Y, -STATIC_SHADOW_LIGHT_DIR_Z
     };
     const float world_up[3] = { 0.0f, 1.0f, 0.0f };
-    static_project_static_shadowion.forward[0] = light_to_scene[0];
-    static_project_static_shadowion.forward[1] = light_to_scene[1];
-    static_project_static_shadowion.forward[2] = light_to_scene[2];
-    static_shadow_normalize3(static_project_static_shadowion.forward);
+    static_shadow_projection.forward[0] = light_to_scene[0];
+    static_shadow_projection.forward[1] = light_to_scene[1];
+    static_shadow_projection.forward[2] = light_to_scene[2];
+    static_shadow_normalize3(static_shadow_projection.forward);
 
-    static_project_static_shadowion.right[0] =
-        world_up[1] * static_project_static_shadowion.forward[2] -
-        world_up[2] * static_project_static_shadowion.forward[1];
-    static_project_static_shadowion.right[1] =
-        world_up[2] * static_project_static_shadowion.forward[0] -
-        world_up[0] * static_project_static_shadowion.forward[2];
-    static_project_static_shadowion.right[2] =
-        world_up[0] * static_project_static_shadowion.forward[1] -
-        world_up[1] * static_project_static_shadowion.forward[0];
-    static_shadow_normalize3(static_project_static_shadowion.right);
+    static_shadow_projection.right[0] =
+        world_up[1] * static_shadow_projection.forward[2] -
+        world_up[2] * static_shadow_projection.forward[1];
+    static_shadow_projection.right[1] =
+        world_up[2] * static_shadow_projection.forward[0] -
+        world_up[0] * static_shadow_projection.forward[2];
+    static_shadow_projection.right[2] =
+        world_up[0] * static_shadow_projection.forward[1] -
+        world_up[1] * static_shadow_projection.forward[0];
+    static_shadow_normalize3(static_shadow_projection.right);
 
-    static_project_static_shadowion.up[0] =
-        static_project_static_shadowion.forward[1] *
-            static_project_static_shadowion.right[2] -
-        static_project_static_shadowion.forward[2] *
-            static_project_static_shadowion.right[1];
-    static_project_static_shadowion.up[1] =
-        static_project_static_shadowion.forward[2] *
-            static_project_static_shadowion.right[0] -
-        static_project_static_shadowion.forward[0] *
-            static_project_static_shadowion.right[2];
-    static_project_static_shadowion.up[2] =
-        static_project_static_shadowion.forward[0] *
-            static_project_static_shadowion.right[1] -
-        static_project_static_shadowion.forward[1] *
-            static_project_static_shadowion.right[0];
-    static_shadow_normalize3(static_project_static_shadowion.up);
+    static_shadow_projection.up[0] =
+        static_shadow_projection.forward[1] *
+            static_shadow_projection.right[2] -
+        static_shadow_projection.forward[2] *
+            static_shadow_projection.right[1];
+    static_shadow_projection.up[1] =
+        static_shadow_projection.forward[2] *
+            static_shadow_projection.right[0] -
+        static_shadow_projection.forward[0] *
+            static_shadow_projection.right[2];
+    static_shadow_projection.up[2] =
+        static_shadow_projection.forward[0] *
+            static_shadow_projection.right[1] -
+        static_shadow_projection.forward[1] *
+            static_shadow_projection.right[0];
+    static_shadow_normalize3(static_shadow_projection.up);
 
     const float* first_position = environment_mesh[0].position;
-    float min_u = static_shadow_dot3(first_position, static_project_static_shadowion.right);
+    float min_u = static_shadow_dot3(first_position, static_shadow_projection.right);
     float max_u = min_u;
-    float min_v = static_shadow_dot3(first_position, static_project_static_shadowion.up);
+    float min_v = static_shadow_dot3(first_position, static_shadow_projection.up);
     float max_v = min_v;
-    float min_depth = static_shadow_dot3(first_position, static_project_static_shadowion.forward);
+    float min_depth = static_shadow_dot3(first_position, static_shadow_projection.forward);
     float max_depth = min_depth;
 
 #define EXPAND_SHADOW_BOUNDS(position_) do { \
-    const float shadow_u_ = static_shadow_dot3((position_), static_project_static_shadowion.right); \
-    const float shadow_v_ = static_shadow_dot3((position_), static_project_static_shadowion.up); \
-    const float shadow_d_ = static_shadow_dot3((position_), static_project_static_shadowion.forward); \
+    const float shadow_u_ = static_shadow_dot3((position_), static_shadow_projection.right); \
+    const float shadow_v_ = static_shadow_dot3((position_), static_shadow_projection.up); \
+    const float shadow_d_ = static_shadow_dot3((position_), static_shadow_projection.forward); \
     min_u = fminf(min_u, shadow_u_); max_u = fmaxf(max_u, shadow_u_); \
     min_v = fminf(min_v, shadow_v_); max_v = fmaxf(max_v, shadow_v_); \
     min_depth = fminf(min_depth, shadow_d_); \
@@ -365,12 +365,12 @@ static bool build_static_scene_shadow_map(const TrackVertex* track_mesh,
     const float range_u = fmaxf(max_u - min_u, 1.0f);
     const float range_v = fmaxf(max_v - min_v, 1.0f);
     const float range_depth = fmaxf(max_depth - min_depth, 1.0f);
-    static_project_static_shadowion.scale_u = 1.0f / range_u;
-    static_project_static_shadowion.bias_u = -min_u / range_u;
-    static_project_static_shadowion.scale_v = 1.0f / range_v;
-    static_project_static_shadowion.bias_v = -min_v / range_v;
-    static_project_static_shadowion.scale_depth = 1.0f / range_depth;
-    static_project_static_shadowion.bias_depth = -min_depth / range_depth;
+    static_shadow_projection.scale_u = 1.0f / range_u;
+    static_shadow_projection.bias_u = -min_u / range_u;
+    static_shadow_projection.scale_v = 1.0f / range_v;
+    static_shadow_projection.bias_v = -min_v / range_v;
+    static_shadow_projection.scale_depth = 1.0f / range_depth;
+    static_shadow_projection.bias_depth = -min_depth / range_depth;
 
     if (!C3D_TexInitWithParams(&static_shadow_texture, NULL,
             (C3D_TexInitParams){
@@ -407,9 +407,9 @@ static bool build_static_scene_shadow_map(const TrackVertex* track_mesh,
             continue;
 
         const float radius = caster->radius + caster->height * 0.05f;
-        int radius_x = (int)(radius * static_project_static_shadowion.scale_u *
+        int radius_x = (int)(radius * static_shadow_projection.scale_u *
                              (float)(STATIC_SHADOW_WIDTH - 1u) + 0.5f);
-        int radius_y = (int)(radius * static_project_static_shadowion.scale_v *
+        int radius_y = (int)(radius * static_shadow_projection.scale_v *
                              (float)(STATIC_SHADOW_HEIGHT - 1u) + 0.5f);
         if (radius_x < 1) radius_x = 1;
         if (radius_y < 1) radius_y = 1;
@@ -468,7 +468,7 @@ static bool build_static_scene_shadow_map(const TrackVertex* track_mesh,
     }
 
     C3D_TexFlush(&static_shadow_texture);
-    static_project_static_shadowion.ready = true;
+    static_shadow_projection.ready = true;
     return true;
 }
 
