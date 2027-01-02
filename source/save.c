@@ -100,6 +100,22 @@ bool save_init(void)
         close_result == 0 && save_validate(&candidate))
     {
         save_data = candidate;
+        bool added_paint_unlock = false;
+        for (unsigned i = 0u; i < SAVE_VEHICLE_COUNT; i++)
+        {
+            if ((save_data.unlocked_paint_mask[i] &
+                 (1u << (SAVE_PAINT_COUNT - 1u))) == 0u)
+            {
+                save_data.unlocked_paint_mask[i] |=
+                    1u << (SAVE_PAINT_COUNT - 1u);
+                added_paint_unlock = true;
+            }
+        }
+        if (added_paint_unlock)
+        {
+            save_dirty = true;
+            (void)save_flush();
+        }
         return true;
     }
 

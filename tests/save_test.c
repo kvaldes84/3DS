@@ -60,7 +60,24 @@ int main(void)
     assert(data->championship.championships_won == 1u);
     assert(data->endless[2].best_distance_m == 15000u);
     assert(data->selected_vehicle == 2u);
+    assert(data->selected_paint[2] == 5u);
+
+    SaveData legacy = *data;
+    for (unsigned i = 0u; i < SAVE_VEHICLE_COUNT; i++)
+        legacy.unlocked_paint_mask[i] = 0x1Fu;
+    legacy.selected_paint[2] = 4u;
+    legacy.checksum = save_checksum(&legacy);
+    save_exit();
+
+    FILE* legacy_file = fopen(SAVE_DATA_PATH, "wb");
+    assert(legacy_file != NULL);
+    assert(fwrite(&legacy, sizeof(legacy), 1u, legacy_file) == 1u);
+    assert(fclose(legacy_file) == 0);
+    assert(save_init());
+    data = save_get_data();
     assert(data->selected_paint[2] == 4u);
+    assert(save_is_paint_unlocked(0u, 5u));
+    assert(save_is_paint_unlocked(2u, 5u));
     save_exit();
 
     FILE* corrupt = fopen(SAVE_DATA_PATH, "wb");

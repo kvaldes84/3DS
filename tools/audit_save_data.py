@@ -3,6 +3,7 @@ from pathlib import Path
 save = Path("source/save.c").read_text(encoding="utf-8")
 save_h = Path("source/save.h").read_text(encoding="utf-8")
 game = Path("source/game.c").read_text(encoding="utf-8")
+test = Path("tests/save_test.c").read_text(encoding="utf-8")
 
 for token in (
     "SAVE_MAGIC",
@@ -21,6 +22,7 @@ for token in (
     "save_set_selection",
     "selected_vehicle",
     "selected_paint",
+    "added_paint_unlock",
 ):
     if token not in save:
         raise SystemExit(f"Save-data implementation is missing: {token}")
@@ -45,4 +47,10 @@ for token in (
 ):
     if token not in game:
         raise SystemExit(f"Game/save integration is missing: {token}")
-print("Save-data audit passed: versioned/checksummed atomic persistence and all mode records are integrated.")
+if "SAVE_PAINT_COUNT 6u" not in save_h:
+    raise SystemExit("Save data does not support the sixth paint")
+if "legacy.unlocked_paint_mask[i] = 0x1Fu" not in test or \
+   "save_is_paint_unlocked(2u, 5u)" not in test:
+    raise SystemExit("Existing save migration for the sixth paint is not tested")
+
+print("Save-data audit passed: checksummed persistence, mode records and paint migration are integrated.")
