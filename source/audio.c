@@ -165,6 +165,15 @@ static void set_channel_volume(int channel, float volume)
     ndspChnSetMix(channel, mix);
 }
 
+static void set_channel_pan_volume(int channel, float volume, float pan)
+{
+    const float bounded_pan = clampf(pan, -1.0f, 1.0f);
+    float mix[12] = {0};
+    mix[0] = volume * (bounded_pan > 0.0f ? 1.0f - bounded_pan : 1.0f);
+    mix[1] = volume * (bounded_pan < 0.0f ? 1.0f + bounded_pan : 1.0f);
+    ndspChnSetMix(channel, mix);
+}
+
 bool audio_init(void)
 {
     if (audio_ready)
@@ -236,6 +245,7 @@ void audio_update(const VehicleState* player,
 
     float nearest_distance = 100000.0f;
     float nearest_speed = 0.0f;
+    float nearest_lateral = 0.0f;
     for (size_t i = 0; i < opponent_count; i++)
     {
         const float distance = fabsf(opponents[i].distance - player->distance);
@@ -243,6 +253,8 @@ void audio_update(const VehicleState* player,
         {
             nearest_distance = distance;
             nearest_speed = opponents[i].speed;
+            nearest_lateral =
+                opponents[i].lateral_offset - player->lateral_offset;
         }
     }
 
@@ -251,8 +263,10 @@ void audio_update(const VehicleState* player,
         const float attenuation = 1.0f - nearest_distance / 100.0f;
         ndspChnSetRate(AUDIO_OPPONENT_CHANNEL,
             AUDIO_SAMPLE_RATE * (0.78f + nearest_speed / 45.0f * 0.82f));
-        set_channel_volume(AUDIO_OPPONENT_CHANNEL,
-                           attenuation * attenuation * 0.15f);
+        set_channel_pan_volume(
+            AUDIO_OPPONENT_CHANNEL,
+            attenuation * attenuation * 0.15f,
+            nearest_lateral / 5.0f);
     }
     else
     {
