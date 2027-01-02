@@ -14,6 +14,7 @@ static C2D_Text detail_text;
 static C2D_Text status_text;
 static C2D_Text depth_label_text;
 static bool citro2d_ready = false;
+static bool race_paused = false;
 
 bool hud_init(void)
 {
@@ -47,6 +48,11 @@ bool hud_init(void)
     C2D_TextOptimize(&detail_text);
     C2D_TextOptimize(&depth_label_text);
     return true;
+}
+
+void hud_set_paused(bool paused)
+{
+    race_paused = paused;
 }
 
 void hud_draw(float slider)
@@ -115,6 +121,26 @@ void hud_draw(float slider)
         const float depth_width = 280.0f * slider;
         C2D_DrawRectangle(20.0f, 210.0f, 0.4f, depth_width, 5.0f,
             accent, accent, accent, accent);
+    }
+
+    if (race_paused)
+    {
+        const u32 pause_panel = C2D_Color32(5, 9, 15, 255);
+        C2D_DrawRectangle(42.0f, 76.0f, 0.8f, 236.0f, 88.0f,
+            pause_panel, pause_panel, pause_panel, pause_panel);
+        C2D_DrawRectangle(42.0f, 76.0f, 0.9f, 236.0f, 4.0f,
+            accent, accent, accent, accent);
+
+        C2D_TextBufClear(status_buffer);
+        if (C2D_TextParse(&status_text, status_buffer, "PAUSED") != NULL)
+            C2D_DrawText(&status_text, C2D_WithColor,
+                115.0f, 91.0f, 1.0f, 0.72f, 0.72f, title_color);
+
+        C2D_TextBufClear(status_buffer);
+        if (C2D_TextParse(&status_text, status_buffer,
+            "SELECT  RESUME     START  QUIT") != NULL)
+            C2D_DrawText(&status_text, C2D_WithColor,
+                62.0f, 133.0f, 1.0f, 0.30f, 0.30f, detail_color);
     }
 }
 
