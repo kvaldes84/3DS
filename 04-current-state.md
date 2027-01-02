@@ -19,6 +19,7 @@
 - Primary output: `.3dsx`.
 - CI uses `devkitpro/devkitarm:latest`, runs a clean build, verifies `.3dsx`, `.smdh` and `.elf`, and uploads the build and SD-card package.
 - The application uses a fixed 60 Hz simulation step, reverse-Z depth mapping, separate stereo eye targets, and skips the second eye when the 3D slider is zero.
+- Player, NPC and shadow geometry transforms are computed once per frame and reused by both stereo eyes.
 - The 60 FPS target with stereo enabled is not yet measured or claimed.
 
 ## Implemented systems in the current PR stack
@@ -27,7 +28,7 @@
 
 - libctru application lifecycle, Home Menu loop, controller input, Circle Pad steering, fixed-step vehicle simulation and chase camera.
 - Selectable permanent inland circuit, provisional Long Beach street circuit and 1987 Laguna Seca route.
-- Player NSX with paint selection and animated wheels, pop-up headlight pods, brake lights and contact shadow.
+- Player NSX with paint selection, animated wheels, pop-up headlight pods, brake lights, world-space headlight beams and contact shadow.
 - Seven NSX opponents, giving eight racers including the player.
 
 ### Terrain and scene integration
