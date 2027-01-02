@@ -848,12 +848,11 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset)
                 vertex_buffer + player_car_vertex_start,
                 sizeof(RenderVertex), 3, 0x210);
     C3D_SetBufInfo(&render_buffers);
-    for (size_t part_index = 0; part_index < NSX_PART_COUNT; part_index++)
-    {
-        const NsxPart* part = &nsx_parts[part_index];
-        C3D_DrawElements(GPU_TRIANGLES, part->count, C3D_UNSIGNED_SHORT,
-                         nsx_index_buffer + part->first);
-    }
+    /* All ten animated parts have already been transformed into their
+       final world-space positions. The audited part ranges are contiguous
+       and share one material, so submit the complete indexed model once. */
+    C3D_DrawElements(GPU_TRIANGLES, NSX_INDEX_COUNT,
+                     C3D_UNSIGNED_SHORT, nsx_index_buffer);
 
     if (effect_vertex_count > 0)
     {
