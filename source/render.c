@@ -1491,6 +1491,7 @@ static void render_restore_scene_state(void)
     C3D_FragOpMode(GPU_FRAGOPMODE_GL);
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+    C3D_CullFace(GPU_CULL_NONE);
     C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
     C3D_FogLutBind(NULL);
     C3D_LightEnvBind(NULL);
