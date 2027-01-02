@@ -1,6 +1,6 @@
 # Race Framework — Stage 4 Design
 
-> Status: Implementation underway.
+> Status: Implemented; host race tests and clean devkitPro build passed. Runtime race-flow verification remains pending.
 > Target: Three-lap single race, expandable to championships and time trials.
 
 ## Race flow

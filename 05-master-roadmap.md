@@ -99,3 +99,24 @@ A successful build alone does not prove correct gameplay or hardware performance
 ## Final Directive
 
 Build a complete, enjoyable and expandable 3D arcade racing game for the New Nintendo 3DS XL. Protect gameplay quality and visual ambition through sound architecture, measured optimization and disciplined testing—not premature feature cuts.
+
+
+## 7. Execution status
+
+| Stage | Status | Evidence / remaining work |
+|---|---|---|
+| 0. Integrated Baseline | COMPLETE | Repository, PR, CI, assets, model conversion, renderer and diagnostics audited. |
+| 1. Architecture | COMPLETE | Modular game, input, rendering, HUD, vehicle, track, camera, audio, assets and diagnostics interfaces; CI audits in place. |
+| 2. Vehicle Dynamics | IMPLEMENTED + CI PASS | Dynamic bicycle model, independent heading, grip, braking, drift and elevation response. Runtime tuning remains. |
+| 3. Collisions | IMPLEMENTED + CI PASS | SAT vehicle contact, impact response, shoulder recovery and outer barrier envelope. Visible barrier geometry/runtime feel remain. |
+| 4. Race Framework | IMPLEMENTED + CI PASS | Grid, countdown, checkpoints, lap timing, standings, finish/results and restart. Runtime verification remains. |
+| 5. Opponent AI | NOT STARTED | Driving personalities, racing lines, overtaking, defending, braking, collision avoidance and recovery. |
+| 6. Vehicle Platform | NOT STARTED | Three selectable vehicles, customization and reusable model integration. |
+| 7. Tracks and Environments | NOT STARTED | Track refinement, visible barrier alignment, production tools and content expansion. |
+| 8. Rendering | IN PROGRESS | Existing renderer, NSX conversion, scene visibility, shadow mapping and performance diagnostics are being refined. |
+| 9. Audio and Presentation | PARTIAL | Engine/impact audio and HUD exist; music, minimap and presentation polish remain. |
+| 10. Modes and Progression | PARTIAL | Single-race flow exists; championships, time trials, endless mode, records, unlocks and saves remain. |
+| 11. Advanced Expansion | RESEARCH PENDING | Additional cars/tracks, weather, day/night, customization and multiplayer feasibility. |
+| 12. Release Certification | NOT STARTED | Consolidated emulator/hardware, performance, memory, licensing and release checks. |
+
+CI acceptance does not substitute for the final emulator and physical New Nintendo 3DS XL verification required by the roadmap.

@@ -15,7 +15,7 @@ This log records implementation progress against `05-master-roadmap.md`. The roa
 | 1 | Architecture | IMPLEMENTED + CI PASS | Game-state manager and high-resolution diagnostics implemented. Architecture/performance audits, all existing source audits, clean devkitPro build and all three artifacts passed in workflow #53257726963. Consolidated runtime verification remains pending. |
 | 2 | Vehicle Dynamics | IMPLEMENTED + CI PASS | Grip-limited dynamic bicycle model, independent heading, slip angle, handbrake drift, surface grip and grade gravity implemented. Production vehicle.c host tests, all audits and clean devkitPro build passed in workflow #53258124314. Runtime tuning remains pending. |
 | 3 | Collisions | IMPLEMENTED + CI PASS | Dedicated SAT-based player/NPC and NPC/NPC collision response, mass-weighted impulses, one-shot events, shoulder recovery and outer barrier response implemented. Host tests, all audits and clean devkitPro build passed in workflow #53258748143. Visible barrier geometry/runtime feel remain pending. |
-| 4 | Race Framework | IN PROGRESS | Adding a three-lap race manager with a staggered grid, 3-2-1-GO countdown, ordered checkpoints, lap/total timing, live standings, finish/results screen and restart. Host tests and CI integration are pending. |
+| 4 | Race Framework | IMPLEMENTED + CI PASS | Three-lap race manager, staggered grid, 3-2-1-GO countdown, ordered checkpoints, lap/total timing, live standings, finish/results and restart implemented. Host tests, all audits and clean devkitPro build passed in workflow #53259349091. Runtime verification remains pending. |
 | 5 | Opponent AI | PARTIAL | Seven opponents, pace profiles, lane selection, passing, defensive line choices and collision-aware following exist; robust racing-line planning, braking and recovery remain. |
 | 6 | Vehicle Platform | PARTIAL | One selectable NSX with paint variants exists. Generalized vehicle definitions, three selectable vehicles and customization remain. |
 | 7 | Tracks and Environments | PARTIAL | Three circuits and environment geometry exist; production validation, tooling and content expansion remain. |
@@ -125,5 +125,15 @@ Stage 1 code and CI acceptance are complete. Proceed to Stage 2 using the design
 - The game manager now transitions through COUNTDOWN, RACING and RESULTS; race audio starts on GO and stops at finish.
 - A on the results screen restarts the same circuit and returns to countdown; START exits.
 - HUD adds countdown, current position, lap/total time, best lap, checkpoint progress and final standings.
-- Added a host race-framework test harness and CI source audit. Validation is pending.
+- PASSED: host race-framework tests and static race integration audit in workflow [#53259349091](https://github.com/kvaldes84/3DS/actions/runs/53259349091).
+- PASSED: vehicle dynamics and collision regression tests, all existing audits and clean devkitPro build/package.
 - Championships, selectable race lengths, records and persistent progression remain Stage 10.
+
+
+### Stage 4 CI evidence
+
+- Workflow: [#53259349091](https://github.com/kvaldes84/3DS/actions/runs/53259349091), tested commit `35a9e7273d59ac65fa0783504292f967168ed8f2`.
+- Host outputs: `Vehicle dynamics tests passed.`, `Collision system tests passed.`, `Race framework tests passed.`
+- Race integration audit, all prior audits and clean devkitPro build/package: passed.
+- Artifacts: `ArcadeRacer-build` 18450151135; `ArcadeRacer-SD-Package` 18449148885; `PICA200-ShadowMap-Probe` 18449842005.
+- Stage 4 implementation/CI acceptance is complete; runtime race flow remains for final consolidated verification.

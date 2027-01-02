@@ -335,9 +335,18 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Visible barrier geometry and runtime impact feel remain pending Stage 7 and final consolidated verification.
 
 
-## Stage 4 race framework underway
+## Stage 4 race framework — implementation and CI pass
 
 - Added a three-lap single-race flow with starting grid, countdown, checkpoints, lap/race timing, standings, finish and restart.
 - Added results presentation on the bottom screen.
 - The countdown holds player and opponent simulation until GO; race audio begins at GO.
 - Host race tests and CI integration are being added. Runtime flow remains pending consolidated verification.
+
+
+## Stage 4 CI evidence
+
+- Workflow: [#53259349091](https://github.com/kvaldes84/3DS/actions/runs/53259349091)
+- Tested commit: `35a9e7273d59ac65fa0783504292f967168ed8f2`.
+- Host race-framework tests, collision tests, vehicle dynamics tests, all static audits and clean devkitPro build/package: passed.
+- Artifacts: `ArcadeRacer-build` 18450151135; `ArcadeRacer-SD-Package` 18449148885; `PICA200-ShadowMap-Probe` 18449842005 (expire 2027-01-16).
+- Runtime race flow, countdown readability, handling and AI balance remain for consolidated final verification.
