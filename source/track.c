@@ -322,10 +322,10 @@ static void add_vertex(const TrackSample* sample,
     const float half_extent =
         active_track->road_width * 0.5f + active_track->shoulder_width;
     const float safe_extent = fmaxf(half_extent, 0.1f);
-    vertex->shadow_texcoord[0] =
+    vertex->track_uv[0] =
         fminf(fmaxf((sample->lateral / safe_extent + 1.0f) * 0.5f,
                     0.0f), 1.0f);
-    vertex->shadow_texcoord[1] = track_length > 0.0f
+    vertex->track_uv[1] = track_length > 0.0f
         ? sample->distance / track_length : 0.0f;
 }
 
@@ -690,11 +690,6 @@ float track_get_length(void)
 float track_get_road_width(void)
 {
     return active_track != NULL ? active_track->road_width : 0.0f;
-}
-
-float track_get_shoulder_width(void)
-{
-    return active_track != NULL ? active_track->shoulder_width : 0.0f;
 }
 
 float track_get_interior_side(void)
