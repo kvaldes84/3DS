@@ -1507,16 +1507,15 @@ bool render_init(void)
     AttrInfo_AddLoader(&road_attributes, 1, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&road_attributes, 2, GPU_FLOAT, 2);
     AttrInfo_AddLoader(&road_attributes, 3, GPU_FLOAT, 3);
-    AttrInfo_AddLoader(&road_attributes, 4, GPU_FLOAT, 2);
+    AttrInfo_AddLoader(&road_attributes, 4, GPU_FLOAT, 3);
 
     AttrInfo_Init(&render_attributes);
     AttrInfo_AddLoader(&render_attributes, 0, GPU_FLOAT, 3);
     AttrInfo_AddLoader(&render_attributes, 1, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&render_attributes, 2, GPU_FLOAT, 2);
 
-    /* A matte directional lighting setup drives the PICA200 bump unit.
-       The road keeps its baked albedo while the normal map adds small-scale
-       surface relief; no extra post-process or shadow pass is involved. */
+    /* A matte directional light drives PICA200 bump mapping. Static
+       trackside shadows are baked once into a shadow texture at initialization. */
     static const C3D_Material road_material =
     {
         { 0.46f, 0.46f, 0.48f },
