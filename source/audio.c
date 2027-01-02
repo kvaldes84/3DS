@@ -235,6 +235,8 @@ void audio_update(const VehicleState* player,
     ndspChnSetRate(AUDIO_ENGINE_CHANNEL, engine_rate);
     set_channel_volume(AUDIO_ENGINE_CHANNEL,
                        0.16f + speed_ratio * 0.13f);
+    ndspChnSetRate(AUDIO_AMBIENCE_CHANNEL,
+                   AUDIO_SAMPLE_RATE * (0.90f + speed_ratio * 0.55f));
     set_channel_volume(AUDIO_AMBIENCE_CHANNEL,
                        0.025f + speed_ratio * 0.075f);
 
@@ -268,6 +270,8 @@ void audio_update(const VehicleState* player,
     const float steering_demand = fabsf(player->steering);
     const float scrub = clampf((steering_demand - 0.58f) * 2.2f, 0.0f, 1.0f) *
                         clampf((player->speed - 18.0f) / 20.0f, 0.0f, 1.0f);
+    ndspChnSetRate(AUDIO_TIRE_CHANNEL,
+                   AUDIO_SAMPLE_RATE * (0.85f + speed_ratio * 0.50f));
     set_channel_volume(AUDIO_TIRE_CHANNEL, scrub * 0.19f);
 
     /* A low stadium bed is audible during a race and is ducked with the
