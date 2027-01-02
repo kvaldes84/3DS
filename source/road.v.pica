@@ -1,7 +1,7 @@
 ; ArcadeRacer road shader with PICA200 fragment-light inputs.
 ; v0 = position, v1 = baked vertex albedo, v2 = asphalt UV, v3 = world normal.
 
-.fvec projection[4], modelView[4]
+.fvec projection[4], modelView[4], shadowMatrix[4]
 
 .constf myconst(0.0, 1.0, -1.0, 0.5)
 .alias zeros myconst.xxxx
@@ -10,17 +10,16 @@
 
 .out outpos position
 .out outtc0 texcoord0
+.out outtc0w texcoord0w
 .out outtc1 texcoord1
 .out outtc2 texcoord2
 .out outclr color
-.out outview view
 .out outnq normalquat
 
 .alias inpos v0
 .alias inclr v1
 .alias intex v2
 .alias innrm v3
-.alias inlightmap v4
 
 .proc main
     mov r0.xyz, inpos
@@ -30,16 +29,27 @@
     dp4 r1.y, modelView[1], r0
     dp4 r1.z, modelView[2], r0
     dp4 r1.w, modelView[3], r0
-    mov outview, -r1
 
     dp4 outpos.x, projection[0], r1
     dp4 outpos.y, projection[1], r1
     dp4 outpos.z, projection[2], r1
     dp4 outpos.w, projection[3], r1
 
-    mov outtc0, intex
+    ; Project world position into the shared directional shadow map.
+    dp4 r2.x, shadowMatrix[0], r0
+    dp4 r2.y, shadowMatrix[1], r0
+    dp4 r2.z, shadowMatrix[2], r0
+    dp4 r2.w, shadowMatrix[3], r0
+    mul r3.x, half, r2.x
+    add r3.x, half, r3.x
+    mul r3.y, half, r2.y
+    add r3.y, half, r3.y
+    mov r3.z, zeros
+    mov r3.w, ones
+    mov outtc0, r3
+    mov outtc0w, -r2.zzzz
     mov outtc1, intex
-    mov outtc2, inlightmap
+    mov outtc2, intex
     mov outclr, inclr
 
     ; Transform the world normal into view space and build its quaternion.
