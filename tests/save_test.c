@@ -1,0 +1,65 @@
+#include "save.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static void remove_save_files(void)
+{
+    (void)remove(SAVE_DATA_PATH);
+    (void)remove(SAVE_TEMP_PATH);
+}
+
+int main(void)
+{
+    remove_save_files();
+    assert(save_init());
+    const SaveData* data = save_get_data();
+    assert(data != NULL);
+    assert(save_is_vehicle_unlocked(0u));
+    assert(save_is_paint_unlocked(0u, 0u));
+    assert(data->single[0].best_finish_ms == 0u);
+
+    assert(save_record_single(0u, 120000u, 39000u, 2u));
+    assert(save_record_single(0u, 130000u, 41000u, 3u));
+    assert(!save_record_single(SAVE_TRACK_COUNT, 100000u, 30000u, 1u));
+    assert(save_record_time_trial(1u, 0u, 35000u, 109000u));
+    assert(save_record_championship(32u, true));
+    assert(save_record_endless(2u, 15000u, 240000u));
+    assert(save_unlock_vehicle(2u));
+    assert(save_unlock_paint(1u, 4u));
+    data = save_get_data();
+    assert(data->single[0].best_finish_ms == 120000u);
+    assert(data->single[0].best_lap_ms == 39000u);
+    assert(data->single[0].best_position == 2u);
+    assert(data->time_trial[1][0].best_lap_ms == 35000u);
+    assert(data->championship.best_points == 32u);
+    assert(data->championship.championships_won == 1u);
+    assert(data->endless[2].best_distance_m == 15000u);
+    assert(save_is_vehicle_unlocked(2u));
+    assert(save_is_paint_unlocked(1u, 4u));
+    assert(save_validate(data));
+
+    save_exit();
+    assert(save_init());
+    data = save_get_data();
+    assert(data->single[0].best_finish_ms == 120000u);
+    assert(data->championship.championships_won == 1u);
+    assert(data->endless[2].best_distance_m == 15000u);
+    save_exit();
+
+    FILE* corrupt = fopen(SAVE_DATA_PATH, "wb");
+    assert(corrupt != NULL);
+    assert(fwrite("bad", 1u, 3u, corrupt) == 3u);
+    assert(fclose(corrupt) == 0);
+    assert(save_init());
+    data = save_get_data();
+    assert(data != NULL);
+    assert(data->single[0].best_finish_ms == 0u);
+    assert(save_is_vehicle_unlocked(0u));
+    save_exit();
+
+    remove_save_files();
+    puts("Save-data tests passed.");
+    return 0;
+}

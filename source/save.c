@@ -1,0 +1,287 @@
+#include "save.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <stddef.h>
+
+#define SAVE_MAGIC 0x41524352u /* ARCR */
+#define SAVE_VERSION 1u
+#define SAVE_ALL_VEHICLES ((1u << SAVE_VEHICLE_COUNT) - 1u)
+#define SAVE_ALL_PAINTS ((1u << SAVE_PAINT_COUNT) - 1u)
+
+static SaveData save_data;
+static bool save_initialized;
+static bool save_dirty;
+
+static void save_defaults(void)
+{
+    memset(&save_data, 0, sizeof(save_data));
+    save_data.magic = SAVE_MAGIC;
+    save_data.version = SAVE_VERSION;
+    save_data.unlocked_vehicle_mask = SAVE_ALL_VEHICLES;
+    for (unsigned i = 0u; i < SAVE_VEHICLE_COUNT; i++)
+        save_data.unlocked_paint_mask[i] = SAVE_ALL_PAINTS;
+    save_data.checksum = save_checksum(&save_data);
+}
+
+uint32_t save_checksum(const SaveData* data)
+{
+    if (data == NULL)
+        return 0u;
+
+    const uint8_t* bytes = (const uint8_t*)data;
+    const size_t count = offsetof(SaveData, checksum);
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0u; i < count; i++)
+    {
+        crc ^= bytes[i];
+        for (unsigned bit = 0u; bit < 8u; bit++)
+        {
+            const uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+            crc = (crc >> 1u) ^ (0xEDB88320u & mask);
+        }
+    }
+    return ~crc;
+}
+
+bool save_validate(const SaveData* data)
+{
+    if (data == NULL || data->magic != SAVE_MAGIC ||
+        data->version != SAVE_VERSION ||
+        data->checksum != save_checksum(data))
+        return false;
+
+    if ((data->unlocked_vehicle_mask & ~SAVE_ALL_VEHICLES) != 0u)
+        return false;
+    for (unsigned i = 0u; i < SAVE_VEHICLE_COUNT; i++)
+    {
+        if ((data->unlocked_paint_mask[i] & ~SAVE_ALL_PAINTS) != 0u)
+            return false;
+    }
+    return true;
+}
+
+bool save_init(void)
+{
+    save_defaults();
+    save_initialized = true;
+    save_dirty = false;
+
+    FILE* file = fopen(SAVE_DATA_PATH, "rb");
+    if (file == NULL)
+        return true;
+
+    SaveData candidate;
+    const size_t read_count = fread(&candidate, sizeof(candidate), 1u, file);
+    const int trailing = fgetc(file);
+    const bool read_error = ferror(file) != 0;
+    const int close_result = fclose(file);
+
+    if (read_count == 1u && trailing == EOF && !read_error &&
+        close_result == 0 && save_validate(&candidate))
+    {
+        save_data = candidate;
+        return true;
+    }
+
+    /* Corrupt or unsupported data is ignored; defaults remain usable. */
+    return true;
+}
+
+bool save_flush(void)
+{
+    if (!save_initialized)
+        return false;
+
+    SaveData candidate = save_data;
+    candidate.magic = SAVE_MAGIC;
+    candidate.version = SAVE_VERSION;
+    candidate.checksum = save_checksum(&candidate);
+
+    FILE* file = fopen(SAVE_TEMP_PATH, "wb");
+    if (file == NULL)
+        return false;
+
+    const size_t written = fwrite(&candidate, sizeof(candidate), 1u, file);
+    const int flush_result = fflush(file);
+    const int close_result = fclose(file);
+    if (written != 1u || flush_result != 0 || close_result != 0)
+    {
+        (void)remove(SAVE_TEMP_PATH);
+        return false;
+    }
+
+    if (rename(SAVE_TEMP_PATH, SAVE_DATA_PATH) != 0)
+    {
+        (void)remove(SAVE_TEMP_PATH);
+        return false;
+    }
+
+    save_data = candidate;
+    save_dirty = false;
+    return true;
+}
+
+void save_reset(void)
+{
+    save_defaults();
+    save_initialized = true;
+    save_dirty = true;
+}
+
+const SaveData* save_get_data(void)
+{
+    return save_initialized ? &save_data : NULL;
+}
+
+bool save_record_single(unsigned track, uint32_t finish_ms,
+                        uint32_t best_lap_ms, unsigned position)
+{
+    if (!save_initialized || track >= SAVE_TRACK_COUNT ||
+        finish_ms == 0u || position == 0u)
+        return false;
+
+    SaveSingleRecord* record = &save_data.single[track];
+    bool changed = false;
+    if (record->best_finish_ms == 0u || finish_ms < record->best_finish_ms)
+    {
+        record->best_finish_ms = finish_ms;
+        changed = true;
+    }
+    if (best_lap_ms > 0u &&
+        (record->best_lap_ms == 0u || best_lap_ms < record->best_lap_ms))
+    {
+        record->best_lap_ms = best_lap_ms;
+        changed = true;
+    }
+    if (record->best_position == 0u || position < record->best_position)
+    {
+        record->best_position = position;
+        changed = true;
+    }
+    if (position == 1u)
+    {
+        record->wins++;
+        changed = true;
+    }
+    if (changed)
+    {
+        save_dirty = true;
+        return save_flush();
+    }
+    return true;
+}
+
+bool save_record_time_trial(unsigned track, unsigned vehicle,
+                            uint32_t best_lap_ms, uint32_t total_ms)
+{
+    if (!save_initialized || track >= SAVE_TRACK_COUNT ||
+        vehicle >= SAVE_VEHICLE_COUNT || best_lap_ms == 0u || total_ms == 0u)
+        return false;
+
+    SaveTimeTrialRecord* record = &save_data.time_trial[track][vehicle];
+    bool changed = false;
+    if (record->best_lap_ms == 0u || best_lap_ms < record->best_lap_ms)
+    {
+        record->best_lap_ms = best_lap_ms;
+        changed = true;
+    }
+    if (record->best_total_ms == 0u || total_ms < record->best_total_ms)
+    {
+        record->best_total_ms = total_ms;
+        changed = true;
+    }
+    if (changed)
+    {
+        save_dirty = true;
+        return save_flush();
+    }
+    return true;
+}
+
+bool save_record_championship(uint32_t points, bool won)
+{
+    if (!save_initialized || points == 0u)
+        return false;
+
+    bool changed = false;
+    if (points > save_data.championship.best_points)
+    {
+        save_data.championship.best_points = points;
+        changed = true;
+    }
+    if (won)
+    {
+        save_data.championship.championships_won++;
+        changed = true;
+    }
+    if (changed)
+    {
+        save_dirty = true;
+        return save_flush();
+    }
+    return true;
+}
+
+bool save_record_endless(unsigned track, uint32_t distance_m,
+                         uint32_t elapsed_ms)
+{
+    if (!save_initialized || track >= SAVE_TRACK_COUNT ||
+        distance_m == 0u || elapsed_ms == 0u)
+        return false;
+
+    SaveEndlessRecord* record = &save_data.endless[track];
+    if (distance_m <= record->best_distance_m)
+        return true;
+
+    record->best_distance_m = distance_m;
+    record->best_elapsed_ms = elapsed_ms;
+    save_dirty = true;
+    return save_flush();
+}
+
+bool save_is_vehicle_unlocked(unsigned vehicle)
+{
+    return save_initialized && vehicle < SAVE_VEHICLE_COUNT &&
+        (save_data.unlocked_vehicle_mask & (1u << vehicle)) != 0u;
+}
+
+bool save_unlock_vehicle(unsigned vehicle)
+{
+    if (!save_initialized || vehicle >= SAVE_VEHICLE_COUNT)
+        return false;
+    const uint32_t mask = 1u << vehicle;
+    if ((save_data.unlocked_vehicle_mask & mask) != 0u)
+        return true;
+    save_data.unlocked_vehicle_mask |= mask;
+    save_dirty = true;
+    return save_flush();
+}
+
+bool save_is_paint_unlocked(unsigned vehicle, unsigned paint)
+{
+    return save_initialized && vehicle < SAVE_VEHICLE_COUNT &&
+        paint < SAVE_PAINT_COUNT &&
+        (save_data.unlocked_paint_mask[vehicle] & (1u << paint)) != 0u;
+}
+
+bool save_unlock_paint(unsigned vehicle, unsigned paint)
+{
+    if (!save_initialized || vehicle >= SAVE_VEHICLE_COUNT ||
+        paint >= SAVE_PAINT_COUNT)
+        return false;
+    const uint32_t mask = 1u << paint;
+    if ((save_data.unlocked_paint_mask[vehicle] & mask) != 0u)
+        return true;
+    save_data.unlocked_paint_mask[vehicle] |= mask;
+    save_dirty = true;
+    return save_flush();
+}
+
+void save_exit(void)
+{
+    if (save_initialized && save_dirty)
+        (void)save_flush();
+    save_initialized = false;
+    save_dirty = false;
+}

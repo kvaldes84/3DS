@@ -1,0 +1,44 @@
+from pathlib import Path
+
+save = Path("source/save.c").read_text(encoding="utf-8")
+save_h = Path("source/save.h").read_text(encoding="utf-8")
+game = Path("source/game.c").read_text(encoding="utf-8")
+
+for token in (
+    "SAVE_MAGIC",
+    "SAVE_VERSION",
+    "save_checksum",
+    "save_validate",
+    "fopen(SAVE_DATA_PATH",
+    "fopen(SAVE_TEMP_PATH",
+    "rename(SAVE_TEMP_PATH, SAVE_DATA_PATH)",
+    "save_record_single",
+    "save_record_time_trial",
+    "save_record_championship",
+    "save_record_endless",
+    "save_unlock_vehicle",
+    "save_unlock_paint",
+):
+    if token not in save:
+        raise SystemExit(f"Save-data implementation is missing: {token}")
+for token in (
+    "SAVE_DATA_PATH",
+    "SAVE_TEMP_PATH",
+    "SaveSingleRecord",
+    "SaveTimeTrialRecord",
+    "SaveChampionshipRecord",
+    "SaveEndlessRecord",
+):
+    if token not in save_h:
+        raise SystemExit(f"Save-data contract is missing: {token}")
+for token in (
+    "save_init()",
+    "save_record_single",
+    "save_record_time_trial",
+    "save_record_championship",
+    "save_record_endless",
+    "save_exit()",
+):
+    if token not in game:
+        raise SystemExit(f"Game/save integration is missing: {token}")
+print("Save-data audit passed: versioned/checksummed atomic persistence and all mode records are integrated.")

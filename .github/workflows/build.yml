@@ -195,6 +195,11 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -Isource source/race.c tests/race_test.c -lm -o /tmp/race_test
           /tmp/race_test
 
+      - name: Test production save-data system
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -DSAVE_TEST -Isource source/save.c tests/save_test.c -o /tmp/save_test
+          /tmp/save_test
+
       - name: Audit race framework integration
         run: python3 tools/audit_race_framework.py
 

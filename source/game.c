@@ -15,6 +15,7 @@
 #include "npc.h"
 #include "race.h"
 #include "render.h"
+#include "save.h"
 #include "track.h"
 #include "vehicle.h"
 
@@ -37,6 +38,7 @@ static const uint32_t championship_points_table[8] =
 
 static GameState game_state = GAME_STATE_MENU;
 static bool audio_ready;
+static bool save_ready;
 static bool render_attempted;
 static bool hud_attempted;
 static bool npc_initialized;
@@ -48,6 +50,7 @@ static unsigned championship_start_track;
 static unsigned championship_heat;
 static uint32_t championship_points;
 static uint32_t championship_positions[GAME_CHAMPIONSHIP_ROUNDS];
+static uint32_t championship_racer_points[NPC_RACER_COUNT];
 static bool championship_heat_scored;
 
 static unsigned game_find_track_index(const char* track_id)
@@ -133,12 +136,71 @@ static void game_record_championship_heat(void)
 
     const unsigned position = race->position;
     championship_positions[championship_heat] = position;
-    championship_points += game_championship_points(position);
+
+    size_t standing_count = 0u;
+    const RaceStanding* standings =
+        race_get_standings(&standing_count);
+    for (size_t i = 0u; standings != NULL && i < standing_count; i++)
+    {
+        const unsigned racer = standings[i].is_player
+            ? 0u : (unsigned)standings[i].racer_id;
+        if (racer < NPC_RACER_COUNT)
+            championship_racer_points[racer] +=
+                game_championship_points(standings[i].position);
+    }
+
+    championship_points = championship_racer_points[0];
     championship_heat_scored = true;
 
     if (championship_heat + 1u == GAME_CHAMPIONSHIP_ROUNDS)
+    {
+        bool won = true;
+        for (unsigned i = 1u; i < NPC_RACER_COUNT; i++)
+        {
+            if (championship_racer_points[i] >
+                championship_racer_points[0])
+            {
+                won = false;
+                break;
+            }
+        }
+        if (save_ready)
+            (void)save_record_championship(championship_points, won);
         hud_set_championship_summary(championship_points,
                                      championship_positions);
+    }
+}
+
+static void game_record_race_result(void)
+{
+    if (!save_ready)
+        return;
+
+    const RaceSnapshot* race = race_get_snapshot();
+    if (race == NULL)
+        return;
+
+    const unsigned track_index = game_find_track_index(active_track_id);
+    const uint32_t finish_ms =
+        (uint32_t)(race->finish_time * 1000.0f + 0.5f);
+    const uint32_t best_lap_ms =
+        (uint32_t)(race->best_lap_time * 1000.0f + 0.5f);
+
+    if (active_mode == GAME_MODE_SINGLE_RACE)
+    {
+        (void)save_record_single(track_index, finish_ms, best_lap_ms,
+                                 race->position);
+    }
+    else if (active_mode == GAME_MODE_TIME_TRIAL)
+    {
+        (void)save_record_time_trial(
+            track_index, (unsigned)vehicle_get_selected_model(),
+            best_lap_ms, finish_ms);
+    }
+    else if (active_mode == GAME_MODE_CHAMPIONSHIP)
+    {
+        game_record_championship_heat();
+    }
 }
 
 static bool game_advance_championship(void)
@@ -155,6 +217,8 @@ static bool game_advance_championship(void)
         championship_heat_scored = false;
         memset(championship_positions, 0,
                sizeof(championship_positions));
+        memset(championship_racer_points, 0,
+               sizeof(championship_racer_points));
     }
 
     const unsigned track_index =
@@ -173,6 +237,7 @@ bool game_init(void)
 
     game_state = GAME_STATE_MENU;
     audio_ready = false;
+    save_ready = save_init();
     render_attempted = false;
     hud_attempted = false;
     npc_initialized = false;
@@ -208,6 +273,8 @@ bool game_init(void)
     championship_points = 0u;
     championship_heat_scored = false;
     memset(championship_positions, 0, sizeof(championship_positions));
+    memset(championship_racer_points, 0,
+           sizeof(championship_racer_points));
 
     gfxSet3D(true);
     if (!game_load_track(active_track_id))
@@ -313,7 +380,7 @@ unsigned game_update(float frame_delta, uint32_t keys_down)
         {
             game_state = GAME_STATE_RESULTS;
             simulation_accumulator = 0.0f;
-            game_record_championship_heat();
+            game_record_race_result();
             if (audio_ready)
                 audio_stop_race();
             break;
@@ -347,7 +414,28 @@ void game_draw(float slider)
 
 void game_exit(void)
 {
+    if (save_ready && active_mode == GAME_MODE_ENDLESS && npc_initialized)
+    {
+        const RaceSnapshot* race = race_get_snapshot();
+        if (race != NULL && race->distance > 0.0f &&
+            race->elapsed_time > 0.0f)
+        {
+            const unsigned track_index = game_find_track_index(active_track_id);
+            const uint32_t distance_m =
+                (uint32_t)(race->distance + 0.5f);
+            const uint32_t elapsed_ms =
+                (uint32_t)(race->elapsed_time * 1000.0f + 0.5f);
+            (void)save_record_endless(track_index, distance_m, elapsed_ms);
+        }
+    }
+
     game_unload_track();
+
+    if (save_ready)
+    {
+        save_exit();
+        save_ready = false;
+    }
 
     if (audio_ready)
     {
