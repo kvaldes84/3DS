@@ -58,6 +58,8 @@ typedef struct
     SaveEndlessRecord endless[SAVE_TRACK_COUNT];
     uint32_t unlocked_vehicle_mask;
     uint32_t unlocked_paint_mask[SAVE_VEHICLE_COUNT];
+    uint32_t selected_vehicle;
+    uint32_t selected_paint[SAVE_VEHICLE_COUNT];
     uint32_t checksum;
 } SaveData;
 
@@ -81,5 +83,6 @@ bool save_is_vehicle_unlocked(unsigned vehicle);
 bool save_unlock_vehicle(unsigned vehicle);
 bool save_is_paint_unlocked(unsigned vehicle, unsigned paint);
 bool save_unlock_paint(unsigned vehicle, unsigned paint);
+bool save_set_selection(unsigned vehicle, unsigned paint);
 
 #endif

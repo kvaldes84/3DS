@@ -16,7 +16,7 @@ The binary record contains a magic value, format version, fixed-width record fie
 - Time Trial: best lap and total time per circuit and vehicle.
 - Championship: highest total points and championship wins.
 - Endless: maximum distance and elapsed time per circuit.
-- Unlocks: vehicle and paint bitmasks, currently initialized with the existing vehicles and paints unlocked so current selection behaviour is preserved.
+- Unlocks: vehicle and paint bitmasks, currently initialized with the existing vehicles and paints unlocked so current selection behaviour is preserved. The selected vehicle and each vehicle's selected paint are also persisted.
 
 The game reports completed results to the save module. The save module owns serialization, validation and file I/O. Failed writes leave the in-memory data available for a later retry and do not interrupt a race.
 

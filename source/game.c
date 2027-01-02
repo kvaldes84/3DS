@@ -238,6 +238,19 @@ bool game_init(void)
     game_state = GAME_STATE_MENU;
     audio_ready = false;
     save_ready = save_init();
+    if (save_ready)
+    {
+        const SaveData* saved = save_get_data();
+        if (saved != NULL &&
+            saved->selected_vehicle < VEHICLE_MODEL_COUNT &&
+            save_is_vehicle_unlocked(saved->selected_vehicle))
+        {
+            selected_vehicle = (VehicleModelId)saved->selected_vehicle;
+            if (saved->selected_paint[selected_vehicle] < NPC_COLOR_COUNT)
+                selected_color =
+                    (NpcColor)saved->selected_paint[selected_vehicle];
+        }
+    }
     render_attempted = false;
     hud_attempted = false;
     npc_initialized = false;
@@ -263,6 +276,9 @@ bool game_init(void)
         game_state = GAME_STATE_EXITING;
         return false;
     }
+    if (save_ready)
+        (void)save_set_selection((unsigned)selected_vehicle,
+                                 (unsigned)selected_color);
 
     active_mode = selected_mode;
     active_color = selected_color;

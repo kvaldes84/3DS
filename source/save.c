@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 #define SAVE_MAGIC 0x41524352u /* ARCR */
-#define SAVE_VERSION 1u
+#define SAVE_VERSION 2u
 #define SAVE_ALL_VEHICLES ((1u << SAVE_VEHICLE_COUNT) - 1u)
 #define SAVE_ALL_PAINTS ((1u << SAVE_PAINT_COUNT) - 1u)
 
@@ -20,7 +20,11 @@ static void save_defaults(void)
     save_data.version = SAVE_VERSION;
     save_data.unlocked_vehicle_mask = SAVE_ALL_VEHICLES;
     for (unsigned i = 0u; i < SAVE_VEHICLE_COUNT; i++)
+    {
         save_data.unlocked_paint_mask[i] = SAVE_ALL_PAINTS;
+        save_data.selected_paint[i] = 0u;
+    }
+    save_data.selected_vehicle = 0u;
     save_data.checksum = save_checksum(&save_data);
 }
 
@@ -53,9 +57,12 @@ bool save_validate(const SaveData* data)
 
     if ((data->unlocked_vehicle_mask & ~SAVE_ALL_VEHICLES) != 0u)
         return false;
+    if (data->selected_vehicle >= SAVE_VEHICLE_COUNT)
+        return false;
     for (unsigned i = 0u; i < SAVE_VEHICLE_COUNT; i++)
     {
-        if ((data->unlocked_paint_mask[i] & ~SAVE_ALL_PAINTS) != 0u)
+        if ((data->unlocked_paint_mask[i] & ~SAVE_ALL_PAINTS) != 0u ||
+            data->selected_paint[i] >= SAVE_PAINT_COUNT)
             return false;
     }
     return true;
@@ -274,6 +281,24 @@ bool save_unlock_paint(unsigned vehicle, unsigned paint)
     if ((save_data.unlocked_paint_mask[vehicle] & mask) != 0u)
         return true;
     save_data.unlocked_paint_mask[vehicle] |= mask;
+    save_dirty = true;
+    return save_flush();
+}
+
+bool save_set_selection(unsigned vehicle, unsigned paint)
+{
+    if (!save_initialized || vehicle >= SAVE_VEHICLE_COUNT ||
+        paint >= SAVE_PAINT_COUNT ||
+        !save_is_vehicle_unlocked(vehicle) ||
+        !save_is_paint_unlocked(vehicle, paint))
+        return false;
+
+    if (save_data.selected_vehicle == vehicle &&
+        save_data.selected_paint[vehicle] == paint)
+        return true;
+
+    save_data.selected_vehicle = vehicle;
+    save_data.selected_paint[vehicle] = paint;
     save_dirty = true;
     return save_flush();
 }

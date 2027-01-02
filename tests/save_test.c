@@ -28,6 +28,8 @@ int main(void)
     assert(save_record_endless(2u, 15000u, 240000u));
     assert(save_unlock_vehicle(2u));
     assert(save_unlock_paint(1u, 4u));
+    assert(save_set_selection(2u, 4u));
+    assert(!save_set_selection(SAVE_VEHICLE_COUNT, 0u));
     data = save_get_data();
     assert(data->single[0].best_finish_ms == 120000u);
     assert(data->single[0].best_lap_ms == 39000u);
@@ -38,6 +40,8 @@ int main(void)
     assert(data->endless[2].best_distance_m == 15000u);
     assert(save_is_vehicle_unlocked(2u));
     assert(save_is_paint_unlocked(1u, 4u));
+    assert(data->selected_vehicle == 2u);
+    assert(data->selected_paint[2] == 4u);
     assert(save_validate(data));
 
     save_exit();
@@ -46,6 +50,8 @@ int main(void)
     assert(data->single[0].best_finish_ms == 120000u);
     assert(data->championship.championships_won == 1u);
     assert(data->endless[2].best_distance_m == 15000u);
+    assert(data->selected_vehicle == 2u);
+    assert(data->selected_paint[2] == 4u);
     save_exit();
 
     FILE* corrupt = fopen(SAVE_DATA_PATH, "wb");

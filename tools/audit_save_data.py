@@ -18,6 +18,7 @@ for token in (
     "save_record_endless",
     "save_unlock_vehicle",
     "save_unlock_paint",
+    "save_set_selection",
 ):
     if token not in save:
         raise SystemExit(f"Save-data implementation is missing: {token}")
@@ -37,6 +38,7 @@ for token in (
     "save_record_time_trial",
     "save_record_championship",
     "save_record_endless",
+    "save_set_selection",
     "save_exit()",
 ):
     if token not in game:
