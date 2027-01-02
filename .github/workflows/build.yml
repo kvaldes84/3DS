@@ -114,6 +114,15 @@ jobs:
       - name: Validate cached NPC render poses
         run: python3 tools/audit_npc_render_pose_cache.py
 
+      - name: Validate cached static vehicle vertex attributes
+        run: python3 tools/audit_static_vehicle_attributes.py
+
+      - name: Validate fixed integer-power geometry math
+        run: python3 tools/audit_fixed_integer_powers.py
+
+      - name: Validate cached render trigonometry
+        run: python3 tools/audit_cached_render_trigonometry.py
+
       - name: Validate partial renderer initialization cleanup
         run: python3 tools/audit_renderer_lifecycle.py
 
