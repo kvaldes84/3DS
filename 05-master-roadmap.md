@@ -119,6 +119,6 @@ Build a complete, enjoyable and expandable 3D arcade racing game for the New Nin
 | 9. Audio and Presentation | IMPLEMENTED + CI PASS | Procedural effects/music, minimap, pause lifecycle, weather rain ambience and expanded weather menu. Runtime audio/visual review remains. |
 | 10. Modes and Progression | IMPLEMENTED + CI PASS | Seven modes including Drift Challenge, five-round Championship, stable-ID Elimination, per-mode records, unlock masks and persistent save-v7 data. Runtime verification remains. |
 | 11. Advanced Expansion | IMPLEMENTED + CI PASS | Five weather/time presets, rain handling/audio, day/night rendering, four vehicles, six paints, five circuits, Sprint, Elimination and Drift Challenge. Multiplayer is excluded. Runtime verification remains. |
-| 12. Release Certification | NOT STARTED | Consolidated emulator and physical hardware testing, frame pacing, memory, stereo, licensing and release documentation. |
+| 12. Release Certification | ACTIVE — EMULATOR TEST READY | Build/package and notices are verified; the consolidated emulator checklist is prepared. Runtime, physical New 3DS XL performance and the owner source-license choice remain. |
 
 CI acceptance does not substitute for the final emulator and physical New Nintendo 3DS XL verification required by the roadmap.

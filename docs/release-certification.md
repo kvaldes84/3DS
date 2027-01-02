@@ -5,17 +5,17 @@
 
 ## Automated build evidence
 
-Latest full workflow: [#53321274640](https://github.com/kvaldes84/3DS/actions/runs/53321274640).
-- Branch commit: `0b78cee738f5bcfda8f9f25a920bd428fb0aa772`.
-- Latest code-bearing commit: `28ed81107f14f1f3247cfcd26ff802c439192428` (the subsequent commit adds notices and documentation).
+Latest code-bearing full workflow: [#53321937625](https://github.com/kvaldes84/3DS/actions/runs/53321937625).
+- Branch commit: `d7287a183317c0b78d0dada2da50bf9b2951870e`.
+- Latest code-bearing commit: `28ed81107f14f1f3247cfcd26ff802c439192428`; later commits update release notices and certification documentation.
 - Source audits: passed.
 - Host tests: passed, including race framework, vehicle dynamics, collision, stable-ID opponent elimination, Drift Challenge scoring and penalties, save persistence and v6-to-v7 migration, environment state, five-track environment integration, Sprint and Elimination.
 - Clean devkitPro build and Homebrew Launcher package: passed.
 
 Artifacts:
-- `ArcadeRacer-build` — artifact 18475580568.
-- `ArcadeRacer-SD-Package` — artifact 18473879129.
-- `PICA200-ShadowMap-Probe` — artifact 18475016907.
+- `ArcadeRacer-build` — artifact 18474753579.
+- `ArcadeRacer-SD-Package` — artifact 18474988001.
+- `PICA200-ShadowMap-Probe` — artifact 18475681817.
 
 The build archive was downloaded and inspected:
 - `ArcadeRacer.3dsx`: 1,167,388 bytes.

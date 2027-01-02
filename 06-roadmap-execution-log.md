@@ -24,7 +24,7 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 | 9 | Audio and Presentation | ACTIVE — CI PASS, RUNTIME PENDING | Procedural effects, original menu/race synth cue, rain ambience, live circuit minimap and corrected circuit-selection wraparound. Multi-track soundtrack variation and presentation polish remain. |
 | 10 | Modes and Progression | IMPLEMENTED + CI PASS | Seven modes including Sprint, Elimination and Drift Challenge, five-round Championship, separate per-mode records, selected vehicle/paint persistence, save-v7 migration and record display in the mode menu. Unlock flags exist; progression-driven unlock rules remain. |
 | 11 | Advanced Expansion | IMPLEMENTED + CI PASS — RUNTIME PENDING | Five weather/time presets, rain ambience and grip, day/night rendering, four vehicles, six paints, five circuits, Sprint, Elimination and Drift Challenge. Multiplayer is excluded by owner direction. |
-| 12 | Release Certification | NOT STARTED | Final CI, emulator, physical hardware, performance, memory, licensing and release checks remain. |
+| 12 | Release Certification | ACTIVE — EMULATOR TEST READY | Build/package and notices are verified; the consolidated emulator checklist is prepared. Runtime, physical New 3DS XL performance and the owner source-license choice remain. |
 
 ## Stage 11 — Advanced expansion
 
@@ -82,8 +82,8 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 ### Stage 11 verification boundary
 
 - Latest code implementation commit: `28ed81107f14f1f3247cfcd26ff802c439192428`; the later branch commit adds release notices and documentation.
-- Latest full workflow [#53321274640](https://github.com/kvaldes84/3DS/actions/runs/53321274640) passed all source audits, five-circuit host integrations, all seven mode checks, Drift Challenge scoring/penalty tests, save-v6-to-v7 migration/persistence and the clean devkitPro build/package.
-- Artifacts: `ArcadeRacer-build` 18475580568; `ArcadeRacer-SD-Package` 18473879129; `PICA200-ShadowMap-Probe` 18475016907. The build and SD package archives were downloaded and inspected; the package contains the .3dsx, SMDH and `THIRD_PARTY_NOTICES.md`.
+- Latest full workflow [#53321937625](https://github.com/kvaldes84/3DS/actions/runs/53321937625) passed all source audits, five-circuit host integrations, all seven mode checks, Drift Challenge scoring/penalty tests, save-v6-to-v7 migration/persistence and the clean devkitPro build/package.
+- Artifacts: `ArcadeRacer-build` 18474753579; `ArcadeRacer-SD-Package` 18474988001; `PICA200-ShadowMap-Probe` 18475681817. The build and SD package archives were downloaded and inspected; the package contains the .3dsx, SMDH and `THIRD_PARTY_NOTICES.md`.
 - Stage 11 implementation and CI/build validation are complete. The current build is ready for the consolidated emulator test; see `docs/consolidated-emulator-test-plan.md`.
 - No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified. Licensing and final integration into `main` remain open.
 - Stage 12 Release Certification remains open.
