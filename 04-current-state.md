@@ -7,7 +7,7 @@
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
 - Active implementation branch: visual/baked-environment-shadows
-- Current PR: [#46 — Bake static environment shadows into terrain and road](https://github.com/kvaldes84/3DS/pull/46)
+- Current PR: [#47 — Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -115,6 +115,7 @@ The active draft sequence is:
 21. PR #41 — [Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
 22. PR #42 — [Add an isolated PICA200 shadow-map probe](https://github.com/kvaldes84/3DS/pull/42)
 23. PR #45 — [Add low-resolution dynamic car shadows to the road](https://github.com/kvaldes84/3DS/pull/45)
+24. PR #47 — [Combine baked environment shadows with dynamic car shadows](https://github.com/kvaldes84/3DS/pull/47)
 24. PR #46 — [Bake static environment shadows into terrain and road](https://github.com/kvaldes84/3DS/pull/46)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
