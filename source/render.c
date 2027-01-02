@@ -540,9 +540,100 @@ static void update_npc_contact_shadows(void)
     }
 }
 
+static void transform_npc_mesh(const NpcState* npc,
+                               const TrackPose* pose,
+                               const RenderVertex* local_vertices,
+                               RenderVertex* output_vertices,
+                               const uint8_t* vertex_parts,
+                               const NsxPart* parts,
+                               size_t vertex_count)
+{
+    const float wheel_spin = fmodf(
+        npc->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
+    const float steering = npc->steering * 0.436332313f;
+    const float wheel_cos = cosf(wheel_spin);
+    const float wheel_sin = sinf(wheel_spin);
+    const float steer_cos = cosf(steering);
+    const float steer_sin = sinf(steering);
+    const float pod_cos = cosf(NSX_POD_DOWN_RAD);
+    const float pod_sin = sinf(NSX_POD_DOWN_RAD);
+
+    for (size_t i = 0; i < vertex_count; i++)
+    {
+        const size_t part_index = vertex_parts[i];
+        const NsxPart* part = &parts[part_index];
+        const bool is_wheel = part_index >= NSX_WHEEL_FL &&
+                              part_index <= NSX_WHEEL_RR;
+        const bool is_front_wheel = part_index == NSX_WHEEL_FL ||
+                                    part_index == NSX_WHEEL_FR;
+        const bool is_pod = part_index == NSX_POD_L ||
+                            part_index == NSX_LENS_L ||
+                            part_index == NSX_POD_R ||
+                            part_index == NSX_LENS_R;
+        const bool is_lens = part_index == NSX_LENS_L ||
+                             part_index == NSX_LENS_R;
+
+        const RenderVertex* local = &local_vertices[i];
+        RenderVertex* world = &output_vertices[i];
+
+        float x = local->position[0] - part->pivot[0];
+        float y = local->position[1] - part->pivot[1];
+        float z = local->position[2] - part->pivot[2];
+
+        if (is_wheel || is_pod)
+        {
+            const float rotation_cos = is_wheel ? wheel_cos : pod_cos;
+            const float rotation_sin = is_wheel ? wheel_sin : pod_sin;
+            const float rotated_y = y * rotation_cos - z * rotation_sin;
+            const float rotated_z = y * rotation_sin + z * rotation_cos;
+            y = rotated_y;
+            z = rotated_z;
+        }
+
+        if (is_front_wheel)
+        {
+            const float rotated_x = x * steer_cos + z * steer_sin;
+            const float rotated_z = -x * steer_sin + z * steer_cos;
+            x = rotated_x;
+            z = rotated_z;
+        }
+
+        x += part->pivot[0];
+        y += part->pivot[1];
+        z += part->pivot[2];
+
+        world->position[0] = pose->position[0] +
+            pose->right[0] * x + pose->up[0] * y + pose->forward[0] * z;
+        world->position[1] = pose->position[1] +
+            pose->right[1] * x + pose->up[1] * y + pose->forward[1] * z;
+        world->position[2] = pose->position[2] +
+            pose->right[2] * x + pose->up[2] * y + pose->forward[2] * z;
+
+        float brightness = 1.0f;
+        if (part_index == NSX_TAILLAMP && npc->braking)
+            brightness = NSX_TAIL_BRAKE;
+        else if (is_lens)
+            brightness = 0.18f;
+
+        world->color[0] = fminf(1.0f, local->color[0] * brightness);
+        world->color[1] = fminf(1.0f, local->color[1] * brightness);
+        world->color[2] = fminf(1.0f, local->color[2] * brightness);
+        world->color[3] = local->color[3];
+        world->texcoord[0] = local->texcoord[0];
+        world->texcoord[1] = local->texcoord[1];
+    }
+}
+
+static bool npc_uses_lod(const NpcState* npc)
+{
+    const VehicleState* player = vehicle_get_state();
+    return player != NULL &&
+        fabsf(npc->distance - player->distance) > NPC_LOD_DISTANCE;
+}
+
 static void update_npc_car_transforms(void)
 {
-    if (npc_vertex_buffer == NULL)
+    if (npc_vertex_buffer == NULL || npc_lod_vertex_buffer == NULL)
         return;
 
     const NpcState* states = npc_get_states();
@@ -554,93 +645,42 @@ static void update_npc_car_transforms(void)
         const NpcState* npc = &states[npc_index];
         if (!npc_is_visible(npc))
             continue;
+
         TrackPose pose;
         if (!track_sample(npc->distance, npc->lateral_offset, &pose))
             continue;
 
-        RenderVertex* output_vertices =
-            npc_vertex_buffer + npc_index * NSX_VERTEX_COUNT;
-        const RenderVertex* local_vertices =
-            npc_local_vertices[npc->color];
+        const bool use_lod = npc_uses_lod(npc);
+        RenderVertex* output_vertices;
+        const RenderVertex* local_vertices;
+        const uint8_t* vertex_parts;
+        const NsxPart* parts;
+        size_t vertex_count;
 
-        const float wheel_spin = fmodf(
-            npc->distance / NSX_WHEEL_RADIUS, 6.28318530718f);
-        const float steering = npc->steering * 0.436332313f;
-        const float wheel_cos = cosf(wheel_spin);
-        const float wheel_sin = sinf(wheel_spin);
-        const float steer_cos = cosf(steering);
-        const float steer_sin = sinf(steering);
-        const float pod_cos = cosf(NSX_POD_DOWN_RAD);
-        const float pod_sin = sinf(NSX_POD_DOWN_RAD);
-
-        for (size_t i = 0; i < NSX_VERTEX_COUNT; i++)
+        if (use_lod)
         {
-            const size_t part_index = player_car_vertex_part[i];
-            const NsxPart* part = &nsx_parts[part_index];
-            const bool is_wheel = part_index >= NSX_WHEEL_FL &&
-                                  part_index <= NSX_WHEEL_RR;
-            const bool is_front_wheel = part_index == NSX_WHEEL_FL ||
-                                        part_index == NSX_WHEEL_FR;
-            const bool is_pod = part_index == NSX_POD_L ||
-                                part_index == NSX_LENS_L ||
-                                part_index == NSX_POD_R ||
-                                part_index == NSX_LENS_R;
-            const bool is_lens = part_index == NSX_LENS_L ||
-                                 part_index == NSX_LENS_R;
-
-            const RenderVertex* local = &local_vertices[i];
-            RenderVertex* world = &output_vertices[i];
-
-            float x = local->position[0] - part->pivot[0];
-            float y = local->position[1] - part->pivot[1];
-            float z = local->position[2] - part->pivot[2];
-
-            if (is_wheel || is_pod)
-            {
-                const float rotation_cos = is_wheel ? wheel_cos : pod_cos;
-                const float rotation_sin = is_wheel ? wheel_sin : pod_sin;
-                const float rotated_y = y * rotation_cos - z * rotation_sin;
-                const float rotated_z = y * rotation_sin + z * rotation_cos;
-                y = rotated_y;
-                z = rotated_z;
-            }
-
-            if (is_front_wheel)
-            {
-                const float rotated_x = x * steer_cos + z * steer_sin;
-                const float rotated_z = -x * steer_sin + z * steer_cos;
-                x = rotated_x;
-                z = rotated_z;
-            }
-
-            x += part->pivot[0];
-            y += part->pivot[1];
-            z += part->pivot[2];
-
-            world->position[0] = pose.position[0] +
-                pose.right[0] * x + pose.up[0] * y + pose.forward[0] * z;
-            world->position[1] = pose.position[1] +
-                pose.right[1] * x + pose.up[1] * y + pose.forward[1] * z;
-            world->position[2] = pose.position[2] +
-                pose.right[2] * x + pose.up[2] * y + pose.forward[2] * z;
-
-            float brightness = 1.0f;
-            if (part_index == NSX_TAILLAMP && npc->braking)
-                brightness = NSX_TAIL_BRAKE;
-            else if (is_lens)
-                brightness = 0.18f;
-
-            world->color[0] = fminf(1.0f, local->color[0] * brightness);
-            world->color[1] = fminf(1.0f, local->color[1] * brightness);
-            world->color[2] = fminf(1.0f, local->color[2] * brightness);
-            world->color[3] = local->color[3];
-            world->texcoord[0] = local->texcoord[0];
-            world->texcoord[1] = local->texcoord[1];
+            output_vertices = npc_lod_vertex_buffer +
+                npc_index * NSX_LOD_VERTEX_COUNT;
+            local_vertices = npc_lod_local_vertices[npc->color];
+            vertex_parts = npc_lod_vertex_part;
+            parts = nsx_lod_parts;
+            vertex_count = NSX_LOD_VERTEX_COUNT;
+        }
+        else
+        {
+            output_vertices = npc_vertex_buffer +
+                npc_index * NSX_VERTEX_COUNT;
+            local_vertices = npc_local_vertices[npc->color];
+            vertex_parts = player_car_vertex_part;
+            parts = nsx_parts;
+            vertex_count = NSX_VERTEX_COUNT;
         }
 
+        transform_npc_mesh(npc, &pose, local_vertices, output_vertices,
+                           vertex_parts, parts, vertex_count);
         GSPGPU_FlushDataCache(
             output_vertices,
-            (u32)(NSX_VERTEX_COUNT * sizeof(RenderVertex)));
+            (u32)(vertex_count * sizeof(RenderVertex)));
     }
     update_npc_contact_shadows();
 }
