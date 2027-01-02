@@ -422,3 +422,18 @@ The complete roadmap is now tracked in `05-master-roadmap.md`; implementation pr
 - Added a distinct desert ground profile, adaptive sand terrain, distant mesa silhouettes, rock formations and desert scrub, while retaining shared gravel runoff, safety barriers, pit/paddock and race signage.
 - Added Mesa-specific route acceptance and static environment integration audits.
 - Added a host integration test that builds track and environment meshes for all four circuits and checks ground geometry and shadow-caster registration. CI validation is pending.
+
+
+### Stage 7 — Mesa and four-environment CI checkpoint
+
+- Workflow: [#53264475398](https://github.com/kvaldes84/3DS/actions/runs/53264475398)
+- Tested commit: `f9f4fb0788d0a528a481adb5ba1e814a42f0d91c`.
+- Mesa route acceptance, desert integration audit, all prior route/vehicle/render audits and the clean devkitPro build/package passed.
+- Host integration test successfully built all four track/environment combinations and confirmed ground geometry and shadow casters:
+  - North Ridge: 23,448 vertices.
+  - Long Beach: 77,484 vertices (4,436 below the 81,920-vertex allocation).
+  - Laguna Seca: 61,812 vertices.
+  - Mesa Run: 30,006 vertices.
+- Long Beach had previously reached the environment vertex cap before completing construction. Reduced distant building detail, terrain subdivision, street markings, fence density and one grandstand. The complete environment now builds with headroom.
+- Artifacts: `ArcadeRacer-build` 18451209024; `ArcadeRacer-SD-Package` 18452495609; `PICA200-ShadowMap-Probe` 18452375769 (expire 2027-01-16).
+- Emulator visuals, handling, camera framing and full-scene performance remain unverified until the consolidated final test pass.

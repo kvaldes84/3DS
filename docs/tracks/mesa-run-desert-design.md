@@ -27,3 +27,8 @@ An original high-speed desert circuit through a stylized mesa landscape. The rou
 The shared route pipeline validates winding, route length, sample spacing, non-adjacent intersections and grade. The Mesa-specific audit also checks the two-mile inside-line estimate, start-straight length and minimum radius. The host track/environment integration test builds the full environment mesh for every circuit and checks that it remains within the runtime allocation budget.
 
 Emulator appearance, collision feel, camera framing and full-scene frame pacing remain to be verified in the final consolidated test pass.
+
+
+## CI result
+
+The Mesa route audit and static environment integration audit passed. The host integration test generated the full Mesa environment at 30,006 vertices and registered shadow casters. The clean devkitPro build and package passed in workflow #53264475398. Visual appearance, collision feel, camera framing and frame pacing remain for emulator verification.

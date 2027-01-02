@@ -213,7 +213,13 @@ The first CI attempt exposed a Makefile recipe-placement error: the nested build
 - Artifacts: `ArcadeRacer-build` 18451172718; `ArcadeRacer-SD-Package` 18451801168; `PICA200-ShadowMap-Probe` 18451686543.
 - IMPLEMENTED: added Mesa Run Desert Circuit (3,576.9m, 20 control points, elevated profile) and its desert terrain, mesa silhouettes, rock formations and scrub.
 - IMPLEMENTED: added Mesa route acceptance audit, desert integration audit and a host test that builds all four track/environment combinations.
-- REMAINING: run the expanded route and environment host tests plus clean devkitPro build; inspect Mesa scenery clearances, camera framing, collision feel and full-scene performance in the final consolidated emulator pass.
+- PASSED: Mesa route acceptance, static desert integration audit and host environment mesh generation for all four circuits.
+- PASSED: clean devkitPro .3dsx and Homebrew Launcher package build.
+- Environment mesh counts: North Ridge 23,448; Long Beach 77,484; Laguna Seca 61,812; Mesa Run 30,006 (allocation limit 81,920).
+- Fixed a pre-existing Long Beach environment overflow by reducing distant city asset detail and non-essential scenery mesh density; the full environment now builds with 4,436 vertices of headroom.
+- Workflow: [#53264475398](https://github.com/kvaldes84/3DS/actions/runs/53264475398), tested commit `f9f4fb0788d0a528a481adb5ba1e814a42f0d91c`.
+- Artifacts: `ArcadeRacer-build` 18451209024; `ArcadeRacer-SD-Package` 18452495609; `PICA200-ShadowMap-Probe` 18452375769.
+- REMAINING: consolidated emulator verification of road/scenery appearance, collision, camera framing, loading and full-scene frame pacing.
 
 
 ### Mesa Run implementation checkpoint

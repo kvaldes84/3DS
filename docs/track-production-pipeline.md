@@ -53,3 +53,10 @@ Mesa Run adds a fourth original route and a distinct desert environment. Its 20-
 The environment adds a sand-coloured adaptive terrain grid, distant layered mesa silhouettes, rock formations, desert scrub, gravel runoff, safety barriers, pit/paddock, start/finish and marshal signage. The track's ground profile uses its own desert dune and mesa-ridge terms while sharing the elevated-course road-probe cache.
 
 CI now compiles and runs a host integration test against all four runtime track/environment combinations. It verifies successful track construction, environment generation, ground mesh presence, and shadow-caster registration. This does not replace emulator visual/performance verification.
+
+
+## Mesa and environment integration checkpoint
+
+Workflow #53264475398 passed the Mesa-specific route audit, desert environment static audit, host integration test for all four circuits and clean devkitPro build. Environment vertex counts (allocation limit 81,920): North Ridge 23,448; Long Beach 77,484; Laguna Seca 61,812; Mesa Run 30,006.
+
+The host test caught a pre-existing Long Beach overflow. Distant city buildings now use lower-detail meshes, the ground grid and street markings are less dense, catch fencing uses fewer rails/posts, and the downtown scene uses one generic grandstand. The full environment now builds; emulator inspection is still required to confirm that the reductions preserve the intended presentation.
