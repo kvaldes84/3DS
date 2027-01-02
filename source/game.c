@@ -202,6 +202,12 @@ static void game_record_race_result(void)
     {
         (void)save_record_sprint(track_index, finish_ms, race->position);
     }
+    else if (active_mode == GAME_MODE_ELIMINATION)
+    {
+        (void)save_record_elimination(
+            track_index, finish_ms, race->position,
+            !race->player_eliminated);
+    }
     else if (active_mode == GAME_MODE_TIME_TRIAL)
     {
         (void)save_record_time_trial(

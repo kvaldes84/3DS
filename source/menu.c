@@ -177,6 +177,14 @@ static void draw_menu(C3D_RenderTarget* target, C2D_TextBuf buffer,
                     (unsigned)saved->sprint[selected_circuit].best_position,
                     (unsigned)saved->sprint[selected_circuit].wins);
             }
+            else if (selected_mode == GAME_MODE_ELIMINATION &&
+                     saved->elimination[selected_circuit].best_position > 0u)
+            {
+                (void)snprintf(record_text, sizeof(record_text),
+                    "BEST PLACE %u  WINS %u",
+                    (unsigned)saved->elimination[selected_circuit].best_position,
+                    (unsigned)saved->elimination[selected_circuit].wins);
+            }
             else if (selected_mode == GAME_MODE_TIME_TRIAL &&
                      selected_vehicle < SAVE_VEHICLE_COUNT &&
                      saved->time_trial[selected_circuit][selected_vehicle]
