@@ -59,7 +59,7 @@ These are the first implemented progression rewards. Additional progression tier
 
 ## Progression status
 
-The save format and unlock APIs exist, and all current vehicles and paints remain unlocked by default to preserve the existing selection roster. No achievement or record-based unlock rules are currently active. This is intentionally listed as unfinished progression work rather than treating persisted unlock masks as a completed progression system.
+The two achievement-based paint rewards are implemented. The original four vehicles and six paints remain available on a fresh save; Championship Gold and Drift Cyan are the only locked rewards. Save format v8 persists reward unlocks and migrates versions 2–7 while leaving the new paints locked. Host tests cover v7-to-v8 migration, default locked states, reward unlock persistence and all-vehicle unlock behaviour. Actual reward flow remains subject to emulator verification.
 
 ## Acceptance
 

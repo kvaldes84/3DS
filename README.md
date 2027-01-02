@@ -14,7 +14,7 @@ The active development branch is `roadmap/full-game-development`. It contains th
 - **Seven AI opponents** in conventional race modes, with distinct pace/handling profiles, passing, defensive lines and recovery.
 - **Five weather/time presets:** Clear, Overcast, Rain, Dusk and Night.
 - Stereoscopic chase-camera rendering, road normal mapping, sky palettes, baked environment shadows, dynamic car shadows, opponent LOD and a two-screen HUD/menu.
-- Procedural music and effects, rain ambience, circuit minimap, race records and save-v7 persistence.
+- Procedural music and effects, rain ambience, circuit minimap, race records and save-v8 persistence.
 
 Automated source audits, host tests and the clean devkitPro build/package pass. The current build is ready for consolidated emulator testing. This does **not** mean that emulator gameplay, stereoscopic comfort, visual quality or physical New Nintendo 3DS XL performance have been verified.
 

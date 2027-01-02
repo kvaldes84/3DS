@@ -4,7 +4,7 @@
 > Active branch: `roadmap/full-game-development`
 > Latest circuit implementation commit: `62a31906246e80390069bb7e7c22004ae1c493c8`
 > Latest code-bearing commit: `8c05553db2aed96305d47f332ee22a2c4dbe24f8`
-> Stacked pull request: [#57 — Separate game-state management and add performance diagnostics](https://github.com/kvaldes84/3DS/pull/57)
+> Integration pull request: [#58 — Full game roadmap integration](https://github.com/kvaldes84/3DS/pull/58)
 
 This log records progress against `05-master-roadmap.md`. The roadmap remains owner-directed and is not a feature ceiling. CI success is not a substitute for the consolidated emulator and New Nintendo 3DS XL runtime verification reserved for the end.
 
@@ -82,8 +82,8 @@ This log records progress against `05-master-roadmap.md`. The roadmap remains ow
 ### Stage 11 verification boundary
 
 - Latest code implementation commit: `8c05553db2aed96305d47f332ee22a2c4dbe24f8` adds three procedural soundtrack themes, two achievement-based paint rewards, save-v8 migration and the expanded player paint palette while keeping NPC render buffers at six variants.
-- Latest full workflow [#53330287980](https://github.com/kvaldes84/3DS/actions/runs/53330287980) passed all source audits, five-circuit host integrations, all seven mode checks, Drift Challenge scoring/penalty tests, save-v2-through-v7 migration into v8, reward-unlock and selection-persistence tests, and the clean devkitPro build/package.
-- Artifacts: `ArcadeRacer-build` 18478118598; `ArcadeRacer-SD-Package` 18478407843; `PICA200-ShadowMap-Probe` 18478304595. The build and SD package archives were downloaded and inspected; the package contains the .3dsx, SMDH and `THIRD_PARTY_NOTICES.md`.
+- Latest full workflow [#53330604892](https://github.com/kvaldes84/3DS/actions/runs/53330604892) passed all source audits, five-circuit host integrations, all seven mode checks, Drift Challenge scoring/penalty tests, save-v2-through-v7 migration into v8, reward-unlock and selection-persistence tests, and the clean devkitPro build/package.
+- Artifacts: `ArcadeRacer-build` 18478048404; `ArcadeRacer-SD-Package` 18479136456; `PICA200-ShadowMap-Probe` 18479001259. The build and SD package archives were downloaded and inspected; the package contains the .3dsx, SMDH and `THIRD_PARTY_NOTICES.md`.
 - Stage 9 soundtrack variation and Stage 10 progression reward implementation are complete at source/host-test level. Stage 11 implementation and CI/build validation remain complete. The current build is ready for the consolidated emulator test; see `docs/consolidated-emulator-test-plan.md`.
 - No emulator visuals, audio quality, stereo comfort, frame pacing or physical New Nintendo 3DS XL performance have been verified. Licensing and final integration into `main` remain open.
 - Stage 12 Release Certification remains open.
