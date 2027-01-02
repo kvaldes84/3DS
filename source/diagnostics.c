@@ -2,6 +2,7 @@
 
 #include <3ds.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
