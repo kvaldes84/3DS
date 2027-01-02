@@ -40,10 +40,10 @@
     dp4 r2.y, shadowMatrix[1], r0
     dp4 r2.z, shadowMatrix[2], r0
     dp4 r2.w, shadowMatrix[3], r0
-    mul r3.x, r2.x, half
-    add r3.x, r3.x, half
-    mul r3.y, r2.y, half
-    add r3.y, r3.y, half
+    mul r3.x, half, r2.x
+    add r3.x, half, r3.x
+    mul r3.y, half, r2.y
+    add r3.y, half, r3.y
     mov r3.z, zeros
     mov r3.w, ones
     mov outtc0, r3
