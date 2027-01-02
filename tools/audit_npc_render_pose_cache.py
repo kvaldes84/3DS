@@ -25,7 +25,7 @@ for token in required:
 
 transform = function_body(
     "static void update_npc_car_transforms(void)",
-    "static void update_player_car_transform(void)",
+    "static void update_player_car_transform(const TrackPose* pose)",
 )
 contact = function_body(
     "static void update_npc_contact_shadows(void)",
