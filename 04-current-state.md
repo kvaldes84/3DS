@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: visual/atmospheric-sky-gradient
-- Current PR: [#38 — Add an atmospheric sky gradient behind the race scene](https://github.com/kvaldes84/3DS/pull/38)
+- Active implementation branch: visual/hardware-distance-fog
+- Current PR: [#41 — Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
