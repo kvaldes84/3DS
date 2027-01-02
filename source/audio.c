@@ -298,6 +298,14 @@ void audio_exit(void)
     if (audio_ready)
         audio_stop_race();
 
+    /* Stop the DSP service before releasing PCM memory. The official
+       devkitPro streaming example follows this same shutdown order. */
+    if (ndsp_started)
+    {
+        ndspExit();
+        ndsp_started = false;
+    }
+
     for (unsigned i = 0; i < AUDIO_BUFFER_COUNT; i++)
     {
         if (audio_samples[i] != NULL)
@@ -311,9 +319,4 @@ void audio_exit(void)
     audio_ready = false;
     race_active = false;
     audio_paused = false;
-    if (ndsp_started)
-    {
-        ndspExit();
-        ndsp_started = false;
-    }
 }
