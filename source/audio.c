@@ -4,6 +4,8 @@
 #include <math.h>
 #include <string.h>
 
+#include "track.h"
+
 #define AUDIO_SAMPLE_RATE 22050.0f
 #define AUDIO_MASTER_VOLUME 0.82f
 #define AUDIO_FADE_STEPS 5
@@ -14,6 +16,10 @@
 #define AUDIO_AMBIENCE_CHANNEL 2
 #define AUDIO_TIRE_CHANNEL 3
 #define AUDIO_CROWD_CHANNEL 4
+#define AUDIO_ROAD_CHANNEL 5
+#define AUDIO_COLLISION_CHANNEL 6
+#define AUDIO_COLLISION_SAMPLES 3969u
+#define AUDIO_COLLISION_RETRIGGER_MS 180u
 
 typedef enum
 {
@@ -22,11 +28,15 @@ typedef enum
     AUDIO_BUFFER_AMBIENCE,
     AUDIO_BUFFER_TIRE,
     AUDIO_BUFFER_CROWD,
+    AUDIO_BUFFER_ROAD,
     AUDIO_BUFFER_COUNT
 } AudioBufferId;
 
 static s16* audio_samples[AUDIO_BUFFER_COUNT];
 static ndspWaveBuf audio_wave_buffers[AUDIO_BUFFER_COUNT];
+static s16* collision_samples;
+static ndspWaveBuf collision_wave_buffer;
+static u64 last_collision_time_ms;
 static bool audio_ready;
 static bool ndsp_started;
 static bool race_active;
@@ -47,6 +57,21 @@ static s16 sample_from_float(float value)
     return (s16)(value * 30000.0f);
 }
 
+static void crossfade_loop_end(s16* output)
+{
+    const u32 fade_samples = 256u;
+    const float first_sample =
+        (float)output[0] / 30000.0f;
+    const u32 start = AUDIO_LOOP_SAMPLES - fade_samples;
+    for (u32 i = 0; i < fade_samples; i++)
+    {
+        const float t = (float)(i + 1u) / (float)fade_samples;
+        const float tail = (float)output[start + i] / 30000.0f;
+        output[start + i] = sample_from_float(
+            tail * (1.0f - t) + first_sample * t);
+    }
+}
+
 static void generate_engine_loop(s16* output)
 {
     /* Sixteen 80 Hz cycles fit exactly in the 200 ms loop. Harmonics make
@@ -60,7 +85,8 @@ static void generate_engine_loop(s16* output)
             (float)i / (float)AUDIO_LOOP_SAMPLES;
         const float cycle = (float)i * 16.0f /
                             (float)AUDIO_LOOP_SAMPLES;
-        const float saw = 2.0f * (cycle - floorf(cycle)) - 1.0f;
+        const float fraction = cycle - floorf(cycle);
+        const float triangle = 1.0f - 4.0f * fabsf(fraction - 0.5f);
         const float combustion = 0.88f + 0.12f * sinf(phase * 0.5f);
         const float value = combustion * (
             0.38f * sinf(phase) +
@@ -68,7 +94,7 @@ static void generate_engine_loop(s16* output)
             0.15f * sinf(phase * 3.0f) +
             0.10f * sinf(phase * 4.0f) +
             0.07f * sinf(phase * 6.0f) +
-            0.04f * saw);
+            0.04f * triangle);
         output[i] = sample_from_float(value * 0.58f);
     }
 }
@@ -87,6 +113,7 @@ static void generate_ambience_loop(s16* output)
         low_pass += (noise - low_pass) * 0.035f;
         output[i] = sample_from_float(low_pass * 0.23f);
     }
+    crossfade_loop_end(output);
 }
 
 static void generate_tire_loop(s16* output)
@@ -129,6 +156,67 @@ static void generate_crowd_loop(s16* output)
         }
         output[i] = sample_from_float(murmur * 0.055f);
     }
+}
+
+static void generate_road_loop(s16* output)
+{
+    u32 random_state = 0x7F4A7C15u;
+    float low_pass = 0.0f;
+    float mid_pass = 0.0f;
+    for (u32 i = 0; i < AUDIO_LOOP_SAMPLES; i++)
+    {
+        random_state = random_state * 1664525u + 1013904223u;
+        const float noise =
+            (float)((random_state >> 16) & 0x7FFFu) / 16383.5f - 1.0f;
+        low_pass += (noise - low_pass) * 0.055f;
+        mid_pass += (noise - mid_pass) * 0.28f;
+        const float rumble = low_pass * 0.62f +
+                             (mid_pass - low_pass) * 0.24f;
+        output[i] = sample_from_float(rumble * 0.34f);
+    }
+    crossfade_loop_end(output);
+}
+
+static void generate_collision_sound(s16* output)
+{
+    u32 random_state = 0xC0111DE5u;
+    float filtered_noise = 0.0f;
+    for (u32 i = 0; i < AUDIO_COLLISION_SAMPLES; i++)
+    {
+        const float time = (float)i / AUDIO_SAMPLE_RATE;
+        random_state = random_state * 1664525u + 1013904223u;
+        const float noise =
+            (float)((random_state >> 16) & 0x7FFFu) / 16383.5f - 1.0f;
+        filtered_noise += (noise - filtered_noise) * 0.22f;
+
+        const float low_impact =
+            0.62f * sinf(6.28318530718f * 78.0f * time) *
+                expf(-time * 22.0f) +
+            0.24f * sinf(6.28318530718f * 142.0f * time) *
+                expf(-time * 32.0f);
+        const float metallic_rattle =
+            (noise - filtered_noise) * 0.30f * expf(-time * 38.0f);
+        const float click =
+            0.10f * sinf(6.28318530718f * 920.0f * time) *
+                expf(-time * 58.0f);
+        output[i] = sample_from_float(
+            (low_impact + metallic_rattle + click) * 0.72f);
+    }
+}
+
+static bool allocate_collision_buffer(void)
+{
+    collision_samples = (s16*)linearAlloc(
+        AUDIO_COLLISION_SAMPLES * sizeof(s16));
+    if (collision_samples == NULL)
+        return false;
+
+    memset(&collision_wave_buffer, 0, sizeof(collision_wave_buffer));
+    collision_wave_buffer.data_pcm16 = collision_samples;
+    collision_wave_buffer.nsamples = AUDIO_COLLISION_SAMPLES;
+    collision_wave_buffer.looping = false;
+    collision_wave_buffer.status = NDSP_WBUF_FREE;
+    return true;
 }
 
 static bool allocate_audio_buffer(AudioBufferId id)
