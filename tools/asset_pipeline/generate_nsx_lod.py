@@ -237,7 +237,24 @@ def main() -> None:
     )
 
     if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != generated:
+        if not OUTPUT.exists():
+            raise SystemExit("Generated NSX LOD header is missing")
+        existing = OUTPUT.read_text(encoding="utf-8")
+        if existing != generated:
+            expected_lines = generated.splitlines()
+            existing_lines = existing.splitlines()
+            for line_number, (expected, actual) in enumerate(
+                    zip(expected_lines, existing_lines), start=1):
+                if expected != actual:
+                    print(f"First mismatch at generated-header line {line_number}:")
+                    print(f"  expected: {expected!r}")
+                    print(f"  actual:   {actual!r}")
+                    break
+            else:
+                print(
+                    "Generated and checked-in headers differ in line count: "
+                    f"{len(expected_lines)} vs {len(existing_lines)}"
+                )
             raise SystemExit(
                 "Generated NSX LOD header is stale; run "
                 "python3 tools/asset_pipeline/generate_nsx_lod.py"
