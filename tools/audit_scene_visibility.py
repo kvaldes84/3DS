@@ -68,4 +68,9 @@ if "for (unsigned i = 0; i < probes; i++)" in track:
 if "ground_probe_cache_ready = false;" not in track:
     raise SystemExit("Laguna ground-height cache is not reset between track lifecycles")
 
-print("Scene visibility audit passed: fog is disabled before all scene draws and environment/player/NPC draw paths remain present.")
+
+if "const float verge_inner = road_half + 3.5f;" not in environment:
+    raise SystemExit("Grass verge still overlaps the paved shoulder")
+if "const float inner = road_half + 3.5f;" not in environment:
+    raise SystemExit("Gravel runoff still overlaps the paved shoulder")
+\nprint("Scene visibility audit passed: fog is disabled before all scene draws and environment/player/NPC draw paths remain present.")
