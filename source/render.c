@@ -202,6 +202,10 @@ static bool find_nearest_track(float x, float z,
         }
     }
 
+    best_distance = fmodf(best_distance, road_length);
+    if (best_distance < 0.0f)
+        best_distance += road_length;
+
     TrackPose center_pose;
     if (!track_sample(best_distance, 0.0f, &center_pose))
         return false;
