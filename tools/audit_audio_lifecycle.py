@@ -21,6 +21,10 @@ required_audio = (
     "generate_road_loop",
     "generate_collision_sound",
     "generate_music_loop",
+    "melody[3][32]",
+    "roots[3][4]",
+    "audio_prepare_race_theme",
+    "generate_music_loop(music_samples, 0u)",
     "audio_start_menu",
     "audio_stop_menu",
     "allocate_collision_buffer",
@@ -51,6 +55,17 @@ if "audio_play_collision(float intensity, float pan);" not in audio_h:
 if "void audio_start_menu(void);" not in audio_h or \
    "void audio_stop_menu(void);" not in audio_h:
     raise SystemExit("Menu music API is missing from audio.h")
+if "void audio_prepare_race_theme(unsigned theme_index);" not in audio_h:
+    raise SystemExit("Race theme preparation API is missing from audio.h")
+if "audio_prepare_race_theme(theme_index)" not in game_c or \
+   "track_index + (unsigned)active_mode * 2u" not in game_c:
+    raise SystemExit("Circuit/mode soundtrack selection is not connected to track loading")
+prepare_start = audio_c.index("void audio_prepare_race_theme(")
+prepare_end = audio_c.index("void audio_start_race(", prepare_start)
+prepare = audio_c[prepare_start:prepare_end]
+if "generate_music_loop(music_samples, theme_index % 3u)" not in prepare or \
+   "DSP_FlushDataCache(music_samples," not in prepare:
+    raise SystemExit("Race theme is not generated and cache-flushed before playback")
 
 if "npc_apply_collision" not in npc_c or \
    "impact_lateral_speed" not in npc_h:
@@ -98,4 +113,4 @@ audio_update = audio_c[update_start:update_end]
 if "linearAlloc(" in audio_update or "linearFree(" in audio_update:
     raise SystemExit("Audio update performs a forbidden per-frame allocation")
 
-print("Audio lifecycle audit passed: procedural race music, road loop, panned collision one-shot, pause/stop cleanup and NDSP buffer ownership.")
+print("Audio lifecycle audit passed: three procedural music themes, circuit/mode selection, road loop, panned collision one-shot, pause/stop cleanup and NDSP buffer ownership.")
