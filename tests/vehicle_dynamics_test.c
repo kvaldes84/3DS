@@ -1,4 +1,5 @@
 #include "vehicle.h"
+#include "environment_state.h"
 
 #include <assert.h>
 #include <math.h>
@@ -154,6 +155,26 @@ static void test_elevation_response(void)
     assert(downhill_speed > uphill_speed + 1.0f);
 }
 
+
+static void test_rain_reduces_player_grip(void)
+{
+    reset_test_track();
+    assert(environment_state_init(ENVIRONMENT_PRESET_CLEAR));
+    vehicle_init();
+    InputState input = {0};
+    vehicle_update(&input, 1.0f / 60.0f);
+    const float dry_grip = vehicle_get_state()->grip;
+
+    assert(environment_state_init(ENVIRONMENT_PRESET_RAIN));
+    vehicle_init();
+    vehicle_update(&input, 1.0f / 60.0f);
+    const float wet_grip = vehicle_get_state()->grip;
+    assert(wet_grip < dry_grip * 0.90f);
+    assert(wet_grip > 0.70f);
+
+    assert(environment_state_init(ENVIRONMENT_PRESET_CLEAR));
+}
+
 static void test_lap_rollover_and_long_run_stability(void)
 {
     reset_test_track();
@@ -188,6 +209,7 @@ int main(void)
     test_grip_limit();
     test_handbrake_drift_and_recovery();
     test_elevation_response();
+    test_rain_reduces_player_grip();
     test_lap_rollover_and_long_run_stability();
     puts("Vehicle dynamics tests passed.");
     return 0;

@@ -8,6 +8,10 @@ game = Path("source/game.c").read_text(encoding="utf-8")
 renderer = Path("source/render.c").read_text(encoding="utf-8")
 menu = Path("source/menu.c").read_text(encoding="utf-8")
 menu_header = Path("source/menu.h").read_text(encoding="utf-8")
+vehicle = Path("source/vehicle.c").read_text(encoding="utf-8")
+npc = Path("source/npc.c").read_text(encoding="utf-8")
+vehicle_test = Path("tests/vehicle_dynamics_test.c").read_text(encoding="utf-8")
+npc_test = Path("tests/npc_ai_test.c").read_text(encoding="utf-8")
 audio = Path("source/audio.c").read_text(encoding="utf-8")
 
 for token in (
@@ -21,6 +25,7 @@ for token in (
     "environment_state_reset",
     "environment_state_update",
     "environment_state_set_paused",
+    "environment_state_get_wet_grip_multiplier",
 ):
     if token not in header:
         raise SystemExit(f"Environment-state API is missing: {token}")
@@ -32,6 +37,7 @@ for token in (
     "isfinite(delta_seconds)",
     "environment_state.paused",
     "environment_state.elapsed_seconds",
+    "environment_state_get_wet_grip_multiplier",
 ):
     if token not in source:
         raise SystemExit(f"Environment-state implementation is missing: {token}")
@@ -41,6 +47,7 @@ for token in (
     "test_deterministic_time_and_pause",
     "test_weather_presets",
     "test_large_delta_is_bounded",
+    "environment_state_get_wet_grip_multiplier",
 ):
     if token not in test:
         raise SystemExit(f"Environment-state test is missing: {token}")
@@ -95,4 +102,21 @@ for token in (
     if token not in audio:
         raise SystemExit(f"Rain audio integration is missing: {token}")
 
-print("Environment-state, renderer and audio weather audit passed.")
+for token in (
+    "environment_state_get_wet_grip_multiplier()",
+):
+    if token not in vehicle:
+        raise SystemExit("Player vehicle grip does not respond to rain")
+    if token not in npc:
+        raise SystemExit("NPC corner speed does not respond to rain")
+
+if "test_rain_reduces_player_grip" not in vehicle_test:
+    raise SystemExit("Player wet-grip regression test is missing")
+if "test_rain_reduces_npc_corner_speed" not in npc_test:
+    raise SystemExit("NPC wet-grip regression test is missing")
+if "source/environment_state.c tests/vehicle_dynamics_test.c" not in workflow:
+    raise SystemExit("Vehicle dynamics CI does not link environment state")
+if "source/environment_state.c tests/npc_ai_test.c" not in workflow:
+    raise SystemExit("NPC AI CI does not link environment state")
+
+print("Environment-state, rendering, audio and wet-grip audit passed.")

@@ -139,3 +139,11 @@ bool environment_state_is_initialized(void)
 {
     return environment_initialized;
 }
+
+float environment_state_get_wet_grip_multiplier(void)
+{
+    if (!environment_initialized)
+        return 1.0f;
+
+    return 1.0f - clamp_unit(environment_state.rain_intensity) * 0.25f;
+}

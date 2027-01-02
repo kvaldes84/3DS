@@ -1,4 +1,5 @@
 #include "npc.h"
+#include "environment_state.h"
 
 #include <assert.h>
 #include <math.h>
@@ -100,6 +101,27 @@ static void test_corner_braking(void)
     assert(rival->speed < 30.0f);
 }
 
+
+static void test_rain_reduces_npc_corner_speed(void)
+{
+    assert(environment_state_init(ENVIRONMENT_PRESET_CLEAR));
+    reset_scene(PROFILE_BRAKING);
+    npc_set_grid_position(0u, 0.0f, -2.55f);
+    npc_apply_collision(0u, 30.0f, 0.0f, 0.0f, 0.0f);
+    npc_update(1.0f / 60.0f);
+    const float dry_target = get_rival_zero()->target_speed;
+
+    assert(environment_state_init(ENVIRONMENT_PRESET_RAIN));
+    reset_scene(PROFILE_BRAKING);
+    npc_set_grid_position(0u, 0.0f, -2.55f);
+    npc_apply_collision(0u, 30.0f, 0.0f, 0.0f, 0.0f);
+    npc_update(1.0f / 60.0f);
+    const float wet_target = get_rival_zero()->target_speed;
+    assert(wet_target < dry_target);
+
+    assert(environment_state_init(ENVIRONMENT_PRESET_CLEAR));
+}
+
 static void test_racing_line_phases(void)
 {
     reset_scene(PROFILE_APPROACH);
@@ -178,6 +200,7 @@ static void test_distinct_personality_tuning(void)
 int main(void)
 {
     test_corner_braking();
+    test_rain_reduces_npc_corner_speed();
     test_racing_line_phases();
     test_overtaking_and_defending();
     test_following_braking_and_recovery();

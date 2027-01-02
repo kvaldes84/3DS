@@ -15,6 +15,8 @@ static void test_initialization_and_clear_preset(void)
     assert(state != NULL);
     assert(state->preset == ENVIRONMENT_PRESET_CLEAR);
     assert(state->rain_intensity == 0.0f);
+    assert(fabsf(environment_state_get_wet_grip_multiplier() - 1.0f)
+           < 0.001f);
     assert(state->cloud_cover < 0.1f);
     assert(state->daylight > 0.99f);
     assert(state->elapsed_seconds == 0.0f);
@@ -61,6 +63,8 @@ static void test_weather_presets(void)
     state = environment_state_get();
     assert(state->rain_intensity > 0.7f);
     assert(state->cloud_cover > 0.9f);
+    assert(fabsf(environment_state_get_wet_grip_multiplier() - 0.82f)
+           < 0.001f);
     assert(state->sky_top[0] < overcast_top);
 
     assert(environment_state_init(ENVIRONMENT_PRESET_DUSK));

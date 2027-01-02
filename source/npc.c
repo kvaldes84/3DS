@@ -1,4 +1,5 @@
 #include "npc.h"
+#include "environment_state.h"
 
 #include <math.h>
 #include <string.h>
@@ -233,8 +234,10 @@ static float calculate_corner_speed_limit(
         if (curvature < NPC_CORNER_CURVATURE_THRESHOLD)
             continue;
 
+        const float wet_grip =
+            environment_state_get_wet_grip_multiplier();
         const float corner_speed = sqrtf(
-            tuning->corner_lateral_acceleration / curvature);
+            tuning->corner_lateral_acceleration * wet_grip / curvature);
         const float reachable_speed = sqrtf(
             corner_speed * corner_speed +
             2.0f * tuning->braking * offsets[i]);

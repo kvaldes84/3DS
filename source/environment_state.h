@@ -33,5 +33,6 @@ void environment_state_update(float delta_seconds);
 void environment_state_set_paused(bool paused);
 const EnvironmentState* environment_state_get(void);
 bool environment_state_is_initialized(void);
+float environment_state_get_wet_grip_multiplier(void);
 
 #endif

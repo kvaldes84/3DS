@@ -1,4 +1,5 @@
 #include "vehicle.h"
+#include "environment_state.h"
 
 #include <math.h>
 
@@ -134,7 +135,8 @@ void vehicle_update(const InputState* input, float delta_time)
     else if (absolute_lateral > road_half_width - 0.20f)
         surface_grip = VEHICLE_SHOULDER_GRIP;
 
-    float grip_multiplier = surface_grip;
+    float grip_multiplier = surface_grip *
+        environment_state_get_wet_grip_multiplier();
     if (handbrake_active)
         grip_multiplier *= VEHICLE_HANDBRAKE_GRIP;
     player_vehicle.grip = grip_multiplier;

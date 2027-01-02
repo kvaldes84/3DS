@@ -174,7 +174,7 @@ jobs:
 
       - name: Test vehicle platform and generated meshes
         run: |
-          cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c source/vehicle_models.c tests/vehicle_platform_test.c -lm -o /tmp/vehicle_platform_test
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c source/vehicle_models.c source/environment_state.c tests/vehicle_platform_test.c -lm -o /tmp/vehicle_platform_test
           /tmp/vehicle_platform_test
 
       - name: Audit vehicle platform integration
@@ -182,7 +182,7 @@ jobs:
 
       - name: Test production vehicle dynamics
         run: |
-          cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c tests/vehicle_dynamics_test.c -lm -o /tmp/vehicle_dynamics_test
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c source/environment_state.c tests/vehicle_dynamics_test.c -lm -o /tmp/vehicle_dynamics_test
           /tmp/vehicle_dynamics_test
 
       - name: Test production collision system
@@ -216,7 +216,7 @@ jobs:
 
       - name: Test production opponent AI
         run: |
-          cc -std=c11 -Wall -Wextra -Werror -Isource source/npc.c tests/npc_ai_test.c -lm -o /tmp/npc_ai_test
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/npc.c source/environment_state.c tests/npc_ai_test.c -lm -o /tmp/npc_ai_test
           /tmp/npc_ai_test
 
       - name: Audit opponent AI integration
