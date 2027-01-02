@@ -40,7 +40,7 @@ if ".out - texcoord0w outtc0.p" not in road_shader or \
    "mov outtc0.p, -r2.zzzz" not in road_shader:
     raise SystemExit("Road shader does not use Picasso's documented texcoord0w output mapping")
 
-required_environment = (
+required_environment_c = (
     "EnvironmentShadowCaster",
     "MAX_ENVIRONMENT_SHADOW_CASTERS",
     "register_shadow_caster",
@@ -49,8 +49,17 @@ required_environment = (
     "environment_get_shadow_casters",
     "environment_get_ground_vertex_count",
 )
-for token in required_environment:
-    if token not in environment or token not in environment_h:
+for token in required_environment_c:
+    if token not in environment:
+        raise SystemExit(f"Static environment caster implementation is missing: {token}")
+
+required_environment_h = (
+    "EnvironmentShadowCaster",
+    "environment_get_shadow_casters",
+    "environment_get_ground_vertex_count",
+)
+for token in required_environment_h:
+    if token not in environment_h:
         raise SystemExit(f"Static environment caster interface is missing: {token}")
 
 if "road_shadow_texture" in render[render.index("static void update_car_shadow_map"):]:
