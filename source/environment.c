@@ -13,6 +13,8 @@ static bool environment_ready;
 static bool environment_vertex_overflow;
 
 static float laguna_terrain_height(float x, float z);
+static bool terrain_cell_near_track(float x0, float z0,
+                                   float x1, float z1);
 
 static void add_vertex(const float position[3],
                        float red, float green, float blue)
@@ -134,6 +136,11 @@ static void build_inland_terrain(void)
             terrain_point(x1, z0, -0.15f, b);
             terrain_point(x1, z1, -0.15f, c);
             terrain_point(x0, z1, -0.15f, d);
+
+            /* Keep coarse land cells out of the road and verge corridor.
+               Roadside mesh and ground-conformed scenery fill this transition. */
+            if (terrain_cell_near_track(x0, z0, x1, z1))
+                continue;
 
             const float variation =
                 0.5f + 0.5f * sinf(x0 * 0.006f + z0 * 0.004f);
@@ -773,6 +780,13 @@ static void build_long_beach_ground(void)
                 (float)row / (float)(rows - 1u);
             const float z1 = min_z + (max_z - min_z) *
                 (float)(row + 1u) / (float)(rows - 1u);
+            /* Do not place the broad parcel surface beneath the racing
+               corridor. The road, kerbs and verges own this area; skipping
+               whole coarse cells prevents brown ground triangles from
+               spanning across the asphalt. */
+            if (terrain_cell_near_track(x0, z0, x1, z1))
+                continue;
+
             const float variation = (float)((row * 7u + column * 3u) % 5u);
             const float tint = 0.96f + variation * 0.012f;
             add_world_quad(x0, z0, x1, z1, -0.035f,
@@ -1588,7 +1602,7 @@ static float laguna_terrain_height(float x, float z)
     return nearest_height + hill_rise + rolling;
 }
 
-static bool laguna_terrain_cell_near_track(float x0, float z0,
+static bool terrain_cell_near_track(float x0, float z0,
                                            float x1, float z1)
 {
     const float probe_x[5] = { x0, x1, x1, x0, (x0 + x1) * 0.5f };
@@ -1641,7 +1655,7 @@ static void build_laguna_terrain(void)
             /* Keep coarse terrain cells clear of the road, shoulders and
                immediate runoff. This prevents a large terrain triangle from
                crossing over the asphalt between its widely spaced corners. */
-            if (laguna_terrain_cell_near_track(x0, z0, x1, z1))
+            if (terrain_cell_near_track(x0, z0, x1, z1))
                 continue;
 
             float a[3] = { x0, laguna_terrain_height(x0, z0), z0 };
