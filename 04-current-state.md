@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: render/guard-partial-init-cleanup
-- Current PR: [#53 — Guard renderer cleanup after partial initialization failure](https://github.com/kvaldes84/3DS/pull/53)
+- Active implementation branch: fix/restore-world-visibility
+- Current PR: [#54 — Restore visibility of the race scene](https://github.com/kvaldes84/3DS/pull/54)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -40,7 +40,7 @@
 - Track normals are calculated once at initialization; the road remains one draw call per eye.
 - Track-aligned 256×256 L8 lightmap adds edge and curvature shading. Its UVs follow lateral road position and cumulative distance, including the closed-loop endpoint. The 64 KiB texture is generated once during initialization; the higher resolution doubles road-distance sampling density.
 - Road rendering uses four texture-environment stages and three texture units.
-- PICA200 hardware distance fog uses a precomputed exponential fog LUT matched to the chase-camera near/far planes. Fog colour follows the selected circuit's horizon palette; the same LUT is reused for both stereo eyes and disabled before HUD rendering.
+- Hardware distance fog is currently disabled in the race scene. The prior global PICA200 fog LUT was not visually validated and is the leading candidate for the reported missing cars/environment; the sky gradient remains active. Fog will only be restored after target-side depth mapping is verified.
 - A lightweight screen-space sky gradient transitions from deep blue overhead to a pale horizon behind the trackside silhouette. North Ridge, Long Beach and Laguna Seca use distinct, environment-matched palettes. It uses 12 prebuilt vertices, one draw per eye, no texture and no additional render pass.
 - Hardware fog blends distant scenery and road into each palette's horizon colour without an additional render pass or texture unit.
 - Full Shadow Maestro shadow mapping is not yet integrated. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
@@ -50,7 +50,7 @@
 - Verified in official citro3d: `C3D_TexInitShadow` creates a VRAM-backed `GPU_TEX_SHADOW_2D` texture; `C3D_RenderTargetCreateFromTex` can attach that texture to a render target with a separate depth buffer; and `C3D_TexShadowParams` configures shadow comparison on texture unit 0.
 - The PICA200 shadow path also exposes `C3D_FragOpMode(GPU_FRAGOPMODE_SHADOW)` and `C3D_FragOpShadow(scale, bias)` for writing the packed depth/shadow representation, plus `C3D_LightEnvShadowMode` and `C3D_LightEnvShadowSel` to apply the comparison to lighting. This is a real hardware path, not a CPU-generated fake.
 - The road's former lightmap contribution is now baked into road vertex colours. Texture unit 0 is reserved for the dynamic shadow map, unit 1 retains the bump normal map, and unit 2 supplies asphalt albedo. The road shader uses the compact `texcoord0w`/`outtc0.p` output alias so shadow depth does not displace the normal-quaternion or view-vector outputs.
-- The dynamic car shadow map is rendered once per frame and reused by both stereo eyes. It adds one low-resolution caster pass, low-detail car draws, a 256×256 shadow texture and a separate depth buffer. Static environment shadows are baked during initialization and do not add runtime passes or texture samples. PICA shadow-comparison state is explicitly reset after road rendering and during renderer shutdown so it cannot leak into later world/HUD draws or teardown.
+- The dynamic car shadow map is rendered once per frame and reused by both stereo eyes. It adds one low-resolution caster pass, low-detail car draws, a 256×256 shadow texture and a separate depth buffer. Static environment shadows are baked during initialization and do not add runtime passes or texture samples. PICA shadow-comparison, fragment-operation, lighting and fog state are explicitly reset before each eye and again between road and world rendering, preventing experimental road/shadow state from leaking into cars, scenery or HUD.
 - An isolated diagnostic homebrew now lives in `tests/shadowmap/`. It creates a shadow texture render target, writes a caster triangle using the PICA shadow fragment operation, then samples the texture at two receiver depths. CI builds this probe as a separate artifact; its rendered result still requires emulator/hardware observation.
 - A first in-game implementation now uses a 256×256 shadow map generated once per frame and reused by both stereo eyes. The player and nearby opponents cast from low-detail NSX meshes; the road receives the shadow through texture unit 0 and the PICA lighting environment. Existing contact shadows remain as close-range grounding.
 - The road's former lightmap contribution is baked into its vertex colours so texture unit 0 can be reserved for the shadow map while unit 1 remains the bump-map input and unit 2 carries asphalt albedo. The lightmap texture is removed, reducing texture memory.
@@ -172,3 +172,65 @@ The planned terrain, opponent, audio, road-material, sky/fog, static/dynamic-sha
 2. Correct any visual or audible defects found in that consolidated test without broad unrelated changes.
 3. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured on a New Nintendo 3DS XL.
 4. After runtime issues are resolved, review the stacked PR chain for integration and merge readiness.
+
+
+## Scene visibility correction
+
+- User-reported Laguna Seca runtime screenshot showed the road and sky gradient but no player, opponents or environment. The PICA global fog feature was introduced in PR #41 and had not been visually validated.
+- PR #54 disables the global fog LUT before any road/world/car draw and retains the atmospheric sky gradient. The environment, player and NPC draw submissions remain intact.
+- This is a corrective visibility fallback, not proof that fog was the only cause. Dynamic/static shadow integration remains unchanged pending further diagnosis if objects remain invisible after the next consolidated test.
+
+
+## World visibility investigation — separate camera matrices
+
+- The user's follow-up confirmed that disabling global fog did not restore the player, NPCs or environment.
+- Source comparison identified that the road uses separate view and projection uniforms, while the world/car/scenery shader used a CPU-precombined view-projection matrix.
+- The world shader and renderer now use separate `modelView` and `projection` uniforms, matching the already-visible road shader and official Citro3D example practice. The screen-space sky sends identity matrices to both uniforms. The per-eye PICA state baseline also explicitly disables face culling, matching Citro2D's documented `C2D_Prepare` state and preventing state leakage from suppressing differently wound world meshes.
+- This removes the combined-matrix path as a possible source of the world-only clipping failure. It is a code-level correction supported by source comparison, not yet a visually confirmed fix.
+- Online hardware research also identified a reported New 3DS vs Azahar difference in PICA200 depth-map register behavior. The game currently uses the documented Z-buffer mode; hardware-specific depth behavior remains a separate consideration if the user later tests on console.
+
+
+## Deep PICA200 visibility audit — 2027-01-02
+
+- The user's unchanged-visibility report refers to build #53245784540 (commit d8cdb9409e7da8586747dfe38989c011563092b7). That build predates the later PR #54 changes to the world camera-transform path and explicit face-culling reset; it is not evidence against the newer commit c33f59ee8b7de20341634d81793538a9689cc9d1.
+- The newer world shader uses separate `modelView` then `projection` transforms, matching the official devkitPro `composite_scene` shader. The renderer re-uploads both matrices after switching back from the road shader because PICA200 float uniform registers are shared across shader programs.
+- Source review of official Citro3D `C3D_Init` confirms the default culling mode is `GPU_CULL_BACK_CCW`. Citro2D `C2D_Prepare` explicitly sets `GPU_CULL_NONE`, so relying on whichever subsystem last changed the state was unsafe. The race renderer now explicitly establishes no-culling state before scene draws.
+- Citro2D `C2D_Prepare` also configures texture-environment stages 4 and 5 for its fade path. The 3D renderer now resets all six Citro3D texture-environment stages, plus fragment operation, depth/early-depth, stencil, alpha test/blend, lighting, shadow compare and fog state before the road/world transitions. The six-stage reset uses `C3D_GetTexEnv` to mark each stage dirty before `C3D_TexEnvInit`.
+- Official Citro3D `C3D_DrawElements` uses an index-buffer offset relative to the current vertex-buffer base and returns early only when the index pointer is below that base. In this renderer the NSX index buffers are allocated after the relevant vertex buffers; this check does not explain the missing environment DrawArrays path.
+- Added `tools/audit_render_state_baseline.py` and a CI step to check the complete PICA state baseline, all six TEV stages, and world camera-uniform reassertion after the road program bind.
+- Research references checked: devkitPro 3ds-examples `graphics/gpu/composite_scene` and `textured_cube`; official Citro3D `source/base.c`, `source/drawElements.c`, `source/maths/mtx_multiply.c`, `source/maths/mtx_lookat.c`, `source/maths/mtx_perspstereotilt.c`, `include/c3d/effect.h`, and `include/c3d/texenv.h`; official Citro2D `source/base.c`; and the maintained CTR-3D New 3DS renderer and `docs/3DS_PORT.md`.
+- At the time this audit note was first written, the state-reset patch was still awaiting CI. This was superseded by successful workflow #53249465331 on commit `8c02a95345f67b8b434343cf40eaf7a451eb6fcc`. No commit has yet been visually verified.
+
+- The world shader's three vertex inputs now use Picasso's explicit `.in` declarations, matching official devkitPro examples; the automated camera-transform audit checks the declared inputs and full writes to position, colour and texture-coordinate outputs.
+- Final code-side validation for this investigation passed in workflow run [#53249465331](https://github.com/kvaldes84/3DS/actions/runs/53249465331), commit `8c02a95345f67b8b434343cf40eaf7a451eb6fcc`. Both the full geometry/render/audio audit job and clean devkitPro build/package job succeeded. Artifacts: SD package `18445694086`, build `18446326517`, shadow probe `18446705102` (all expire 2027-01-16).
+- This build is a candidate for the next consolidated Azahar test; it is not yet visually confirmed. The user has asked to defer verification until code-side changes are complete.
+
+
+## Owner runtime feedback and corrective work — 2027-01-02
+
+Owner tested the latest candidate on Azahar and a physical New Nintendo 3DS XL:
+- Azahar loaded a build that appeared to be an older game version with newer rendering changes. Startup from paint selection took a long time.
+- Laguna Seca still shows brown ground polygons overlapping portions of the road and large missing terrain parcels that leave trees/scenery apparently floating.
+- Physical New Nintendo 3DS XL reached the paint-selection flow but did not complete the transition into the race. Exact failure point is not yet known; synchronous initialization cost and linear-memory pressure are both candidates.
+
+Corrections now added to PR #54 branch:
+- source/environment.c: Laguna terrain now recursively refines only cells near the road exclusion corridor rather than discarding each entire 33–36 m parcel. At the final roughly 9 m cell scale, cells within the corridor are excluded while surrounding land remains continuous. The ground surface is placed 0.08 m below the shared ground-height field to avoid z-fighting/road overlap.
+- source/track.c: Laguna's 96 road probes used by track_ground_height are now cached once per track lifecycle. Previously each terrain/scenery height query called track_sample 96 times; the new path performs those track samples once and then uses cached coordinate comparisons.
+- source/render.c: static environment shadow bake resolution reduced from 1024x1024 (4 MiB RGBA8) to 512x512 (1 MiB), cutting the CPU pixel clear/raster workload and texture memory by 75% while retaining a useful ground-shadow map.
+- tools/audit_scene_visibility.py: expanded to assert adaptive terrain, cached ground probes, and the 512x512 static shadow target.
+
+Research checked: official devkitPro Citro3D texture allocator/source, PICA200 hardware notes, Homebrew Launcher entrypoint behavior, New 3DS CPU/memory references, and a recent clean-room New 3DS racing port's measured linear-heap constraints. These support treating linear-memory budget and synchronous CPU generation as separate concerns; neither has yet been proven to be the exact physical-console failure. The app already enables New 3DS speedup through osSetSpeedupEnable(true).
+
+The PC report that an old game build loaded alongside new rendering changes is not yet explained. Artifact identity and the exact installed .3dsx need to be verified against the next workflow's commit and package contents before another test.
+
+These changes are not yet CI-validated and are not visually/runtime verified. No new test request is made at this point.
+
+
+- Workflow #53252732749 passed completely on commit 8b366e1757c60ebe7c75b6b6c43c257a03456339, including the adaptive terrain, cached Laguna ground probes, and 512x512 static shadow map. Artifacts from that intermediate commit: ArcadeRacer-SD-Package 18447511384 and ArcadeRacer-build 18447950594. These are superseded by the current shoulder-clearance patch and should not be used for the next runtime test.
+- Further source review identified a direct shoulder overlap: Laguna road/shoulder geometry extends to 9 m from the centreline, but grass began at 7.5 m and gravel runoff began at 7.7 m, both above the road surface. Both now begin at 9.5 m, outside the paved shoulder. The audit checks this clearance. Workflow for latest commit 899d712361b6bcfd849f5390463cab8f4363e84f is pending; use only its artifacts after it passes.
+- Offline geometry estimate for the adaptive Laguna terrain patch: approximately 9,756 terrain vertices for the refined grid cells, below the 81,920-vertex environment ceiling before other scenery is counted. This is a geometric estimate, not a runtime measurement.
+
+
+- Latest corrective build [workflow #53252936592](https://github.com/kvaldes84/3DS/actions/runs/53252936592) passed on commit ee6e9bd574cce58bb12f68070ad8d1a8ccd666eb. All geometry, NSX, audio, shadow, cached-ground, adaptive-terrain, shoulder-clearance, PICA state, and shader audits passed; clean devkitPro build and all three artifact uploads succeeded.
+- Current artifacts from that run: SD package 18446743853; standalone build 18447666686; PICA shadow probe 18446928327. Expires 2027-01-16.
+- This is the first build candidate containing all reported Laguna ground fixes and the startup-cost reductions. It has not yet been visually or physically verified. Next user runtime test should use this exact workflow artifact, replacing any older ArcadeRacer folder/package to avoid accidentally launching stale files.

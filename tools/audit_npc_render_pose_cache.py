@@ -74,8 +74,18 @@ if "pose." in player_transform:
     raise SystemExit("Shared player TrackPose pointer contains a value-style member access")
 if "vehicle_get_track_pose(" in eye:
     raise SystemExit("Stereo eye rendering still performs a duplicate track-pose lookup")
-if "C3D_TexShadowParams(false, 0.0f);" not in eye:
-    raise SystemExit("PICA shadow comparison is not reset after road rendering")
+reset = function_body(
+    "static void render_restore_scene_state(void)",
+    "static void render_draw_eye(",
+)
+if "C3D_TexShadowParams(false, 0.0f);" not in reset or \
+   "render_restore_scene_state();" not in eye:
+    raise SystemExit("PICA shadow comparison is not reset before world rendering")
+road_draw = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count)")
+world_draw = eye.find("C3D_DrawArrays(GPU_TRIANGLES, 0, (int)environment_vertex_count)")
+reset_after_road = eye.find("render_restore_scene_state();", road_draw)
+if road_draw < 0 or world_draw < 0 or reset_after_road < road_draw or reset_after_road > world_draw:
+    raise SystemExit("PICA scene state is not restored between road and world draws")
 if draw.count("vehicle_get_track_pose(") != 1:
     raise SystemExit("The player track pose must be sampled exactly once per rendered frame")
 if "update_player_car_transform(player_pose_valid ? &player_pose : NULL);" not in draw:

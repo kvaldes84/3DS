@@ -28,8 +28,8 @@
 #define SHADOW_MAP_FAR 150.0f
 #define SHADOW_MAP_BIAS 0.0015f
 #define SHADOW_CAR_RANGE 78.0f
-#define STATIC_SHADOW_WIDTH 1024u
-#define STATIC_SHADOW_HEIGHT 1024u
+#define STATIC_SHADOW_WIDTH 512u
+#define STATIC_SHADOW_HEIGHT 512u
 #define STATIC_SHADOW_BIAS 0.00025f
 #define STATIC_SHADOW_LIGHT_DIR_X -0.36f
 #define STATIC_SHADOW_LIGHT_DIR_Y 0.86f
@@ -114,8 +114,6 @@ static C3D_LightEnv road_light_env;
 static C3D_Light road_light;
 static C3D_LightLut road_phong_lut;
 static bool road_light_ready = false;
-static C3D_FogLut scene_fog_lut;
-static u32 scene_fog_color = 0xABBABD;
 
 static DVLB_s* shadow_vertex_shader = NULL;
 static shaderProgram_s shadow_shader_program;
@@ -133,7 +131,8 @@ static size_t effect_vertex_count = 0;
 static float effect_phase = 0.0f;
 static C3D_AttrInfo render_attributes;
 static C3D_BufInfo render_buffers;
-static int view_projection_location = -1;
+static int projection_location = -1;
+static int model_view_location = -1;
 static bool citro3d_ready = false;
 static bool shader_ready = false;
 
@@ -1484,18 +1483,47 @@ static void update_car_shadow_map(const TrackPose* player_pose)
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 }
 
+/* PICA200 state is shared across render targets and stereo eyes. The
+   shadow pass and road lighting use fixed-function modes that must never
+   leak into the general vertex-colour scene pipeline. */
+static void render_restore_scene_state(void)
+{
+    /* Citro2D and the shadow/road passes share PICA200 state with this
+       renderer. Restore the complete opaque-scene baseline, not just the
+       depth/fog/shadow switches. Citro2D also configures TEV stages 4 and 5;
+       reset all six stages so its fade combiner cannot leak into 3D draws. */
+    C3D_FragOpMode(GPU_FRAGOPMODE_GL);
+    C3D_FragOpShadow(0.0f, 1.0f);
+    C3D_DepthMap(true, -1.0f, 0.0f);
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+    C3D_EarlyDepthTest(false, GPU_EARLYDEPTH_GREATER, 0);
+    C3D_CullFace(GPU_CULL_NONE);
+    C3D_StencilTest(false, GPU_ALWAYS, 0, 0xFF, 0);
+    C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
+    C3D_AlphaTest(false, GPU_ALWAYS, 0);
+    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+                   GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
+                   GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+    C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false);
+    C3D_FogLutBind(NULL);
+    C3D_LightEnvBind(NULL);
+    C3D_TexShadowParams(false, 0.0f);
+
+    for (int stage = 0; stage < 6; stage++)
+        C3D_TexEnvInit(C3D_GetTexEnv(stage));
+}
+
 static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
                             const TrackPose* player_pose)
 {
-    C3D_Mtx view_projection;
     C3D_Mtx view;
     C3D_Mtx projection;
 
-    /* Citro2D changes active GPU state. Restore the 3D pipeline for each eye. */
+    /* Citro2D and the preceding shadow-map pass can leave global PICA200
+       state behind. Establish a complete baseline independently for each eye. */
+    render_restore_scene_state();
     C3D_BindProgram(&shader_program);
     C3D_SetAttrInfo(&render_attributes);
-    C3D_DepthMap(true, -1.0f, 0.0f);
-    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 
     if (player_pose == NULL)
         return;
@@ -1508,8 +1536,6 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
         player_pose->position,
         player_pose->forward
     );
-    Mtx_Multiply(&view_projection, &projection, &view);
-
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
     C3D_FrameDrawOn(target);
 
@@ -1522,7 +1548,9 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
         C3D_BindProgram(&shader_program);
         C3D_SetAttrInfo(&render_attributes);
         C3D_FVUnifMtx4x4(
-            GPU_VERTEX_SHADER, view_projection_location, &identity);
+            GPU_VERTEX_SHADER, projection_location, &identity);
+        C3D_FVUnifMtx4x4(
+            GPU_VERTEX_SHADER, model_view_location, &identity);
         C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
         C3D_TexEnv* sky_environment = C3D_GetTexEnv(0);
         C3D_TexEnvSrc(sky_environment, C3D_Both,
@@ -1535,14 +1563,14 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
         C3D_DrawArrays(GPU_TRIANGLES, 0, 12);
         C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
         C3D_FVUnifMtx4x4(
-            GPU_VERTEX_SHADER, view_projection_location, &view_projection);
+            GPU_VERTEX_SHADER, projection_location, &projection);
+        C3D_FVUnifMtx4x4(
+            GPU_VERTEX_SHADER, model_view_location, &view);
     }
 
-    /* Fade distant road and scenery into the environment-matched horizon.
-       The fog LUT is shared by the left and right stereo renders. */
-    C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, false);
-    C3D_FogColor(scene_fog_color);
-    C3D_FogLutBind(&scene_fog_lut);
+    /* Keep the complete 3D scene visible while hardware fog remains
+       disabled pending target-side depth validation. */
+    render_restore_scene_state();
 
     C3D_TexEnv* environment = C3D_GetTexEnv(0);
     C3D_TexEnv* road_lighting = C3D_GetTexEnv(1);
@@ -1585,15 +1613,15 @@ static void render_draw_eye(C3D_RenderTarget* target, float eye_offset,
     C3D_DrawArrays(GPU_TRIANGLES, 0, (int)track_vertex_count);
 
     /* Restore the lightweight vertex-colour path for the world and cars. */
-    C3D_LightEnvBind(NULL);
-    C3D_TexShadowParams(false, 0.0f);
+    render_restore_scene_state();
     C3D_TexEnvInit(road_lighting);
     C3D_TexEnvInit(road_specular);
     C3D_TexEnvInit(road_lightmap);
     C3D_BindProgram(&shader_program);
     C3D_SetAttrInfo(&render_attributes);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, view_projection_location,
-                     &view_projection);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, projection_location,
+                     &projection);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, model_view_location, &view);
     C3D_TexEnvSrc(environment, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
     C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
 
@@ -1734,11 +1762,11 @@ bool render_init(void)
     shaderProgramSetVsh(&shader_program, &vertex_shader->DVLE[0]);
     C3D_BindProgram(&shader_program);
 
-    view_projection_location = shaderInstanceGetUniformLocation(
-        shader_program.vertexShader,
-        "viewProjection"
-    );
-    if (view_projection_location < 0)
+    projection_location = shaderInstanceGetUniformLocation(
+        shader_program.vertexShader, "projection");
+    model_view_location = shaderInstanceGetUniformLocation(
+        shader_program.vertexShader, "modelView");
+    if (projection_location < 0 || model_view_location < 0)
         return false;
 
     road_vertex_shader = DVLB_ParseFile((u32*)road_shbin, road_shbin_size);
@@ -1817,19 +1845,6 @@ bool render_init(void)
     camera_init();
     if (!track_init())
         return false;
-
-    /* Generate the PICA200 fog table once, matching the chase-camera
-       projection. The hardware performs the per-fragment distance blend. */
-    const char* selected_track_id = track_get_id();
-    if (selected_track_id != NULL &&
-        strcmp(selected_track_id, "long_beach_1983") == 0)
-        scene_fog_color = 0xD1C4A8;
-    else if (selected_track_id != NULL &&
-             strcmp(selected_track_id, "laguna_seca_1987") == 0)
-        scene_fog_color = 0xD1AE80;
-    else
-        scene_fog_color = 0xABBABD;
-    FogLut_Exp(&scene_fog_lut, 0.0030f, 1.5f, 0.1f, 500.0f);
 
     if (!environment_init())
         return false;
