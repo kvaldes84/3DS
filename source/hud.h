@@ -5,6 +5,7 @@
 
 bool hud_init(void);
 void hud_draw(float slider);
+void hud_set_paused(bool paused);
 void hud_exit(void);
 
 #endif
