@@ -56,11 +56,14 @@ static int projection_location = -1;
 static void* caster_buffer;
 static void* receiver_buffer;
 static PrintConsole bottom_console;
+static bool shadow_texture_ready;
+static bool shader_ready;
 
 static bool scene_init(void)
 {
     if (!C3D_TexInitShadow(&shadow_texture, 128, 128))
         return false;
+    shadow_texture_ready = true;
 
     shadow_target = C3D_RenderTargetCreateFromTex(
         &shadow_texture, GPU_TEXFACE_2D, 0, GPU_RB_DEPTH24_STENCIL8);
@@ -78,6 +81,7 @@ static bool scene_init(void)
     if (shader_dvlb == NULL)
         return false;
     shaderProgramInit(&shader_program);
+    shader_ready = true;
     shaderProgramSetVsh(&shader_program, &shader_dvlb->DVLE[0]);
     C3D_BindProgram(&shader_program);
 
@@ -115,8 +119,8 @@ static void draw_buffer(const void* data, size_t bytes, int vertex_count)
 
 static void scene_render(void)
 {
-    C3D_FrameDrawOn(shadow_target);
     C3D_RenderTargetClear(shadow_target, C3D_CLEAR_ALL, 0x000000FF, 0);
+    C3D_FrameDrawOn(shadow_target);
     C3D_BindProgram(&shader_program);
     C3D_SetAttrInfo(&attributes);
     C3D_FVUnifMtx4x4(
@@ -130,8 +134,8 @@ static void scene_render(void)
     C3D_TexEnvFunc(environment, C3D_Both, GPU_REPLACE);
     draw_buffer(caster_buffer, sizeof(shadow_caster), 3);
 
-    C3D_FrameDrawOn(screen_target);
     C3D_RenderTargetClear(screen_target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
+    C3D_FrameDrawOn(screen_target);
     C3D_FragOpMode(GPU_FRAGOPMODE_GL);
     C3D_DepthMap(true, -1.0f, 0.0f);
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
@@ -153,17 +157,23 @@ static void scene_exit(void)
         C3D_RenderTargetDelete(shadow_target);
     if (screen_target != NULL)
         C3D_RenderTargetDelete(screen_target);
-    C3D_TexDelete(&shadow_texture);
+    if (shadow_texture_ready)
+        C3D_TexDelete(&shadow_texture);
+    if (shader_ready)
+        shaderProgramFree(&shader_program);
     if (shader_dvlb != NULL)
         DVLB_Free(shader_dvlb);
-    shaderProgramFree(&shader_program);
 }
 
 int main(void)
 {
     gfxInitDefault();
     consoleInit(GFX_BOTTOM, &bottom_console);
-    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE))
+    {
+        gfxExit();
+        return 1;
+    }
     if (!scene_init())
     {
         scene_exit();
