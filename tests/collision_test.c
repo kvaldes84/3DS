@@ -143,6 +143,7 @@ static void test_barrier_impact_and_shoulder_recovery(void)
     player_state.lateral_offset = 8.0f;
     player_state.speed = 20.0f;
     player_state.lateral_speed = 4.0f;
+    player_state.heading_angle = atan2f(4.0f, 20.0f);
 
     collision_update(1.0f / 60.0f);
     float intensity = 0.0f;
@@ -156,6 +157,7 @@ static void test_barrier_impact_and_shoulder_recovery(void)
     player_state.lateral_offset = 6.5f;
     player_state.speed = 20.0f;
     player_state.lateral_speed = 3.0f;
+    player_state.heading_angle = atan2f(3.0f, 20.0f);
     collision_update(1.0f / 60.0f);
     assert(player_state.lateral_speed < 3.0f);
     assert(!collision_consume_event(&intensity, &pan));
