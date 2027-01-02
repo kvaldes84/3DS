@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: visual/atmospheric-sky-gradient
-- Current PR: [#38 — Add an atmospheric sky gradient behind the race scene](https://github.com/kvaldes84/3DS/pull/38)
+- Active implementation branch: visual/hardware-distance-fog
+- Current PR: [#41 — Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -40,9 +40,18 @@
 - Track normals are calculated once at initialization; the road remains one draw call per eye.
 - Track-aligned 256×256 L8 lightmap adds edge and curvature shading. Its UVs follow lateral road position and cumulative distance, including the closed-loop endpoint. The 64 KiB texture is generated once during initialization; the higher resolution doubles road-distance sampling density.
 - Road rendering uses four texture-environment stages and three texture units.
-- Hardware fog is not included. The previous depth-fog experiment was closed and is not part of the current branch.
+- PICA200 hardware distance fog uses a precomputed exponential fog LUT matched to the chase-camera near/far planes. Fog colour follows the selected circuit's horizon palette; the same LUT is reused for both stereo eyes and disabled before HUD rendering.
 - A lightweight screen-space sky gradient transitions from deep blue overhead to a pale horizon behind the trackside silhouette. North Ridge, Long Beach and Laguna Seca use distinct, environment-matched palettes. It uses 12 prebuilt vertices, one draw per eye, no texture and no additional render pass.
-- Full Shadow Maestro shadow mapping is not implemented. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
+- Hardware fog blends distant scenery and road into each palette's horizon colour without an additional render pass or texture unit.
+- Full Shadow Maestro shadow mapping is not yet integrated. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
+
+### Shadow Maestro feasibility
+
+- Verified in official citro3d: `C3D_TexInitShadow` creates a VRAM-backed `GPU_TEX_SHADOW_2D` texture; `C3D_RenderTargetCreateFromTex` can attach that texture to a render target with a separate depth buffer; and `C3D_TexShadowParams` configures shadow comparison on texture unit 0.
+- The PICA200 shadow path also exposes `C3D_FragOpMode(GPU_FRAGOPMODE_SHADOW)` and `C3D_FragOpShadow(scale, bias)` for writing the packed depth/shadow representation, plus `C3D_LightEnvShadowMode` and `C3D_LightEnvShadowSel` to apply the comparison to lighting. This is a real hardware path, not a CPU-generated fake.
+- The current road uses texture units 0 (albedo), 1 (normal map/bump input) and 2 (lightmap). Since only texture unit 0 supports shadow comparison, road reception requires a texture-unit redesign. A practical route is to bake the existing lightmap contribution into road vertex colour, keep the bump map on unit 1, move albedo to unit 2, and reserve unit 0 for the shadow map.
+- One shadow map can be generated once per frame and reused for both stereo eyes. It still adds a scene pass, caster draws, texture memory and receiver sampling; it is not a free lighting feature.
+- Next prototype: a 128×128 shadow texture, one occluder and one receiver, with light-space projective coordinates, packed-depth output, reversed-Z, comparison bias and stereo reuse checked independently. Keep existing contact shadows as the fallback until that prototype is correct and full-scene frame cost is measured.
 
 ### NSX paint finish
 
@@ -97,6 +106,7 @@ The active draft sequence is:
 18. PR #38 — [Add an atmospheric sky gradient behind the race scene](https://github.com/kvaldes84/3DS/pull/38)
 19. PR #39 — [Pan nearby opponent engine audio by relative lane](https://github.com/kvaldes84/3DS/pull/39)
 20. PR #40 — [Add distinct sky palettes for each circuit](https://github.com/kvaldes84/3DS/pull/40)
+21. PR #41 — [Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
@@ -139,7 +149,7 @@ A successful CI build does not prove correct runtime appearance or the 60 FPS ta
 ## Next work
 
 1. Complete the code review of terrain, rendering, NPC and audio lifecycle changes, including partial-initialization cleanup and buffer bounds.
-2. Finish the Shadow Maestro shadow-map feasibility review without assuming the additional pass is free. Keep hardware fog disabled.
+2. Build and validate the isolated 128×128 Shadow Maestro depth-map prototype, including depth encoding, comparison bias and texture-unit allocation. Keep contact shadows as the fallback.
 3. Continue the remaining feature/visual work, then produce one consolidated .3dsx and SD package.
 4. Only after that, request one consolidated Azahar and New Nintendo 3DS XL test.
 5. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured.
