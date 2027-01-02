@@ -292,10 +292,14 @@ static void npc_shadow_vertex(const TrackPose* pose, float x, float z,
 
     RenderVertex* vertex = &npc_shadow_buffer[npc_shadow_vertex_count++];
     vertex->position[0] = pose->position[0] +
-        pose->right[0] * x + pose->forward[0] * z;
-    vertex->position[1] = pose->position[1] + 0.025f;
+        pose->right[0] * x + pose->up[0] * 0.04f +
+        pose->forward[0] * z;
+    vertex->position[1] = pose->position[1] +
+        pose->right[1] * x + pose->up[1] * 0.04f +
+        pose->forward[1] * z;
     vertex->position[2] = pose->position[2] +
-        pose->right[2] * x + pose->forward[2] * z;
+        pose->right[2] * x + pose->up[2] * 0.04f +
+        pose->forward[2] * z;
     vertex->color[0] = red;
     vertex->color[1] = green;
     vertex->color[2] = blue;
@@ -488,15 +492,15 @@ static void update_player_car_transform(void)
             &vertex_buffer[player_shadow_vertex_start + i];
         world->position[0] = pose.position[0] +
             pose.right[0] * local->position[0] +
-            pose.up[0] * local->position[1] +
+            pose.up[0] * (local->position[1] + 0.025f) +
             pose.forward[0] * local->position[2];
         world->position[1] = pose.position[1] +
             pose.right[1] * local->position[0] +
-            pose.up[1] * local->position[1] +
+            pose.up[1] * (local->position[1] + 0.025f) +
             pose.forward[1] * local->position[2];
         world->position[2] = pose.position[2] +
             pose.right[2] * local->position[0] +
-            pose.up[2] * local->position[1] +
+            pose.up[2] * (local->position[1] + 0.025f) +
             pose.forward[2] * local->position[2];
     }
     if (player_shadow_vertex_count > 0u)
