@@ -1628,7 +1628,7 @@ bool render_init(void)
     C3D_LightSpecular0(&road_light, 0.14f, 0.14f, 0.16f);
     C3D_LightSpecular1(&road_light, 0.0f, 0.0f, 0.0f);
     C3D_LightTwoSideDiffuse(&road_light, true);
-    C3D_FVec road_light_position = FVec4_New(-0.36f, 0.86f, 0.36f, 0.0f);
+    C3D_FVec road_light_position = FVec4_New(ROAD_LIGHT_DIR_X, ROAD_LIGHT_DIR_Y, ROAD_LIGHT_DIR_Z, 0.0f);
     C3D_LightPosition(&road_light, &road_light_position);
 
     camera_init();
@@ -1656,6 +1656,18 @@ bool render_init(void)
     if (environment_mesh == NULL || environment_vertex_count == 0)
         return false;
 
+    const TrackVertex* track_mesh = track_get_vertices();
+    track_vertex_count = track_get_vertex_count();
+    if (track_mesh == NULL || track_vertex_count == 0u ||
+        (track_vertex_count % 3u) != 0u)
+        return false;
+
+    if (!build_scene_shadow_map(track_mesh, track_vertex_count,
+                                environment_mesh, environment_vertex_count))
+        return false;
+
+    const size_t ground_vertex_count =
+        environment_get_ground_vertex_count();
     environment_vertex_buffer = (RenderVertex*)linearAlloc(
         environment_vertex_count * sizeof(RenderVertex));
     if (environment_vertex_buffer == NULL)
@@ -1664,23 +1676,26 @@ bool render_init(void)
     for (size_t i = 0; i < environment_vertex_count; i++)
     {
         memcpy(environment_vertex_buffer[i].position,
-               environment_mesh[i].position, sizeof(environment_mesh[i].position));
+               environment_mesh[i].position,
+               sizeof(environment_mesh[i].position));
         memcpy(environment_vertex_buffer[i].color,
-               environment_mesh[i].color, sizeof(environment_mesh[i].color));
+               environment_mesh[i].color,
+               sizeof(environment_mesh[i].color));
+        if (i < ground_vertex_count)
+        {
+            const float shadow =
+                sample_shadow_strength(environment_mesh[i].position);
+            const float illumination = 1.0f - shadow;
+            environment_vertex_buffer[i].color[0] *= illumination;
+            environment_vertex_buffer[i].color[1] *= illumination;
+            environment_vertex_buffer[i].color[2] *= illumination;
+        }
         environment_vertex_buffer[i].texcoord[0] = 0.0f;
         environment_vertex_buffer[i].texcoord[1] = 0.0f;
     }
     GSPGPU_FlushDataCache(
         environment_vertex_buffer,
         (u32)(environment_vertex_count * sizeof(RenderVertex)));
-
-    const TrackVertex* track_mesh = track_get_vertices();
-    track_vertex_count = track_get_vertex_count();
-    if (track_mesh == NULL || track_vertex_count == 0)
-        return false;
-
-    if ((track_vertex_count % 3u) != 0u)
-        return false;
 
     track_vertex_buffer = (RoadVertex*)linearAlloc(
         track_vertex_count * sizeof(RoadVertex));
@@ -1732,11 +1747,24 @@ bool render_init(void)
             memcpy(output->color, source->color, sizeof(output->color));
             memcpy(output->texcoord, source->texcoord,
                    sizeof(output->texcoord));
-            memcpy(output->lightmap_texcoord, source->lightmap_texcoord,
-                   sizeof(output->lightmap_texcoord));
+            const float distance =
+                source->track_uv[1] * track_get_length();
+            TrackPose road_pose;
+            float curvature = 0.0f;
+            if (track_sample(distance, 0.0f, &road_pose))
+                curvature = road_pose.curvature;
+            const float illumination = road_vertex_illumination(
+                source->track_uv[0], source->track_uv[1], curvature);
+            output->color[0] *= illumination;
+            output->color[1] *= illumination;
+            output->color[2] *= illumination;
             output->normal[0] = nx;
             output->normal[1] = ny;
             output->normal[2] = nz;
+            shadow_project(source->position,
+                           &output->shadow_data[0],
+                           &output->shadow_data[1],
+                           &output->shadow_data[2]);
         }
     }
 
