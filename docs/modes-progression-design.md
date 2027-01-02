@@ -33,7 +33,7 @@ Endless uses the selected closed circuit as a continuous loop, with distance acc
 
 ## Persistent data
 
-Save format v7 is versioned and CRC-32 checksummed. It stores:
+Save format v8 is versioned and CRC-32 checksummed. It stores:
 - per-circuit Single Race best finish time, best position, best lap and wins;
 - per-circuit/per-vehicle Time Trial best lap and total time;
 - per-circuit Sprint best finish time, position and wins;
@@ -42,9 +42,20 @@ Save format v7 is versioned and CRC-32 checksummed. It stores:
 - Championship best cumulative points and championship wins;
 - per-circuit Endless maximum distance and corresponding elapsed time;
 - selected vehicle and each vehicle's selected paint;
-- vehicle and paint unlock masks.
+- vehicle and paint unlock masks, including the two reward paint states.
 
-Writes occur on result/record changes, not per frame. Save writes use a temporary file followed by rename so an interrupted write does not replace the previous valid save. Invalid, missing or unsupported save data loads safe defaults. Save failures must not block starting or completing a race. Versions 2–6 migrate to v7 while preserving compatible records and selection data.
+Writes occur on result/record changes, not per frame. Save writes use a temporary file followed by rename so an interrupted write does not replace the previous valid save. Invalid, missing or unsupported save data loads safe defaults. Save failures must not block starting or completing a race. Versions 2–7 migrate to v8 while preserving compatible records and selection data.
+
+## Progression rewards
+
+The existing four vehicles and six original paints remain available from a fresh save. Two additional paint finishes provide non-blocking progression rewards:
+
+- **Championship Gold:** unlocked for all four vehicles after the player wins a complete five-round Championship. Finishing individual heats or recording a high score does not grant it.
+- **Drift Cyan:** unlocked for all four vehicles after the player achieves the maximum x5 Drift Challenge combo in any circuit.
+
+The paint-selection page shows locked finishes, displays both reward conditions and skips locked finishes during left/right selection. Unlocks are persisted in the save file. No existing vehicle, circuit, mode or original paint is removed or gated.
+
+These are the first implemented progression rewards. Additional progression tiers can be added later without changing the existing mode contracts.
 
 ## Progression status
 
@@ -61,4 +72,4 @@ The save format and unlock APIs exist, and all current vehicles and paints remai
 - Records survive application restart and corrupted/older save files fail safely.
 - CI host tests cover mode configuration, race completion, points, record comparison, checksum and save serialization.
 - Runtime verification remains consolidated at the end of the roadmap.
-- Progression unlock rules must be defined, implemented and host-tested before Stage 10 can be marked fully complete.
+- Championship Gold and Drift Cyan unlock rules are implemented and host-tested; emulator verification of the reward flow remains.
