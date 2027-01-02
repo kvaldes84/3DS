@@ -1,74 +1,57 @@
 #include <3ds.h>
-#include <citro3d.h>
+#include <stdint.h>
 
 #include "app.h"
-#include "input.h"
-#include "render.h"
-#include "hud.h"
-#include "vehicle.h"
+#include "diagnostics.h"
+#include "game.h"
 
-#define VEHICLE_FIXED_STEP (1.0f / 60.0f)
-#define MAX_FRAME_DELTA 0.25f
+#define APP_MAX_FRAME_DELTA 0.25f
 
 void app_run(void)
 {
     gfxInitDefault();
-    gfxSet3D(true);
+    osSetSpeedupEnable(true);
 
-    if (!render_init())
+    if (!game_init())
     {
-        render_exit();
+        game_exit();
         gfxExit();
+        osSetSpeedupEnable(false);
         return;
     }
 
-    if (!hud_init())
-    {
-        hud_exit();
-        render_exit();
-        gfxExit();
-        return;
-    }
+    diagnostics_reset();
+    TickCounter delta_timer;
+    osTickCounterStart(&delta_timer);
 
-    vehicle_init();
-
-    u64 previous_time = osGetTime();
-    float simulation_accumulator = 0.0f;
-
-    while (aptMainLoop())
+    while (aptMainLoop() && game_is_running())
     {
         hidScanInput();
+        const uint32_t keys_down = hidKeysDown();
 
-        const u32 keys_down = hidKeysDown();
-        if ((keys_down & KEY_START) != 0)
-            break;
+        osTickCounterUpdate(&delta_timer);
+        float frame_delta =
+            (float)(osTickCounterRead(&delta_timer) * 0.001);
+        if (frame_delta > APP_MAX_FRAME_DELTA)
+            frame_delta = APP_MAX_FRAME_DELTA;
 
-        input_update();
+        diagnostics_frame_begin();
+        diagnostics_update_begin();
+        const unsigned simulation_steps =
+            game_update(frame_delta, keys_down);
+        diagnostics_update_end();
 
-        const u64 current_time = osGetTime();
-        float frame_delta = (float)(current_time - previous_time) / 1000.0f;
-        previous_time = current_time;
-
-        if (frame_delta > MAX_FRAME_DELTA)
-            frame_delta = MAX_FRAME_DELTA;
-
-        simulation_accumulator += frame_delta;
-
-        while (simulation_accumulator >= VEHICLE_FIXED_STEP)
+        if (game_is_running())
         {
-            vehicle_update(input_get_state(), VEHICLE_FIXED_STEP);
-            simulation_accumulator -= VEHICLE_FIXED_STEP;
+            diagnostics_render_begin();
+            game_draw(osGet3DSliderState());
+            diagnostics_render_end();
         }
 
-        const float slider = osGet3DSliderState();
-
-        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
-        render_draw(slider);
-        hud_draw(slider);
-        C3D_FrameEnd(0);
+        diagnostics_frame_end(simulation_steps);
     }
 
-    hud_exit();
-    render_exit();
+    game_exit();
     gfxExit();
+    osSetSpeedupEnable(false);
 }

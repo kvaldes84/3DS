@@ -17,6 +17,11 @@ INCLUDES    := source include
 GRAPHICS    := gfx
 GFXBUILD    := $(BUILD)
 ROMFS       := romfs
+ASSET_HEADER := assets/source/vehicles/nsx/nsx_model.h
+CITY_ASSET_ROOT := assets/source/environment
+CITY_ASSET_HEADER := source/long_beach_city_assets.h
+CITY_ASSET_CONVERTER := tools/asset_pipeline/convert_kenney_city.py
+CITY_ASSET_FILES := $(wildcard $(CITY_ASSET_ROOT)/kenney-city-kit-commercial/*.glb) $(wildcard $(CITY_ASSET_ROOT)/kenney-city-kit-roads/*.glb) $(wildcard $(CITY_ASSET_ROOT)/kenney-nature-kit/*.glb) $(wildcard $(CITY_ASSET_ROOT)/kenney-watercraft-kit/*.glb)
 
 APP_TITLE       := ArcadeRacer
 APP_DESCRIPTION := 3D arcade racing game
@@ -110,10 +115,19 @@ ifneq ($(ROMFS),)
 export _3DSXFLAGS += --romfs=$(CURDIR)/$(ROMFS)
 endif
 
-.PHONY: all clean
+.PHONY: all clean generate-vehicle-models generate-track-routes
 
-all: $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
+all: $(ASSET_HEADER) $(CITY_ASSET_HEADER) generate-vehicle-models generate-track-routes $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+
+generate-vehicle-models:
+	python3 tools/asset_pipeline/generate_original_vehicle_models.py --output-root .
+
+generate-track-routes:
+	python3 tools/track_route_pipeline.py --generate
+
+$(CITY_ASSET_HEADER): $(CITY_ASSET_FILES) $(CITY_ASSET_CONVERTER)
+	python3 $(CITY_ASSET_CONVERTER) --asset-root $(CITY_ASSET_ROOT) --output $@
 
 $(BUILD):
 	@mkdir -p $@
@@ -130,7 +144,7 @@ endif
 
 clean:
 	@echo "Cleaning ArcadeRacer build outputs..."
-	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD)
+	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD) $(CITY_ASSET_HEADER)
 
 $(GFXBUILD)/%.t3x $(BUILD)/%.h : %.t3s
 	@echo $(notdir $<)

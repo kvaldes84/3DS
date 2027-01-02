@@ -28,11 +28,14 @@ static float normalize_steering(float raw_value)
 void input_update(void)
 {
     const u32 keys_held = hidKeysHeld();
+    const u32 keys_down = hidKeysDown();
     circlePosition circle_pad;
     hidCircleRead(&circle_pad);
 
     current_input.accelerate = (keys_held & KEY_A) != 0;
     current_input.brake = (keys_held & KEY_B) != 0;
+    current_input.handbrake = (keys_held & KEY_Y) != 0;
+    current_input.headlights_toggle = (keys_down & KEY_X) != 0;
     current_input.steering = normalize_steering((float)circle_pad.dx);
 
     if ((keys_held & KEY_DLEFT) != 0)

@@ -10,9 +10,250 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  audit-nsx:
+    name: Audit supplied NSX runtime mesh
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate NSX vertex, index and part ranges
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          path = pathlib.Path("assets/source/vehicles/nsx/nsx_model.h")
+          source = path.read_text(encoding="utf-8")
+
+          def define(name):
+              match = re.search(r"^#define\s+" + re.escape(name) + r"\s+(\d+)", source, re.M)
+              if not match:
+                  raise SystemExit(f"Missing {name}")
+              return int(match.group(1))
+
+          vertex_count = define("NSX_VERTEX_COUNT")
+          index_count = define("NSX_INDEX_COUNT")
+
+          vertex_match = re.search(
+              r"static const NsxVertex nsx_vertices\[NSX_VERTEX_COUNT\] = \{(.*?)^\};",
+              source, re.S | re.M)
+          index_match = re.search(
+              r"static const uint16_t nsx_indices\[NSX_INDEX_COUNT\] = \{(.*?)^\};",
+              source, re.S | re.M)
+          parts_match = re.search(
+              r"static const NsxPart nsx_parts\[NSX_PART_COUNT\] = \{(.*?)^\};",
+              source, re.S | re.M)
+          if not (vertex_match and index_match and parts_match):
+              raise SystemExit("Could not parse all NSX data arrays")
+
+          vertices = re.findall(
+              r"^\s*\{\{[^{}]+\},\{[^{}]+\},\{[^{}]+\}\},?\s*$",
+              vertex_match.group(1), re.M)
+          indices = [int(value) for value in re.findall(r"\d+", index_match.group(1))]
+          parts = [
+              (int(first), int(count))
+              for first, count in re.findall(
+                  r"\{\s*(\d+)\s*,\s*(\d+)\s*,\s*\{[^}]+\}\s*\}",
+                  parts_match.group(1))
+          ]
+
+          if len(vertices) != vertex_count:
+              raise SystemExit(f"Vertex count mismatch: {len(vertices)} != {vertex_count}")
+          if len(indices) != index_count:
+              raise SystemExit(f"Index count mismatch: {len(indices)} != {index_count}")
+          if not indices or max(indices) >= vertex_count:
+              raise SystemExit("An index references a vertex outside the mesh")
+          if len(indices) % 3:
+              raise SystemExit("Index count is not divisible by three")
+          cursor = 0
+          referenced_vertices = set()
+          for first, count in parts:
+              if first != cursor or count % 3:
+                  raise SystemExit("Part ranges are not contiguous triangle ranges")
+              part_vertices = set(indices[first:first + count])
+              if referenced_vertices.intersection(part_vertices):
+                  raise SystemExit("A vertex is shared by independently animated parts")
+              referenced_vertices.update(part_vertices)
+              cursor += count
+          if cursor != index_count or len(parts) != 10:
+              raise SystemExit("Part ranges do not cover the complete 10-part index buffer")
+          if len(referenced_vertices) != vertex_count:
+              raise SystemExit("Every model vertex must belong to exactly one animated part")
+
+          print(f"NSX mesh audit passed: {vertex_count} vertices, "
+                f"{index_count // 3} triangles per eye, {len(parts)} animated parts.")
+          PY
+
+      - name: Verify reproducible NSX distance-LOD asset
+        run: python3 tools/asset_pipeline/generate_nsx_lod.py --check
+
+      - name: Validate generated NSX distance-LOD mesh
+        run: python3 tools/asset_pipeline/audit_nsx_lod.py
+
+      - name: Generate and validate data-driven track routes
+        run: |
+          python3 tools/track_route_pipeline.py --generate
+          python3 tools/track_route_pipeline.py --check
+
+      - name: Audit Mesa Run route acceptance
+        run: python3 tools/mesa_run_route_audit.py
+
+      - name: Audit Silverpine mountain-pass route acceptance
+        run: python3 tools/silverpine_route_audit.py
+
+      - name: Audit Mesa Run environment integration
+        run: python3 tools/audit_desert_environment.py
+
+      - name: Generate Long Beach environment assets for host integration
+        run: python3 tools/asset_pipeline/convert_kenney_city.py --asset-root assets/source/environment --output source/long_beach_city_assets.h
+
+      - name: Test all track and environment integrations
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -DENVIRONMENT_TESTING -Isource source/track.c source/environment.c tests/track_environment_test.c -lm -o /tmp/track_environment_test
+          /tmp/track_environment_test
+
+      - name: Test NPC camera-frustum visibility
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/render_visibility.c tests/render_visibility_test.c -lm -o /tmp/render_visibility_test
+          /tmp/render_visibility_test
+          python3 tools/audit_npc_render_frustum_culling.py
+
+      - name: Audit render and memory telemetry
+        run: python3 tools/audit_render_stats.py
+
+      - name: Audit NPC vertex-animation metadata cache
+        run: python3 tools/audit_npc_vertex_animation_cache.py
+
+      - name: Audit menu circuit navigation
+        run: python3 tools/audit_menu_navigation.py
+
+      - name: Audit HUD minimap integration
+        run: python3 tools/audit_hud_minimap.py
+
+      - name: Validate permanent circuit geometry and lap length
+        run: python3 tools/track_audit.py
+
+      - name: Validate provisional Long Beach 1983 route geometry
+        run: python3 tools/long_beach_route_audit.py data/tracks/long-beach-1983-route.json
+
+      - name: Validate 1987 Laguna Seca route geometry
+        run: python3 tools/laguna_seca_route_audit.py data/tracks/laguna-seca-1987-route.json
+
+      - name: Audit baked and dynamic PICA shadow pipeline
+        run: python3 tools/audit_baked_shadow_pipeline.py
+
+      - name: Validate race audio lifecycle
+        run: python3 tools/audit_audio_lifecycle.py
+
+      - name: Validate cached NPC render poses
+        run: python3 tools/audit_npc_render_pose_cache.py
+
+      - name: Validate cached static vehicle vertex attributes
+        run: python3 tools/audit_static_vehicle_attributes.py
+
+      - name: Validate fixed integer-power geometry math
+        run: python3 tools/audit_fixed_integer_powers.py
+
+      - name: Validate cached render trigonometry
+        run: python3 tools/audit_cached_render_trigonometry.py
+
+      - name: Validate curvature-only NPC track sampling
+        run: python3 tools/audit_track_curvature_sampling.py
+
+      - name: Validate game-state architecture
+        run: python3 tools/audit_game_architecture.py
+
+      - name: Validate performance monitoring
+        run: python3 tools/audit_performance_monitor.py
+
+      - name: Generate original selectable vehicle meshes
+        run: python3 tools/asset_pipeline/generate_original_vehicle_models.py --output-root .
+
+      - name: Test vehicle platform and generated meshes
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c source/vehicle_models.c source/environment_state.c tests/vehicle_platform_test.c -lm -o /tmp/vehicle_platform_test
+          /tmp/vehicle_platform_test
+
+      - name: Audit vehicle platform integration
+        run: python3 tools/audit_vehicle_platform.py
+
+      - name: Test production vehicle dynamics
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/vehicle.c source/environment_state.c tests/vehicle_dynamics_test.c -lm -o /tmp/vehicle_dynamics_test
+          /tmp/vehicle_dynamics_test
+
+      - name: Test production collision system
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/collision.c tests/collision_test.c -lm -o /tmp/collision_test
+          /tmp/collision_test
+
+      - name: Test production race framework
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/race.c tests/race_test.c -lm -o /tmp/race_test
+          /tmp/race_test
+
+      - name: Test production save-data system
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -DSAVE_TEST -Isource source/save.c tests/save_test.c -o /tmp/save_test
+          /tmp/save_test
+
+      - name: Test production environment state
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/environment_state.c tests/environment_state_test.c -lm -o /tmp/environment_state_test
+          /tmp/environment_state_test
+
+      - name: Test multiplayer packet protocol
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/multiplayer_protocol.c tests/multiplayer_protocol_test.c -o /tmp/multiplayer_protocol_test
+          /tmp/multiplayer_protocol_test
+
+      - name: Audit race framework integration
+        run: python3 tools/audit_race_framework.py
+
+      - name: Audit multiplayer packet protocol
+        run: python3 tools/audit_multiplayer_protocol.py
+
+      - name: Audit game mode selection
+        run: python3 tools/audit_game_modes.py
+
+      - name: Audit Drift Challenge integration
+        run: python3 tools/audit_drift_challenge.py
+
+      - name: Audit championship progression
+        run: python3 tools/audit_championship_flow.py
+
+      - name: Test production opponent AI
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isource source/npc.c source/environment_state.c tests/npc_ai_test.c -lm -o /tmp/npc_ai_test
+          /tmp/npc_ai_test
+
+      - name: Audit opponent AI integration
+        run: python3 tools/audit_npc_ai.py
+
+      - name: Audit collision subsystem integration
+        run: python3 tools/audit_collision_system.py
+
+      - name: Validate partial renderer initialization cleanup
+        run: python3 tools/audit_renderer_lifecycle.py
+
+      - name: Validate scene visibility fallback
+        run: python3 tools/audit_scene_visibility.py
+
+      - name: Validate world camera transform path
+        run: python3 tools/audit_world_camera_transform.py
+
+      - name: Validate complete PICA scene-state restoration
+        run: python3 tools/audit_render_state_baseline.py
+
   build:
     name: Build .3dsx and Homebrew Launcher package
+    needs: audit-nsx
     runs-on: ubuntu-latest
     container:
       image: devkitpro/devkitarm:latest
@@ -21,8 +262,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Build application
-        run: make -j"$(nproc)"
+      - name: Clean build
+        run: |
+          make clean
+          make -j2
 
       - name: Verify required build outputs
         run: |
@@ -30,10 +273,19 @@ jobs:
           test -s ArcadeRacer.smdh
           test -s ArcadeRacer.elf
 
+      - name: Build isolated PICA200 shadow-map probe
+        run: |
+          make -C tests/shadowmap clean
+          make -C tests/shadowmap -j2
+          test -s tests/shadowmap/ShadowMapProbe.3dsx
+          test -s tests/shadowmap/ShadowMapProbe.elf
+
       - name: Assemble SD-card application folder
         run: |
           mkdir -p release/3ds/ArcadeRacer
           cp ArcadeRacer.3dsx ArcadeRacer.smdh release/3ds/ArcadeRacer/
+          cp THIRD_PARTY_NOTICES.md release/
+          test -s release/THIRD_PARTY_NOTICES.md
 
       - name: Upload build outputs
         uses: actions/upload-artifact@v4
@@ -51,5 +303,13 @@ jobs:
         with:
           name: ArcadeRacer-SD-Package
           path: release/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload PICA200 shadow-map probe
+        uses: actions/upload-artifact@v4
+        with:
+          name: PICA200-ShadowMap-Probe
+          path: tests/shadowmap/ShadowMapProbe.3dsx
           if-no-files-found: error
           retention-days: 14
