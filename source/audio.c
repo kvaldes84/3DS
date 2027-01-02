@@ -2,6 +2,7 @@
 
 #include <3ds.h>
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "track.h"
@@ -18,6 +19,9 @@
 #define AUDIO_CROWD_CHANNEL 4
 #define AUDIO_ROAD_CHANNEL 5
 #define AUDIO_COLLISION_CHANNEL 6
+#define AUDIO_MUSIC_CHANNEL 7
+#define AUDIO_MUSIC_SAMPLES 176400u
+#define AUDIO_MUSIC_VOLUME 0.105f
 #define AUDIO_COLLISION_SAMPLES 3969u
 #define AUDIO_COLLISION_RETRIGGER_MS 180u
 
@@ -36,6 +40,8 @@ static s16* audio_samples[AUDIO_BUFFER_COUNT];
 static ndspWaveBuf audio_wave_buffers[AUDIO_BUFFER_COUNT];
 static s16* collision_samples;
 static ndspWaveBuf collision_wave_buffer;
+static s16* music_samples;
+static ndspWaveBuf music_wave_buffer;
 static u64 last_collision_time_ms;
 static bool audio_ready;
 static bool ndsp_started;
@@ -219,6 +225,106 @@ static bool allocate_collision_buffer(void)
     return true;
 }
 
+static void generate_music_loop(s16* output)
+{
+    /* Original four-bar synth cue: an A-minor / F / C / G progression.
+       PCM generation happens once at initialization, never in the frame loop. */
+    static const float melody[32] = {
+        440.00f, 523.25f, 659.25f, 523.25f,
+        392.00f, 440.00f, 523.25f, 659.25f,
+        349.23f, 440.00f, 523.25f, 659.25f,
+        392.00f, 493.88f, 587.33f, 493.88f,
+        440.00f, 523.25f, 659.25f, 783.99f,
+        698.46f, 659.25f, 523.25f, 440.00f,
+        392.00f, 493.88f, 587.33f, 698.46f,
+        659.25f, 587.33f, 523.25f, 440.00f
+    };
+    static const float roots[4] = {
+        110.00f, 87.31f, 130.81f, 98.00f
+    };
+    const float tau = 6.28318530718f;
+    float lead_phase = 0.0f;
+    float bass_phase = 0.0f;
+    float pad_root_phase = 0.0f;
+    float pad_fifth_phase = 0.0f;
+    uint32_t noise_state = 0x735A2D19u;
+
+    for (uint32_t i = 0u; i < AUDIO_MUSIC_SAMPLES; i++)
+    {
+        const unsigned eighth = (unsigned)(((uint64_t)i * 4u) /
+                                            (uint64_t)AUDIO_SAMPLE_RATE);
+        const unsigned beat = (unsigned)(((uint64_t)i * 2u) /
+                                          (uint64_t)AUDIO_SAMPLE_RATE);
+        const unsigned bar = (beat / 4u) & 3u;
+        const float lead_frequency = melody[eighth < 32u ? eighth : 31u];
+        const float root = roots[bar];
+
+        lead_phase += tau * lead_frequency / AUDIO_SAMPLE_RATE;
+        bass_phase += tau * root / AUDIO_SAMPLE_RATE;
+        pad_root_phase += tau * root * 2.0f / AUDIO_SAMPLE_RATE;
+        pad_fifth_phase += tau * root * 3.0f / AUDIO_SAMPLE_RATE;
+        if (lead_phase >= tau) lead_phase -= tau;
+        if (bass_phase >= tau) bass_phase -= tau;
+        if (pad_root_phase >= tau) pad_root_phase -= tau;
+        if (pad_fifth_phase >= tau) pad_fifth_phase -= tau;
+
+        const uint32_t beat_sample = i % 11025u;
+        const float beat_time = (float)beat_sample / AUDIO_SAMPLE_RATE;
+        const float kick_envelope = fmaxf(0.0f, 1.0f - beat_time * 15.0f);
+        const float kick_frequency = 48.0f + 70.0f * kick_envelope;
+        const float kick = (beat % 2u == 0u)
+            ? sinf(tau * kick_frequency * beat_time) *
+              kick_envelope * 0.24f : 0.0f;
+
+        noise_state = noise_state * 1664525u + 1013904223u;
+        const float noise = (float)((noise_state >> 16) & 0x7FFFu) /
+                            16383.5f - 1.0f;
+        const float hat_envelope =
+            fmaxf(0.0f, 1.0f - (float)(i % 5512u) /
+                              (AUDIO_SAMPLE_RATE * 0.045f));
+        const float hat = noise * hat_envelope * 0.035f;
+        const float snare_envelope =
+            fmaxf(0.0f, 1.0f - beat_time * 18.0f);
+        const float snare = (beat % 2u == 1u)
+            ? noise * snare_envelope * 0.075f : 0.0f;
+
+        const float lead = sinf(lead_phase) * 0.20f +
+                           sinf(lead_phase * 2.0f) * 0.055f;
+        const float bass = sinf(bass_phase) * 0.20f;
+        const float pad = sinf(pad_root_phase) * 0.075f +
+                          sinf(pad_fifth_phase) * 0.055f;
+        output[i] = sample_from_float(
+            (lead + bass + pad + kick + hat + snare) * 0.78f);
+    }
+
+    /* Blend the final 46 ms into the first samples to avoid a loop click. */
+    const uint32_t fade_samples = 1024u;
+    const uint32_t start = AUDIO_MUSIC_SAMPLES - fade_samples;
+    for (uint32_t i = 0u; i < fade_samples; i++)
+    {
+        const float t = (float)(i + 1u) / (float)fade_samples;
+        const float tail = (float)output[start + i] / 30000.0f;
+        const float first = (float)output[i] / 30000.0f;
+        output[start + i] = sample_from_float(
+            tail * (1.0f - t) + first * t);
+    }
+}
+
+static bool allocate_music_buffer(void)
+{
+    music_samples = (s16*)linearAlloc(
+        AUDIO_MUSIC_SAMPLES * sizeof(s16));
+    if (music_samples == NULL)
+        return false;
+
+    memset(&music_wave_buffer, 0, sizeof(music_wave_buffer));
+    music_wave_buffer.data_pcm16 = music_samples;
+    music_wave_buffer.nsamples = AUDIO_MUSIC_SAMPLES;
+    music_wave_buffer.looping = true;
+    music_wave_buffer.status = NDSP_WBUF_FREE;
+    return true;
+}
+
 static bool allocate_audio_buffer(AudioBufferId id)
 {
     audio_samples[id] = (s16*)linearAlloc(
@@ -280,7 +386,8 @@ bool audio_init(void)
         !allocate_audio_buffer(AUDIO_BUFFER_TIRE) ||
         !allocate_audio_buffer(AUDIO_BUFFER_CROWD) ||
         !allocate_audio_buffer(AUDIO_BUFFER_ROAD) ||
-        !allocate_collision_buffer())
+        !allocate_collision_buffer() ||
+        !allocate_music_buffer())
     {
         audio_exit();
         return false;
@@ -293,12 +400,15 @@ bool audio_init(void)
     generate_crowd_loop(audio_samples[AUDIO_BUFFER_CROWD]);
     generate_road_loop(audio_samples[AUDIO_BUFFER_ROAD]);
     generate_collision_sound(collision_samples);
+    generate_music_loop(music_samples);
 
     for (unsigned i = 0; i < AUDIO_BUFFER_COUNT; i++)
         DSP_FlushDataCache(audio_samples[i],
                            AUDIO_LOOP_SAMPLES * sizeof(s16));
     DSP_FlushDataCache(collision_samples,
                        AUDIO_COLLISION_SAMPLES * sizeof(s16));
+    DSP_FlushDataCache(music_samples,
+                       AUDIO_MUSIC_SAMPLES * sizeof(s16));
 
     audio_ready = true;
     ndspSetMasterVol(AUDIO_MASTER_VOLUME);
@@ -332,6 +442,12 @@ void audio_start_race(void)
     ndspChnSetRate(AUDIO_COLLISION_CHANNEL, AUDIO_SAMPLE_RATE);
     set_channel_stereo_volume(AUDIO_COLLISION_CHANNEL, 0.0f, 0.0f);
     collision_wave_buffer.status = NDSP_WBUF_FREE;
+    ndspChnWaveBufClear(AUDIO_MUSIC_CHANNEL);
+    ndspChnSetFormat(AUDIO_MUSIC_CHANNEL, NDSP_FORMAT_MONO_PCM16);
+    ndspChnSetInterp(AUDIO_MUSIC_CHANNEL, NDSP_INTERP_LINEAR);
+    ndspChnSetRate(AUDIO_MUSIC_CHANNEL, AUDIO_SAMPLE_RATE);
+    set_channel_volume(AUDIO_MUSIC_CHANNEL, AUDIO_MUSIC_VOLUME);
+    ndspChnWaveBufAdd(AUDIO_MUSIC_CHANNEL, &music_wave_buffer);
     last_collision_time_ms = 0u;
 }
 
@@ -461,7 +577,7 @@ void audio_set_paused(bool paused)
     const int channels[] = {
         AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
         AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL,
-        AUDIO_ROAD_CHANNEL, AUDIO_COLLISION_CHANNEL
+        AUDIO_ROAD_CHANNEL, AUDIO_COLLISION_CHANNEL, AUDIO_MUSIC_CHANNEL
     };
     for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
         ndspChnSetPaused(channels[i], paused);
@@ -479,7 +595,8 @@ void audio_stop_race(void)
         const int channels[] = {
             AUDIO_ENGINE_CHANNEL, AUDIO_OPPONENT_CHANNEL,
             AUDIO_AMBIENCE_CHANNEL, AUDIO_TIRE_CHANNEL, AUDIO_CROWD_CHANNEL,
-            AUDIO_ROAD_CHANNEL, AUDIO_COLLISION_CHANNEL
+            AUDIO_ROAD_CHANNEL, AUDIO_COLLISION_CHANNEL,
+            AUDIO_MUSIC_CHANNEL
         };
         for (size_t i = 0; i < sizeof(channels) / sizeof(channels[0]); i++)
             ndspChnSetPaused(channels[i], false);
@@ -501,7 +618,9 @@ void audio_stop_race(void)
     ndspChnWaveBufClear(AUDIO_CROWD_CHANNEL);
     ndspChnWaveBufClear(AUDIO_ROAD_CHANNEL);
     ndspChnWaveBufClear(AUDIO_COLLISION_CHANNEL);
+    ndspChnWaveBufClear(AUDIO_MUSIC_CHANNEL);
     collision_wave_buffer.status = NDSP_WBUF_FREE;
+    music_wave_buffer.status = NDSP_WBUF_FREE;
     last_collision_time_ms = 0u;
 
     /* Restore menu/UI audio after the race channels have been cleared. */
@@ -510,7 +629,7 @@ void audio_stop_race(void)
 
 void audio_exit(void)
 {
-    bool any_audio_samples = collision_samples != NULL;
+    bool any_audio_samples = collision_samples != NULL || music_samples != NULL;
     for (unsigned i = 0; i < AUDIO_BUFFER_COUNT; i++)
         any_audio_samples = any_audio_samples || audio_samples[i] != NULL;
     if (!ndsp_started && !any_audio_samples)
@@ -542,7 +661,13 @@ void audio_exit(void)
         linearFree(collision_samples);
         collision_samples = NULL;
     }
+    if (music_samples != NULL)
+    {
+        linearFree(music_samples);
+        music_samples = NULL;
+    }
     memset(&collision_wave_buffer, 0, sizeof(collision_wave_buffer));
+    memset(&music_wave_buffer, 0, sizeof(music_wave_buffer));
     last_collision_time_ms = 0u;
 
     audio_ready = false;

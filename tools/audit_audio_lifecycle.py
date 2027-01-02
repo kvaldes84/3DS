@@ -14,17 +14,26 @@ game_c = (ROOT / "source/game.c").read_text()
 required_audio = (
     "AUDIO_ROAD_CHANNEL",
     "AUDIO_COLLISION_CHANNEL",
+    "AUDIO_MUSIC_CHANNEL",
+    "AUDIO_MUSIC_SAMPLES",
     "AUDIO_BUFFER_ROAD",
     "generate_road_loop",
     "generate_collision_sound",
+    "generate_music_loop",
     "allocate_collision_buffer",
+    "allocate_music_buffer",
+    "music_wave_buffer.looping = true",
+    "DSP_FlushDataCache(music_samples,",
+    "ndspChnWaveBufAdd(AUDIO_MUSIC_CHANNEL, &music_wave_buffer)",
     "collision_wave_buffer.looping = false",
     "ndspChnWaveBufAdd(AUDIO_COLLISION_CHANNEL, &collision_wave_buffer)",
     "NDSP_WBUF_DONE",
     "ndspChnSetPaused(channels[i], paused)",
     "ndspChnWaveBufClear(AUDIO_ROAD_CHANNEL)",
     "ndspChnWaveBufClear(AUDIO_COLLISION_CHANNEL)",
+    "ndspChnWaveBufClear(AUDIO_MUSIC_CHANNEL)",
     "linearFree(collision_samples)",
+    "linearFree(music_samples)",
     "track_get_road_width()",
     "track_get_length()",
     "void audio_play_collision(float intensity, float pan)",
@@ -59,8 +68,19 @@ if "collision_update(GAME_FIXED_STEP)" not in game_c or \
 exit_start = audio_c.index("void audio_exit(void)")
 ndsp_exit = audio_c.index("ndspExit()", exit_start)
 collision_free = audio_c.index("linearFree(collision_samples)", exit_start)
-if ndsp_exit > collision_free:
-    raise SystemExit("Collision PCM memory is freed before NDSP shuts down")
+music_free = audio_c.index("linearFree(music_samples)", exit_start)
+if ndsp_exit > collision_free or ndsp_exit > music_free:
+    raise SystemExit("PCM memory is freed before NDSP shuts down")
+
+for function_name, next_name in (
+    ("void audio_start_race(", "void audio_update("),
+    ("void audio_set_paused(", "void audio_stop_race("),
+    ("void audio_stop_race(", "void audio_exit("),
+):
+    start = audio_c.index(function_name)
+    end = audio_c.index(next_name, start + len(function_name))
+    if "AUDIO_MUSIC_CHANNEL" not in audio_c[start:end]:
+        raise SystemExit(f"Music channel lifecycle missing in {function_name}")
 
 update_start = audio_c.index("void audio_update(")
 update_end = audio_c.index("void audio_play_collision(", update_start)
@@ -68,4 +88,4 @@ audio_update = audio_c[update_start:update_end]
 if "linearAlloc(" in audio_update or "linearFree(" in audio_update:
     raise SystemExit("Audio update performs a forbidden per-frame allocation")
 
-print("Audio lifecycle audit passed: road loop, panned collision one-shot, contact latch, pause/stop cleanup and NDSP buffer ownership.")
+print("Audio lifecycle audit passed: procedural race music, road loop, panned collision one-shot, pause/stop cleanup and NDSP buffer ownership.")
