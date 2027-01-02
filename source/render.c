@@ -289,6 +289,8 @@ static bool build_road_shadow_map(const TrackVertex* track_mesh,
             }))
         return false;
     road_shadow_texture_ready = true;
+    if (road_shadow_texture.data == NULL)
+        return false;
     C3D_TexSetFilter(&road_shadow_texture, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&road_shadow_texture, GPU_CLAMP_TO_EDGE, GPU_REPEAT);
 
