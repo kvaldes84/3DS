@@ -14,7 +14,7 @@ shadow_shader = (ROOT / "source/shadow.v.pica").read_text(encoding="utf-8")
 
 
 def define(name: str) -> int:
-    match = re.search(r"^#define\\s+" + re.escape(name) + r"\\s+(\\d+)u?$",
+    match = re.search(r"^#define\s+" + re.escape(name) + r"\s+(\d+)u?$",
                       render, re.MULTILINE)
     if not match:
         raise SystemExit(f"Missing render constant {name}")
