@@ -28,5 +28,9 @@ size_t environment_get_ground_vertex_count(void);
 void environment_bake_ground_shadows(EnvironmentShadowSampler sampler);
 const EnvironmentShadowCaster* environment_get_shadow_casters(
     size_t* out_count);
+#ifdef ENVIRONMENT_TESTING
+size_t environment_debug_vertex_count(void);
+bool environment_debug_vertex_overflowed(void);
+#endif
 
 #endif

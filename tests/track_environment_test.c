@@ -25,7 +25,16 @@ int main(void)
         assert(track_init());
         assert(track_get_length() > 3000.0f);
         assert(track_sample(0.0f, 0.0f, &pose));
-        assert(environment_init());
+        printf("Building environment for %s (%.1fm)\\n",
+               track_get_name(), track_get_length());
+        fflush(stdout);
+        if (!environment_init())
+        {
+            fprintf(stderr, "Environment init failed for %s: %zu vertices, overflow=%d\\n",
+                    track_ids[i], environment_debug_vertex_count(),
+                    environment_debug_vertex_overflowed() ? 1 : 0);
+            return 1;
+        }
         assert(environment_get_vertex_count() > 0u);
         assert(environment_get_ground_vertex_count() > 0u);
         assert(environment_get_ground_vertex_count() <=

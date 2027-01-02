@@ -112,7 +112,7 @@ jobs:
 
       - name: Test all track and environment integrations
         run: |
-          cc -std=c11 -Wall -Wextra -Werror -Isource source/track.c source/environment.c tests/track_environment_test.c -lm -o /tmp/track_environment_test
+          cc -std=c11 -Wall -Wextra -Werror -DENVIRONMENT_TESTING -Isource source/track.c source/environment.c tests/track_environment_test.c -lm -o /tmp/track_environment_test
           /tmp/track_environment_test
 
       - name: Validate permanent circuit geometry and lap length

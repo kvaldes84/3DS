@@ -2439,3 +2439,15 @@ const EnvironmentShadowCaster* environment_get_shadow_casters(
         *out_count = environment_ready ? environment_shadow_caster_count : 0u;
     return environment_ready ? environment_shadow_casters : NULL;
 }
+
+#ifdef ENVIRONMENT_TESTING
+size_t environment_debug_vertex_count(void)
+{
+    return environment_vertex_count;
+}
+
+bool environment_debug_vertex_overflowed(void)
+{
+    return environment_vertex_overflow;
+}
+#endif
