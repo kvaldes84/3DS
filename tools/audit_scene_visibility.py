@@ -28,6 +28,7 @@ reset_after_road = eye.find("render_restore_scene_state();", road)
 if "C3D_FogGasMode(GPU_NO_FOG" not in reset or \
    "C3D_FogLutBind(NULL);" not in reset or \
    "C3D_FragOpMode(GPU_FRAGOPMODE_GL);" not in reset or \
+   "C3D_CullFace(GPU_CULL_NONE);" not in reset or \
    reset_before_road < 0 or road < 0 or world < 0 or \
    reset_before_road > road or reset_after_road < road or reset_after_road > world:
     raise SystemExit("Explicit no-fog and clean PICA state are not established before world rendering")
