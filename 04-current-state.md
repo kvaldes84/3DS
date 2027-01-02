@@ -6,8 +6,8 @@
 
 - Repository: https://github.com/kvaldes84/3DS
 - Default branch: main
-- Active implementation branch: render/guard-partial-init-cleanup
-- Current PR: [#53 — Guard renderer cleanup after partial initialization failure](https://github.com/kvaldes84/3DS/pull/53)
+- Active implementation branch: fix/restore-world-visibility
+- Current PR: [#54 — Restore visibility of the race scene](https://github.com/kvaldes84/3DS/pull/54)
 - Target hardware: New Nintendo 3DS XL.
 - Stack: C11, devkitPro/devkitARM, libctru, citro3d and citro2d.
 - Primary output: .3dsx. CI also creates the matching .smdh, debug .elf and Homebrew Launcher SD package.
@@ -172,3 +172,10 @@ The planned terrain, opponent, audio, road-material, sky/fog, static/dynamic-sha
 2. Correct any visual or audible defects found in that consolidated test without broad unrelated changes.
 3. Measure the complete eight-car scene with stereo off and on; the 60 FPS target remains unverified until measured on a New Nintendo 3DS XL.
 4. After runtime issues are resolved, review the stacked PR chain for integration and merge readiness.
+
+
+## Scene visibility correction
+
+- User-reported Laguna Seca runtime screenshot showed the road and sky gradient but no player, opponents or environment. The PICA global fog feature was introduced in PR #41 and had not been visually validated.
+- PR #54 disables the global fog LUT before any road/world/car draw and retains the atmospheric sky gradient. The environment, player and NPC draw submissions remain intact.
+- This is a corrective visibility fallback, not proof that fog was the only cause. Dynamic/static shadow integration remains unchanged pending further diagnosis if objects remain invisible after the next consolidated test.
