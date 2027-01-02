@@ -1358,8 +1358,11 @@ void render_exit(void)
         vertex_buffer = NULL;
     }
 
-    C3D_LightEnvBind(NULL);
-    road_light_ready = false;
+    if (road_light_ready)
+    {
+        C3D_LightEnvBind(NULL);
+        road_light_ready = false;
+    }
 
     if (road_shader_ready)
     {
