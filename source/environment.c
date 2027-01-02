@@ -11,6 +11,11 @@ static EnvironmentVertex environment_vertices[ENVIRONMENT_MAX_VERTICES];
 static size_t environment_vertex_count;
 static bool environment_ready;
 static bool environment_vertex_overflow;
+#define TERRAIN_ROUTE_CACHE_MAX 1024u
+static float terrain_route_x[TERRAIN_ROUTE_CACHE_MAX];
+static float terrain_route_z[TERRAIN_ROUTE_CACHE_MAX];
+static size_t terrain_route_count;
+static bool terrain_route_cache_ready;
 
 static bool terrain_cell_near_track(float x0, float z0,
                                    float x1, float z1);
@@ -103,6 +108,63 @@ static void point_on_ground_pose(const TrackPose* pose, float lateral,
     output[1] = track_ground_height(output[0], output[2]) + height;
 }
 
+/* Refine only terrain cells that touch the road exclusion corridor. This
+   avoids the broad holes produced by discarding an entire large parcel. */
+static void add_adaptive_inland_cell(float x0, float z0,
+                                     float x1, float z1)
+{
+    if (!terrain_cell_near_track(x0, z0, x1, z1))
+    {
+        float a[3], b[3], c[3], d[3];
+        terrain_point(x0, z0, -0.15f, a);
+        terrain_point(x1, z0, -0.15f, b);
+        terrain_point(x1, z1, -0.15f, c);
+        terrain_point(x0, z1, -0.15f, d);
+        const float variation =
+            0.5f + 0.5f * sinf(x0 * 0.006f + z0 * 0.004f);
+        add_quad(a, b, c, d,
+                 0.13f + variation * 0.025f,
+                 0.27f + variation * 0.045f,
+                 0.10f + variation * 0.018f);
+        return;
+    }
+
+    if (fmaxf(fabsf(x1 - x0), fabsf(z1 - z0)) <= 16.0f)
+        return;
+
+    const float mx = (x0 + x1) * 0.5f;
+    const float mz = (z0 + z1) * 0.5f;
+    add_adaptive_inland_cell(x0, z0, mx, mz);
+    add_adaptive_inland_cell(mx, z0, x1, mz);
+    add_adaptive_inland_cell(mx, mz, x1, z1);
+    add_adaptive_inland_cell(x0, mz, mx, z1);
+}
+
+static void add_adaptive_flat_ground_cell(float x0, float z0,
+                                         float x1, float z1, float y,
+                                         float red, float green, float blue)
+{
+    if (!terrain_cell_near_track(x0, z0, x1, z1))
+    {
+        const float a[3] = { x0, y, z0 };
+        const float b[3] = { x1, y, z0 };
+        const float c[3] = { x1, y, z1 };
+        const float d[3] = { x0, y, z1 };
+        add_quad(a, b, c, d, red, green, blue);
+        return;
+    }
+
+    if (fmaxf(fabsf(x1 - x0), fabsf(z1 - z0)) <= 16.0f)
+        return;
+
+    const float mx = (x0 + x1) * 0.5f;
+    const float mz = (z0 + z1) * 0.5f;
+    add_adaptive_flat_ground_cell(x0, z0, mx, mz, y, red, green, blue);
+    add_adaptive_flat_ground_cell(mx, z0, x1, mz, y, red, green, blue);
+    add_adaptive_flat_ground_cell(mx, mz, x1, z1, y, red, green, blue);
+    add_adaptive_flat_ground_cell(x0, mz, mx, z1, y, red, green, blue);
+}
+
 static void build_inland_terrain(void)
 {
     /* A broad rolling parkland terrain mesh replaces the former island,
@@ -127,23 +189,7 @@ static void build_inland_terrain(void)
             const float z1 = min_z + (max_z - min_z) *
                 (float)(row + 1u) / (float)(rows - 1u);
 
-            float a[3], b[3], c[3], d[3];
-            terrain_point(x0, z0, -0.15f, a);
-            terrain_point(x1, z0, -0.15f, b);
-            terrain_point(x1, z1, -0.15f, c);
-            terrain_point(x0, z1, -0.15f, d);
-
-            /* Keep coarse land cells out of the road and verge corridor.
-               Roadside mesh and ground-conformed scenery fill this transition. */
-            if (terrain_cell_near_track(x0, z0, x1, z1))
-                continue;
-
-            const float variation =
-                0.5f + 0.5f * sinf(x0 * 0.006f + z0 * 0.004f);
-            const float green = 0.27f + variation * 0.045f;
-            const float red = 0.13f + variation * 0.025f;
-            const float blue = 0.10f + variation * 0.018f;
-            add_quad(a, b, c, d, red, green, blue);
+            add_adaptive_inland_cell(x0, z0, x1, z1);
         }
     }
 
@@ -758,7 +804,7 @@ static void add_world_quad_avoiding_track(
     const float span_x = fabsf(x1 - x0);
     const float span_z = fabsf(z1 - z0);
     const float span = span_x > span_z ? span_x : span_z;
-    const unsigned segments = (unsigned)ceilf(span / 42.0f);
+    const unsigned segments = (unsigned)ceilf(span / 16.0f);
     if (segments == 0u)
         return;
 
@@ -812,17 +858,11 @@ static void build_long_beach_ground(void)
                 (float)row / (float)(rows - 1u);
             const float z1 = min_z + (max_z - min_z) *
                 (float)(row + 1u) / (float)(rows - 1u);
-            /* Do not place the broad parcel surface beneath the racing
-               corridor. The road, kerbs and verges own this area; skipping
-               whole coarse cells prevents brown ground triangles from
-               spanning across the asphalt. */
-            if (terrain_cell_near_track(x0, z0, x1, z1))
-                continue;
-
             const float variation = (float)((row * 7u + column * 3u) % 5u);
             const float tint = 0.96f + variation * 0.012f;
-            add_world_quad(x0, z0, x1, z1, -0.035f,
-                           0.48f * tint, 0.47f * tint, 0.43f * tint);
+            add_adaptive_flat_ground_cell(
+                x0, z0, x1, z1, -0.035f,
+                0.48f * tint, 0.47f * tint, 0.43f * tint);
         }
     }
 
@@ -1606,33 +1646,42 @@ static bool terrain_cell_near_track(float x0, float z0,
     const float maximum_x = fmaxf(x0, x1);
     const float minimum_z = fminf(z0, z1);
     const float maximum_z = fmaxf(z0, z1);
-    const float clearance_squared = 32.0f * 32.0f;
-    const float track_length = track_get_length();
-    if (track_length <= 0.0f)
-        return false;
+    const float clearance_squared = 23.5f * 23.5f;
 
-    /* Test the distance from each route sample to the rectangle itself,
-       not just its corners/centre. Six-metre spacing prevents a narrow
-       circuit crossing from slipping between the old 144 sparse probes. */
-    const unsigned samples = (unsigned)ceilf(track_length / 6.0f);
-    for (unsigned i = 0; i < samples; i++)
+    if (!terrain_route_cache_ready)
     {
-        TrackPose pose;
-        const float distance = track_length *
-            (float)i / (float)samples;
-        if (!track_sample(distance, 0.0f, &pose))
-            continue;
+        const float track_length = track_get_length();
+        if (track_length <= 0.0f)
+            return false;
 
+        size_t samples = (size_t)ceilf(track_length / 6.0f);
+        if (samples > TERRAIN_ROUTE_CACHE_MAX)
+            samples = TERRAIN_ROUTE_CACHE_MAX;
+        for (size_t i = 0; i < samples; i++)
+        {
+            TrackPose pose;
+            const float distance = track_length *
+                (float)i / (float)samples;
+            if (!track_sample(distance, 0.0f, &pose))
+                continue;
+            terrain_route_x[terrain_route_count] = pose.position[0];
+            terrain_route_z[terrain_route_count] = pose.position[2];
+            terrain_route_count++;
+        }
+        terrain_route_cache_ready = terrain_route_count > 0u;
+    }
+
+    for (size_t i = 0; i < terrain_route_count; i++)
+    {
         const float closest_x = fmaxf(minimum_x,
-            fminf(pose.position[0], maximum_x));
+            fminf(terrain_route_x[i], maximum_x));
         const float closest_z = fmaxf(minimum_z,
-            fminf(pose.position[2], maximum_z));
-        const float dx = pose.position[0] - closest_x;
-        const float dz = pose.position[2] - closest_z;
+            fminf(terrain_route_z[i], maximum_z));
+        const float dx = terrain_route_x[i] - closest_x;
+        const float dz = terrain_route_z[i] - closest_z;
         if (dx * dx + dz * dz <= clearance_squared)
             return true;
     }
-
     return false;
 }
 
@@ -2045,6 +2094,8 @@ void environment_exit(void)
 {
     environment_ready = false;
     environment_vertex_count = 0u;
+    terrain_route_count = 0u;
+    terrain_route_cache_ready = false;
 }
 
 const EnvironmentVertex* environment_get_vertices(void)
