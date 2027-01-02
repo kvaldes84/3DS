@@ -40,8 +40,9 @@
 - Track normals are calculated once at initialization; the road remains one draw call per eye.
 - Track-aligned 256×256 L8 lightmap adds edge and curvature shading. Its UVs follow lateral road position and cumulative distance, including the closed-loop endpoint. The 64 KiB texture is generated once during initialization; the higher resolution doubles road-distance sampling density.
 - Road rendering uses four texture-environment stages and three texture units.
-- Hardware fog is not included. The previous depth-fog experiment was closed and is not part of the current branch.
+- PICA200 hardware distance fog uses a precomputed exponential fog LUT matched to the chase-camera near/far planes. Fog colour follows the selected circuit's horizon palette; the same LUT is reused for both stereo eyes and disabled before HUD rendering.
 - A lightweight screen-space sky gradient transitions from deep blue overhead to a pale horizon behind the trackside silhouette. North Ridge, Long Beach and Laguna Seca use distinct, environment-matched palettes. It uses 12 prebuilt vertices, one draw per eye, no texture and no additional render pass.
+- Hardware fog blends distant scenery and road into each palette's horizon colour without an additional render pass or texture unit.
 - Full Shadow Maestro shadow mapping is not implemented. Current dynamic grounding uses contact shadows; the road uses the static track-aligned lightmap.
 
 ### NSX paint finish
@@ -97,6 +98,7 @@ The active draft sequence is:
 18. PR #38 — [Add an atmospheric sky gradient behind the race scene](https://github.com/kvaldes84/3DS/pull/38)
 19. PR #39 — [Pan nearby opponent engine audio by relative lane](https://github.com/kvaldes84/3DS/pull/39)
 20. PR #40 — [Add distinct sky palettes for each circuit](https://github.com/kvaldes84/3DS/pull/40)
+21. PR #41 — [Add PICA200 hardware distance fog](https://github.com/kvaldes84/3DS/pull/41)
 
 PR #25's depth-fog experiment was closed and is not included. PR #28 was closed because it was based on an outdated LOD asset; its audio/NPC changes were reapplied on the current stack in PR #29. Earlier parallel PRs #14 and #15 were closed after consolidation into PR #16.
 
